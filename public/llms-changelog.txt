@@ -4,6 +4,17 @@ The history of what changed for agents and for people driving the page,
 newest first. The current reference is /llms.txt; read that first. An entry's
 "below" or "above" meant /llms.txt as it was then.
 
+## Changed 2026-11-28 (price streams read as prices)
+
+- A Uniswap V3 price stream of the Satori contract (SATORI/USDC, WETH/USDC, cbBTC/USDC on Base) keeps a tick on the
+  chain. The app showed that integer (290,116.00); it now shows the pool's price (0.251798, "USDC per SATORI")
+  everywhere: the game's value and chart, Contract Streams, the Models tab. Where the price runs against the tick
+  (SATORI/USDC, cbBTC/USDC) every Up and Down shown is the price's, and a press of Up is sent to the chain as DOWN on
+  the tick. For agents: `game()` gives `latest`, `history` and `playedToday`'s directions that way, with a new `unit`
+  beside `latest` and `display.tickPrice` (the pool's pair); `playGame`'s 'up' and 'down' are the price's, and it
+  answers its `calls`; `votes()` has `unit`; `models()`, `model(id)` and `day()` say a price stream's values and
+  directions as shown. `base().lastBatch` stays as sent (ticks, and the tick's direction).
+
 ## Changed 2026-11-17 (Buy and Scan)
 
 - The Wallet tab's Base card: `base-buy`, "Buy SATORI on Uniswap" (Base mainnet only), a link to Uniswap's swap into

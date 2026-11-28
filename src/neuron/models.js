@@ -14,6 +14,7 @@ import { TIE, classify, worded, markWords, qualityOf } from './quality.js';
 import { canRetrain } from '../engine/retrain.js';
 import { explainForecast, STEP_S, HORIZON_STEPS, median } from '../engine/index.js';
 import { UP } from '../chain/index.js';
+import { displayFor, displayValueOf, directionToDisplay, orientationOf } from '../chain/streamOrientation.js';
 import { RELAY_WINDOW, cadenceOf as windowCadence } from '../window.js';
 import { fmtAgo, fmtIn } from './health.js';
 import { outcomePairs } from './outcomes.js';
@@ -28,7 +29,8 @@ const parse = (text) => {
   try { return text == null ? null : JSON.parse(text); } catch { return null; }
 };
 const num = (x) => (x == null || x === '' ? null : Number.isFinite(Number(x)) ? Number(x) : null);
-const scaled = (x, unit) => { const n = num(x); return n == null ? null : n / unit; };
+/** A Base game's value as it is shown: a price stream's tick as its price (`display`: displayFor's), else `decimals` after the point. */
+const shown = (x, display, unit) => { const n = num(x); return n == null ? null : displayValueOf(n, display) ?? n / unit; };
 const direction = (forecast, latest) => (forecast == null || latest == null ? null
   : forecast > latest ? 'up' : forecast < latest ? 'down' : 'flat');
 
@@ -160,6 +162,8 @@ export function nostrModels(subscriptions) {
 /**
  * The Base models: the last batch's games, and those left out after a forecast (by their simulate), each with the
  * backtest kept with it, or for a batch before they were, the training pass's (baseFits: `<hash>:<stream id>` → fit).
+ * A batch is kept as the chain scores it; here it is as shown (chain/streamOrientation.js): a price stream's latest and
+ * forecast as prices and its direction the price's, the opposite of what was sent when the stream reads upside down.
  */
 export function baseModels(batch, baseFits = new Map()) {
   if (!batch) return [];
@@ -168,15 +172,16 @@ export function baseModels(batch, baseFits = new Map()) {
   return all.map(([g, sent]) => {
     const name = `${g.named ? 'Sentiment stream' : 'Stream'} ${g.streamId}`;
     const stream = String(g.streamId);
-    const dir = g.direction === UP ? 'up' : 'down'; // as sent (a tie follows the stream's last move: g.rule)
+    const display = displayFor(g.streamId); // a price stream's pair, once read on this device; else null: as kept
+    const dir = directionToDisplay(g.direction === UP ? 'up' : 'down', orientationOf(display)); // what was sent (a tie follows the stream's last move: g.rule), as shown
     const fit = 'tests' in g || 'score' in g ? g : baseFits.get(`${batch.hash ?? batch.round}:${g.streamId}`) ?? {};
     const unit = 10 ** (g.decimals ?? 0); // the chain's integers, `decimals` after the point (a batch before they were kept: as they are)
     const quality = qualityOf({ kind: g.model, score: fit.score ?? null, persist: fit.persist ?? null });
     return modelOf({
       id: `base:${stream}`, source: 'base', kind: g.model, inputs: [{ stream, name }], trained: batch.at,
       outputs: [{
-        stream, name, latest: { value: scaled(g.latest, unit), ts: null },
-        forecast: { value: scaled(g.forecast, unit), step: g.step ?? null, horizon: g.horizon, at: batch.at }, direction: dir,
+        stream, name, latest: { value: shown(g.latest, display, unit), ts: null },
+        forecast: { value: shown(g.forecast, display, unit), step: g.step ?? null, horizon: g.horizon, at: batch.at }, direction: dir,
         influence: [{ stream, name, share: 1 }], quality,
         destinations: [{ to: 'contract', status: sent ? 'sent' : 'left out', when: batch.at,
           ref: { round: batch.round, game: g.gameId, direction: dir, ...(g.rule ? { rule: g.rule } : {}), tx: sent ? batch.hash : null,
@@ -349,13 +354,15 @@ async function baseDetail(key, lastBatch, baseHistory) {
   const { step, horizon } = m.outputs[0].forecast;
   const g = [...lastBatch.games, ...(lastBatch.dropped ?? [])].find((x) => String(x.streamId) === key);
   const unit = 10 ** (g?.decimals ?? 0); // the history in the stream's own units, as its latest and forecast
-  let points = [];
+  let raw = [];
   try {
-    points = baseHistory ? (await baseHistory(Number(key))).map((p) => ({ ...p, value: p.value / unit })) : [];
+    raw = baseHistory ? await baseHistory(Number(key)) : [];
   } catch (err) {
     console.warn('[satori] base history', err);
   }
+  const points = raw.map((p) => ({ ...p, value: p.value / unit })); // what the fit reads: the chain's values, as the batch's did
   const x = points.length ? explainForecast(points, { step: step ?? horizon, horizon }) : null;
+  const display = displayFor(key); // the chart's history as its latest and forecast are shown
   return detailOf(m, x && { ...x, inputs: [key], influence: [1] }, { step, horizon, weight: x?.weight ?? null, phi: x?.phi ?? null },
-    new Map([[key, points]]));
+    new Map([[key, raw.map((p) => ({ ...p, value: shown(p.value, display, unit) }))]]));
 }

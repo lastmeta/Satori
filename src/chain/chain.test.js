@@ -171,6 +171,21 @@ describe('the batch\'s pieces', () => {
     expect(await chain.streamDisplays([1, 2, 9])).toEqual([{ decimals: 18, unit: 'SATORI', label: 'Net prediction flow' }, null, null]);
     expect(await chain.streamDisplays([])).toEqual([]);
   });
+  test('streamDisplays: a tick stream with its pool\'s pair (`tickPrice`), two more multicalls; a pool or token that does not answer: the tick alone', async () => {
+    const tick = { decimals: 0, unit: 'tick', label: 'Uniswap V3 TWAP tick' };
+    s.streams[1].display = { decimals: 18, unit: 'SATORI', label: 'Net prediction flow' };
+    s.streams[2] = { game: 2, named: false, cadence: 60, history: [], display: tick, pool: true };
+    s.streams[3] = { game: 3, named: false, cadence: 60, history: [], display: { ...tick, unit: 'Tick' }, pool: true };
+    s.streams[4] = { game: 4, named: false, cadence: 60, history: [], display: tick }; // no provider: nothing to ask
+    const calls = async (fn) => { const before = rpc.log.length; const r = await fn(); return [r, rpc.log.slice(before).filter((m) => m === 'eth_call').length]; };
+    const tickPrice = { decimals0: 6, decimals1: 18, symbol0: 'USDC', symbol1: 'SATORI' };
+    expect(await calls(() => chain.streamDisplays([1, 2, 3, 4]))).toEqual([[s.streams[1].display, { ...tick, tickPrice }, { ...tick, unit: 'Tick', tickPrice }, tick], 5]);
+    expect(await calls(() => chain.streamDisplays([1, 4]))).toEqual([[s.streams[1].display, tick], 3]); // no pool: as before
+    s.pair[1] = null; // a token that does not answer
+    expect(await chain.streamDisplays([2])).toEqual([tick]);
+    s.pair = null; // the pool does not answer
+    expect(await chain.streamDisplays([1, 2])).toEqual([s.streams[1].display, tick]);
+  });
   test('history: the whole ring, oldest first', async () => {
     s.streams[1].history = Array.from({ length: 900 }, (_, i) => ({ hour: i, value: BigInt(i) }));
     const h = await chain.history(1);

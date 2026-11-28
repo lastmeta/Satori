@@ -8,6 +8,7 @@ import { publicKey, evmAddress, signDigest } from '../keys/keys.js';
 import { fakeSatori, E18 } from '../../test/fake-satori.js';
 import { CentralError } from '../central/index.js';
 import { UP, DOWN, ROUND_S, INDEFINITE, HOOK_GAS } from '../chain/index.js';
+import { orientationFor } from '../chain/streamOrientation.js';
 import { createWork } from './work.js';
 import { FALLBACK_RPC } from '../chain/config.js';
 import {
@@ -166,6 +167,18 @@ describe('the daily batch', () => {
     expect(db.checkpoint).toHaveBeenCalled();
     expect(await runBatch({ chain: chainOf(), alias, db })).toMatchObject({ skipped: 'already predicted this round' });
     expect(rpc.sent).toHaveLength(1);
+  });
+
+  test("a price stream read upside down (a Uniswap tick): the batch forecasts the tick and sends the tick's direction, as ever; its pool's pair is kept for what is shown", async () => {
+    await staked();
+    s.streams[77] = { game: 77, named: false, cadence: 60, history: [{ hour: H0, value: 290000n }, { hour: H0 + 1, value: 290116n }],
+      display: { decimals: 0, unit: 'tick', label: 'Uniswap V3 TWAP tick' }, pool: true };
+    s.weights[77] = 1n;
+    expect(orientationFor(77).isTick).toBe(false);
+    const r = await runBatch({ chain: chainOf(), alias, db, forecast: up });
+    expect(batchesSent()[0]).toContainEqual({ gameId: 77, payload: '0x01' }); // the tick's forecast above its latest: UP, what the chain scores
+    expect(r.sent.games.find((g) => g.streamId === 77)).toMatchObject({ direction: UP, rule: 'forecast', latest: '290116', forecast: '580232', decimals: 0 });
+    expect(orientationFor(77)).toMatchObject({ inverted: true, unitLabel: 'USDC per SATORI' });
   });
 
   test('played by hand (the Game tab): the calls are worked out as always, nothing is sent', async () => {
@@ -650,6 +663,23 @@ describe('createBase', () => {
       expect(checkVoteAmount(' 2 ')).toBe(2n * E18);
       for (const bad of ['', '0', '-1', 'x', null, undefined]) expect(() => checkVoteAmount(bad)).toThrow('Enter how much SATORI to burn');
     });
+  });
+
+  test("a price stream in the game and in Contract Streams: its display with its pool's pair, kept by its id; news of one is a change (what shows it reads again)", async () => {
+    const tick = { decimals: 0, unit: 'tick', label: 'Uniswap V3 TWAP tick' };
+    s.streams[78] = { game: 78, named: false, cadence: 60, name: 'SATORI/USDC', history: [{ hour: H0, value: 290116n }], display: tick, pool: true };
+    let changes = 0;
+    const b = createBase({ db, alias, walletAddress: walletKey.evmAddress, wallet: () => wallet, central: () => central,
+      transport: rpc.transport, now: () => at.t, setTimeout: () => 0, clearTimeout: () => {}, onChange: () => { changes++; } });
+    const shown = { ...tick, tickPrice: { decimals0: 6, decimals1: 18, symbol0: 'USDC', symbol1: 'SATORI' } };
+    expect((await b.gameStreams()).streams.find((x) => x.streamId === 78)).toMatchObject({ display: shown, history: [{ hour: H0, value: '290116' }] });
+    expect(orientationFor(78)).toMatchObject({ inverted: true });
+    expect(changes).toBe(2); // the status read, then the pair learned
+    expect((await b.voteStreams()).streams.find((x) => x.streamId === 78)).toMatchObject({ latest: '290116', display: shown });
+    expect(changes).toBe(3); // nothing new: the status read alone
+    s.pair = null; // the pool does not answer: the tick alone, and what is kept stays
+    expect((await b.gameStreams()).streams.find((x) => x.streamId === 78).display).toEqual(tick);
+    expect(orientationFor(78)).toMatchObject({ inverted: true });
   });
 
   test("a stream's name as shown: a Sentiment stream's capitalized and said to be one", () => {

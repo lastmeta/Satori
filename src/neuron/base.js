@@ -17,6 +17,7 @@ import {
 import { createChain, errorText, lockText, panicOf, same, DEFAULT_GAME, DOWN, UP, ROUND_S, VOTE_TEXT } from '../chain/index.js';
 import { checkRpcSetting, loadConfig, rpcUrls } from '../chain/config.js';
 import { createChannels } from '../chain/channels.js';
+import { rememberOrientation } from '../chain/streamOrientation.js';
 import { explainForecast as engineForecast, STEP_S } from '../engine/index.js';
 import { createSchedule } from './schedule.js';
 import { createWork } from './work.js';
@@ -110,6 +111,16 @@ export function directionFor(forecast, history) {
     if (values[i] !== values[i - 1]) return { direction: values[i] > values[i - 1] ? UP : DOWN, rule: 'last-move' };
   }
   return { direction: DOWN, rule: 'flat' };
+}
+
+/**
+ * How streams' values read (chain.streamDisplays; unread: null each). A price stream's pair is kept by the stream's id
+ * (streamOrientation.js), for what shows a stream by its id alone; `learned` runs when a pair was news.
+ */
+async function displaysOf(chain, ids, learned = () => {}) {
+  const displays = await chain.streamDisplays(ids).catch(() => ids.map(() => null));
+  if (displays.map((d, i) => rememberOrientation(ids[i], d)).some(Boolean)) learned();
+  return displays;
 }
 
 /** Registry history → the engine's points (the value's scale does not matter to a direction). */
@@ -284,8 +295,9 @@ export async function runBatch({ chain, alias, db, forecast = engineForecast, ma
     const games = [];
     const dropped = [];
     const list = await chain.streams();
-    // how each stream's values read (the adapter's decimals), kept with its game for the Models tab; unread: plain numbers
-    const displays = chain.streamDisplays ? await chain.streamDisplays(list.map((g) => g.streamId)).catch(() => []) : [];
+    // how each stream's values read (the adapter's decimals), kept with its game for the Models tab; unread: plain numbers.
+    // The batch itself forecasts and sends on the chain's own values: a price stream's ticks, and the tick's direction
+    const displays = chain.streamDisplays ? await displaysOf(chain, list.map((g) => g.streamId)) : [];
     for (const [i, g] of list.entries()) {
       const history = await chain.history(g.streamId);
       const step = stepFor(g.cadenceMinutes);
@@ -680,7 +692,7 @@ export function createBase({ db, alias, walletAddress, wallet, central, defaultR
      * The Game tab's streams (docs/design/base.md#the-game): every stream with a game (weight 0: not reward eligible), each with its name, its history
      * (decimal strings), whether the player can predict it now (`blocked`: the simulate's revert name, else null) and the
      * player's streak on it with the game's bar (`streak`: { streak, bar }, or null), and how its values read (`display`:
- * { decimals, unit, label } from its adapter, or null).
+     * { decimals, unit, label } from its adapter, with a price stream's `tickPrice`, or null).
      * The player: the alias when the wallet is staked with it, else the wallet. → { by: 'alias' | 'wallet', streams }
      */
     async gameStreams() {
@@ -691,13 +703,12 @@ export function createBase({ db, alias, walletAddress, wallet, central, defaultR
       const list = await chain.streams({ all: true });
       const ids = list.map((g) => g.streamId);
       const [names, streaks, displays] = await Promise.all([chain.streamNames(ids),
-        chain.streaks(player, list.map((g) => g.gameId)).catch(() => list.map(() => null)),
-        chain.streamDisplays(ids).catch(() => ids.map(() => null))]);
+        chain.streaks(player, list.map((g) => g.gameId)).catch(() => list.map(() => null)), displaysOf(chain, ids, changed)]);
       const streams = await Promise.all(list.map(async (g, i) => {
         const [history, blocked] = await Promise.all([chain.history(g.streamId), chain.simulateGame(player, { gameId: g.gameId, direction: UP })]);
         return { streamId: g.streamId, gameId: g.gameId, name: names[i] ? streamTitle(names[i], g.named) : `Stream ${g.streamId}`, named: g.named,
           cadenceMinutes: g.cadenceMinutes, weight: String(g.weight), blocked, streak: streaks[i], // { streak, bar } or null
-          display: displays[i], // { decimals, unit, label }: how its values read; null: plain numbers
+          display: displays[i], // { decimals, unit, label, tickPrice? }: how its values read; null: plain numbers
           history: history.map((h) => ({ hour: h.hour, value: String(h.value) })) };
       }));
       return { by, streams, round: view().round, played: await withCalls(chain, (await db.get('game_last_play')) ?? null, streams) };
@@ -716,8 +727,7 @@ export function createBase({ db, alias, walletAddress, wallet, central, defaultR
       const { chain } = await chainNow();
       const list = await chain.streams({ all: true });
       const ids = list.map((g) => g.streamId);
-      const [names, displays, totals] = await Promise.all([chain.streamNames(ids), chain.streamDisplays(ids).catch(() => ids.map(() => null)),
-        chain.votes(list.map((g) => g.gameId))]);
+      const [names, displays, totals] = await Promise.all([chain.streamNames(ids), displaysOf(chain, ids, changed), chain.votes(list.map((g) => g.gameId))]);
       const all = totals.burned + totals.defaultWeight;
       const streams = list.map((g, i) => {
         const isDefault = g.gameId === DEFAULT_GAME;

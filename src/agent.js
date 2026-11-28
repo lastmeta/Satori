@@ -8,7 +8,7 @@ import { findWallets } from './keys/connect.js';
 import { RELAYS } from './keys/relay.js';
 import { UP, DOWN } from './chain/index.js';
 import { relayUuid } from './nostr/satori.js';
-import { queueOf, played, latestText, opensAgain } from './ui/gameflow.js';
+import { queueOf, played, latestText, opensAgain, shownHistory, shownPlay, callOf } from './ui/gameflow.js';
 import { listingOf } from './neuron/market.js';
 import { watchable } from './neuron/records.js';
 import { DEFAULT_PRICE } from './ui/market.js';
@@ -22,7 +22,7 @@ import { healthOf } from './neuron/health.js';
 import { lastTraffic } from './traffic.js';
 import { setTheme } from './ui/theme.js';
 import { readFavorites, writeFavorites } from './ui/prefs.js';
-import { valueText } from './ui/format.js';
+import { valueText, unitText } from './ui/format.js';
 import { walletsView } from './wallets.js';
 import { applyUpdate, install, storage } from './pwa/index.js';
 import { turnReminder, remindOnce } from './pwa/push.js';
@@ -178,7 +178,8 @@ export function createAgent(app) {
      * Every model the neuron runs (docs/design/models.md): central's streams, the Base batch's, the Nostr `_pred`s; each
      * { id, source, name, kind, quality, inputs, outputs: [{ stream, name, latest, forecast, direction, influence,
      * quality, destinations }], trained } and, for central's, the spec as before. From what the Models tab shows (read
-     * again after every poll, Nostr publish and Base check: poll() resolves after it), so it is cheap.
+     * again after every poll, Nostr publish and Base check: poll() resolves after it), so it is cheap. As the tab shows
+     * them: a Base price stream's latest and forecast are prices and its directions the price's (src/chain/streamOrientation.js).
      */
     async models() {
       ready();
@@ -339,6 +340,9 @@ export function createAgent(app) {
      * The Game tab (docs/design/base.md#the-game): who plays (`by`: the alias when staked with it, else the wallet), the
      * mode (`play`: by hand is 'manual'), whether it was played this round, the favorites, and the streams in the game's
      * order (eligible: reward eligible; alreadyPredicted: played as usual, not sent), with their history.
+     * An agent sees and speaks what the screen shows (src/chain/streamOrientation.js): a price stream's `latest` and
+     * `history` are its prices in `unit` ('USDC per SATORI'), not the ticks the chain keeps, and a call's direction
+     * (playedToday's, playGame's) is the way that price was called.
      */
     async game() {
       ready();
@@ -346,14 +350,16 @@ export function createAgent(app) {
       const favorites = readFavorites(session.walletPublic?.evmAddress);
       const { queue, split } = queueOf(streams, favorites);
       const today = last && last.round === round ? last : null;
-      return { play: state.base.play, by, round, playedToday: today, opensAt: today ? opensAgain(today) : null, favorites,
+      return { play: state.base.play, by, round, playedToday: shownPlay(today, streams), opensAt: today ? opensAgain(today) : null, favorites,
         streams: queue.map((s, i) => ({ streamId: s.streamId, gameId: s.gameId, name: s.name, named: s.named, eligible: i < split,
-          alreadyPredicted: played(s), latest: latestText(s), display: s.display ?? null, streak: s.streak ?? null, history: s.history })),
+          alreadyPredicted: played(s), latest: latestText(s), unit: unitText(s.display), display: s.display ?? null, streak: s.streak ?? null,
+          history: shownHistory(s) })),
         unavailable: streams.filter((s) => !queue.includes(s)).map((s) => ({ streamId: s.streamId, name: s.name, why: s.blocked })) };
     },
     /**
      * Play the game by hand: [{ streamId, direction: 'up' | 'down' }], one transaction (needs setPlay('manual'); the wallet
-     * unlocked when it plays). → { count, hash (null: nothing needed sending), by, at, round }
+     * unlocked when it plays). 'up' and 'down' are of the value game() shows: on an inverted price stream the chain is
+     * sent the opposite (gameflow.js callOf). → { count, hash (null: nothing needed sending), by, at, round, calls }
      */
     async playGame(picks = []) {
       ready();
@@ -364,23 +370,24 @@ export function createAgent(app) {
         const stream = queue.find((s) => s.streamId === Number(streamId));
         if (!stream) throw new Error(`Stream ${streamId} can't be played now.`);
         if (direction !== 'up' && direction !== 'down') throw new Error("direction: 'up' or 'down'.");
-        return { stream, direction: direction === 'up' ? UP : DOWN };
+        return callOf(stream, direction === 'up' ? UP : DOWN);
       });
       if (!calls.length) throw new Error('No predictions to send.');
       const sent = await playCalls(calls, g);
       state.game = { ...state.game, loaded: 0 }; // the Game tab reads again when it opens
-      return sent;
+      return shownPlay(sent, g.streams);
     },
     /**
      * Streams › Contract Streams (docs/design/base.md#vote): the Satori contract's streams and their votes, read now.
      * → { balance (the wallet's SATORI), burned (what all approved games were voted), streams: [{ streamId, gameId, name,
-     * latest, display, weight, share, approved, isDefault, votable }] }; SATORI as decimal strings.
+     * latest, unit, display, weight, share, approved, isDefault, votable }] }; SATORI as decimal strings. `latest` in
+     * `unit`, as the card shows it (a price stream's: its price, 'USDC per SATORI').
      */
     async votes() {
       ready();
       const v = await app.base.voteStreams();
       return { ...v, streams: v.streams.map((s) => ({ ...s, latest: s.latest == null ? null : valueText(s.latest, s.display),
-        votable: s.approved && !s.isDefault })) };
+        unit: unitText(s.display), votable: s.approved && !s.isDefault })) };
     },
     /**
      * Vote (only on the person's request: it burns their SATORI for good; needs Unlock, and gas): `amount` SATORI (a decimal

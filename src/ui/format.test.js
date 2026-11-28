@@ -4,8 +4,9 @@ import {
   fmtCadence, shortKey, relayText, relaysText, BLOCKED_NOTE, obsText, catalogMatch, predText,
   shortHash, amountText, fmtUtc, delegationText, claimableText, lockText, gasText, batchText, checkText, claimLine, rpcText, rpcTitle, stepText, referralText, referralNote,
   storageText, playNote, modelText, historyText, daysText, lockInText, ethFeeText, engineText, openingText,
-  saleText, boughtText, graceText, buyerText, valueText, shareText, votesText,
+  saleText, boughtText, graceText, buyerText, valueText, unitText, shareText, votesText,
 } from './format.js';
+import { rememberOrientation } from '../chain/streamOrientation.js';
 
 test('fmtNum', () => {
   expect(fmtNum(67123.456)).toBe('67,123.46');
@@ -323,4 +324,27 @@ test("a stream's value in its own units, a share of the round, a Contract Stream
   expect(votesText({ ...row, approved: false })).toBe('Not open for votes yet');
   expect(votesText({ ...row, isDefault: true, approved: false, weight: '1' })).toBe('Its own share of each round: takes no votes');
   expect(votesText({ ...row, isDefault: true, approved: false, weight: '10', share: 0.01 })).toBe('Its own share of each round (1%): takes no votes');
+});
+
+// Base's price streams (chain/streamOrientation.js): a Uniswap V3 tick, shown as its pool's price
+const TICK = { decimals: 0, unit: 'tick', label: 'Uniswap V3 TWAP tick' };
+const SATORI_USDC = { ...TICK, tickPrice: { decimals0: 6, decimals1: 18, symbol0: 'USDC', symbol1: 'SATORI' } };
+const WETH_USDC = { ...TICK, tickPrice: { decimals0: 18, decimals1: 6, symbol0: 'WETH', symbol1: 'USDC' } };
+
+test("a price stream's value is its price, with the pair for its unit; a tick whose pool is not known reads as before", () => {
+  expect(valueText('290116', SATORI_USDC)).toBe('0.251798'); // not '290,116.00'
+  expect(valueText('-202264', WETH_USDC)).toBe('1,645.22');
+  expect([unitText(SATORI_USDC), unitText(WETH_USDC)]).toEqual(['USDC per SATORI', 'USDC per WETH']);
+  expect([valueText('290116', TICK), unitText(TICK)]).toEqual(['290,116.00', 'tick']);
+  expect(valueText('99999999', SATORI_USDC)).toBe('99,999,999.00'); // out of range: the tick, never Infinity
+  expect([unitText({ decimals: 18, unit: 'SATORI', label: 'Net prediction flow' }), unitText(null)]).toEqual(['SATORI', '']);
+});
+
+test('the last batch: a game on an inverted price stream shows the way its price was called (sent DOWN: up)', () => {
+  const at = new Date(2026, 9, 15, 9, 0).getTime() / 1000;
+  const games = [{ gameId: 1, streamId: 1, direction: 2 }, { gameId: 12, streamId: 72, direction: 2 }, { gameId: 13, streamId: 73, direction: 2 }];
+  expect(batchText({ round: 20741, at, games })).toBe('Round 20741 · Oct 15, 09:00 · game 1 ↓, game 12 ↓, game 13 ↓'); // none known: as stored
+  rememberOrientation(72, SATORI_USDC);
+  rememberOrientation(73, WETH_USDC);
+  expect(batchText({ round: 20741, at, games })).toBe('Round 20741 · Oct 15, 09:00 · game 1 ↓, game 12 ↑, game 13 ↓');
 });

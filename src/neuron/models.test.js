@@ -8,6 +8,7 @@ import {
 import { runModels } from '../engine/evolve.js';
 import { explainForecast, STEP_S } from '../engine/index.js';
 import { UP, DOWN } from '../chain/index.js';
+import { rememberOrientation } from '../chain/streamOrientation.js';
 
 const T0 = Date.UTC(2026, 8, 1) / 1000;
 const grid = (values, start = 0, step = STEP_S) => values.map((value, k) => ({ ts: T0 + (start + k + 1) * step - 1, value }));
@@ -286,5 +287,29 @@ describe('modelDetail: one model, recomputed from the stored history and spec', 
     // no Retrain for Relays and Contract models: they read only their own stream (nothing to search, no spec)
     expect(n.retrain).toEqual({ available: false, why: 'source', last: null });
     expect(b.retrain).toEqual({ available: false, why: 'source', last: null });
+  });
+
+  test('Base, a price stream (chain/streamOrientation.js): its ticks read as its pool\'s price once the pair is known; read upside down, its direction too', async () => {
+    const tick = { model: 'bar1', decimals: 0, direction: UP, rule: 'forecast', horizon: 86_400, step: 43_200 }; // the tick was called UP
+    const batch = { round: 20743, at: 9000, hash: '0xabc', dropped: [], games: [
+      { ...tick, streamId: 82, gameId: 2, named: false, latest: '290116', forecast: '290200' },
+      { ...tick, streamId: 83, gameId: 3, named: false, latest: '-202264', forecast: '-202000' }] };
+    const hist = [290000, 290050, 290116].map((value, k) => ({ ts: 9000 - (2 - k) * 3600, value }));
+    // no probe on this device yet: the ticks, as sent
+    expect(baseModels(batch)[0].outputs[0]).toMatchObject({ latest: { value: 290116 }, forecast: { value: 290200 }, direction: 'up' });
+    expect((await modelDetail({ db, id: 'base:82', lastBatch: batch, baseHistory: async () => hist })).outputs[0].history).toEqual(hist);
+    rememberOrientation(82, { tickPrice: { decimals0: 6, decimals1: 18, symbol0: 'USDC', symbol1: 'SATORI' } }); // read upside down
+    rememberOrientation(83, { tickPrice: { decimals0: 18, decimals1: 6, symbol0: 'WETH', symbol1: 'USDC' } });
+    const [satori, weth] = baseModels(batch).map((m) => m.outputs[0]);
+    expect(satori.latest.value).toBeCloseTo(0.251798, 6);
+    expect(satori.forecast.value).toBeCloseTo(0.249692, 6);
+    expect(satori).toMatchObject({ direction: 'down', destinations: [{ ref: { direction: 'down', rule: 'forecast' } }] }); // SATORI's price: down
+    expect(weth.latest.value).toBeCloseTo(1645.22, 2);
+    expect(weth).toMatchObject({ direction: 'up', destinations: [{ ref: { direction: 'up' } }] });
+    // the drill-in's chart: the history as prices, falling as the ticks rose
+    const d = await modelDetail({ db, id: 'base:82', lastBatch: batch, baseHistory: async () => hist });
+    expect(d.outputs[0].history.map((p) => p.ts)).toEqual(hist.map((p) => p.ts));
+    expect(d.outputs[0].history.map((p) => Number(p.value.toFixed(6)))).toEqual([0.254736, 0.253465, 0.251798]);
+    expect(d.outputs[0]).toMatchObject({ direction: 'down' });
   });
 });

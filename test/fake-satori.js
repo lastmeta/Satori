@@ -41,6 +41,9 @@ const SPLITTERS = { [SPLIT_A]: [SPLIT_C, SPLIT_B], [SPLIT_C]: [`0x${'c1'.repeat(
 
 const lc = (a) => a.toLowerCase();
 const ADAPTER = `0x${'ad'.repeat(20)}`;
+// a Uniswap V3 pool and its two tokens: the provider of a stream with `pool` (a price stream, whose value is a tick)
+const POOL = `0x${'b0'.repeat(20)}`;
+const TOKENS = [`0x${'c0'.repeat(20)}`, `0x${'c1'.repeat(20)}`];
 export const ADMIN = `0x${'a0'.repeat(20)}`;
 /** The governor Safe (docs/design/safe.md): root, fee, upgrade and freeze on the token, and the airdrop loader. */
 export const SAFE = `0x${'5a'.repeat(20)}`;
@@ -58,6 +61,7 @@ export function fakeSatori({ round = 20741, hour = 9, eth = {} } = {}) {
       1: { game: 1, named: false, cadence: 1440, history: [{ hour: (round - 1) * 24, value: 0n }, { hour: round * 24, value: 59058240589371161n }] },
     },
     deadGames: {}, // gameId → error name ('' = none): a game that always reverts (a stale bridge, say)
+    pair: [{ symbol: 'USDC', decimals: 6 }, { symbol: 'SATORI', decimals: 18 }], // the pool's token0 and token1; null: it (or the token) does not answer
     predicted: {}, // `${addr}:${round}` → games in the batch
     streak: {}, // `${addr}:${gameId}` → the player's streak
     threshold: {}, // gameId → its adaptive streak threshold (the bar: max(2, it))
@@ -266,7 +270,7 @@ export function fakeSatori({ round = 20741, hour = 9, eth = {} } = {}) {
       streams: ([i]) => {
         const id = Number(i) + 1;
         const st = s.streams[id] ?? revert();
-        return [zeroAddress, st.display ? 2 : 1, st.cadence ?? 0, st.display ? 7 : 0, !!st.named, `0x${id.toString(16).padStart(64, '0')}`, st.name ?? ''];
+        return [st.pool ? POOL : zeroAddress, st.display ? 2 : 1, st.cadence ?? 0, st.display ? 7 : 0, !!st.named, `0x${id.toString(16).padStart(64, '0')}`, st.name ?? ''];
       },
       adapter: ([a]) => (a === 7 ? ADAPTER : zeroAddress),
       isNamedStream: ([id]) => (s.streams[id] && !s.streams[id].namedReverts ? s.streams[id].named : revert()), // reverts for an unknown id (D6 and D7)
@@ -274,6 +278,8 @@ export function fakeSatori({ round = 20741, hour = 9, eth = {} } = {}) {
     [ADAPTER]: fns(abi.adapterUiAbi, {
       valueDisplay: ([, config]) => { const d = s.streams[Number(BigInt(config))].display; return [d.decimals, d.unit, d.label]; },
     }),
+    [POOL]: fns(abi.pairAbi, { token0: () => (s.pair ? TOKENS[0] : revert()), token1: () => (s.pair ? TOKENS[1] : revert()) }),
+    ...Object.fromEntries(TOKENS.map((a, i) => [a, fns(abi.pairAbi, { symbol: () => (s.pair[i] ?? revert()).symbol, decimals: () => (s.pair[i] ?? revert()).decimals })])),
     [DEFAULTS.hub]: fns(abi.hubAbi, {
       delegatePredictionPower: delegate,
       setAllowedDelegator: ([a], ctx) => { if (ctx.write) s.allowed[ctx.from] = lc(a); },

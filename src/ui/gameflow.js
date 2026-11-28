@@ -1,6 +1,7 @@
 // The Game tab's flow (docs/design/base.md#the-game), pure: which streams it shows and in what order, when Submit
 // shows early, the chart's line and the latest value's words. src/ui/game.js draws it; main.js keeps its state.
 import { valueText } from './format.js';
+import { displayValueOf, directionToChain, directionToDisplay, orientationOf } from '../chain/streamOrientation.js';
 
 const WAIT = { DuplicatePrediction: 'already predicted this round', AlreadyPredicted: 'already predicted this round' };
 
@@ -54,13 +55,36 @@ export const submitEarly = ({ index, favorites, picks, split = 0 }) => picks > 0
 /**
  * The latest value as the game shows it, above the chart: the number, Sentiment streams too (the owner, 2026-10-26), in
  * the stream's own units: the chain keeps an integer with the adapter's `decimals` after the point (`display`; a
- * Sentiment stream's 18: 999999228392505300 is 0.999999).
+ * Sentiment stream's 18: 999999228392505300 is 0.999999); a price stream's tick as its price (valueText).
  */
 export function latestText(stream, at = null) {
   const h = stream?.history ?? [];
   const x = at == null ? h.at(-1) : h[at];
   return x ? valueText(x.value, stream.display) : '';
 }
+
+/**
+ * A stream's history as the chart plots it: a price stream's ticks as the prices shown, so the line moves the way the
+ * numbers do (read upside down, rising ticks draw a falling line: chain/streamOrientation.js); any other stream's as it is.
+ */
+export function shownHistory(stream) {
+  if (!orientationOf(stream.display).isTick) return stream.history;
+  return stream.history.map((x) => ({ ...x, value: displayValueOf(Number(x.value), stream.display) ?? Number(x.value) }));
+}
+
+/**
+ * A press on a stream (UP or DOWN, on what is shown) as the call to send: { stream, direction }, the direction the
+ * chain scores. On an inverted price stream that is the opposite of the press, by the display its chart was drawn with.
+ */
+export const callOf = (stream, pressed) => ({ stream, direction: directionToChain(pressed, orientationOf(stream.display)) });
+
+/**
+ * A noted play (its `calls`: [{ streamId, name, direction }], kept as the chain scores them) as it is shown: each call the
+ * way its stream's shown value was called, by that stream's display in `streams` (the game's read: what the play
+ * screen draws with). Without calls: as it is.
+ */
+export const shownPlay = (play, streams) => (play?.calls ? { ...play, calls: play.calls.map((c) => ({ ...c,
+  direction: directionToDisplay(c.direction, orientationOf(streams.find((s) => s.streamId === c.streamId)?.display)) })) } : play);
 
 /**
  * The chart's point under a finger at `frac` (0 left, 1 right) of its width: { i, x, y } in the chart's 100 × 100 box,

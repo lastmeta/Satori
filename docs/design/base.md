@@ -466,9 +466,25 @@ between the header and the tab bar.
   confuse). Only the others go in the transaction; none left: nothing sent.
 - Nothing to play otherwise (no games, staked elsewhere, a stream's value
   too old): why, calmly, and Check again.
-- Not ported from the dapp: the soft limit of 5 and Continue Predicting, a
-  Uniswap stream's price orientation (only the Sentiment stream "satori", shown
-  as "Satori Sentiment", is live), payouts, streaks, the countdown.
+- **A price stream** (a Uniswap V3 stream: its value is a tick, its provider
+  the pool) is shown as the pool's price, as the dapp shows it
+  (`src/chain/streamOrientation.js`, its `streamOrientation.ts` ported).
+  `chain.streamDisplays` asks the pool for its pair (`tickPrice`: each
+  token's symbol and decimals; a pool that does not answer: the tick as it
+  is). A pool whose own price is under 1 at tick 0 reads upside down
+  (SATORI/USDC: tick 290116 is 3.97 SATORI per USDC, shown as 0.252, "USDC per
+  SATORI"), so the price falls as the tick rises, and everything shown flips
+  with it from that one flag: the value, the chart's line, each Up and Down
+  (the calls, the Sent screen, the last batch, a model, a day's calls), and
+  what a press sends (Up sends DOWN: `callOf`, `src/ui/gameflow.js`). The
+  chain scores the tick, the daily batch forecasts the tick, and the app
+  keeps every direction as it was sent (`base_last_batch`, `game_last_play`,
+  the activity's calls, the relays' `satori-contract-<id>_pred`). What holds
+  only a stream id reads the pair kept on this device
+  (`satori-stream-orientation`, written by each read of the displays; a
+  stream not read here yet shows as stored).
+- Not ported from the dapp: the soft limit of 5 and Continue Predicting,
+  payouts, streaks, the countdown.
 
 ### A batch that never mines
 

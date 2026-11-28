@@ -10,7 +10,7 @@ import { state } from './state.js';
 import { fact, form, sparkPath, unlockPrompt } from './parts.js';
 import {
   fmtNum, fmtWhen, networkLine, registrationText, mismatchText, pollText, submitText, modelTitle, modelText, historyText,
-  fmtCadence, shortKey, obsText, rawText, catalogMatch, predText, figure, valueText, votesText,
+  fmtCadence, shortKey, obsText, rawText, catalogMatch, predText, figure, valueText, unitText, votesText,
 } from './format.js';
 import { listingOf } from '../neuron/market.js';
 import { watchText, recordGroups, firstRows, recordDetail, SHOWN } from './record.js';
@@ -163,7 +163,7 @@ function network(a) {
 const votes = () => state.votes;
 /** A stream's row as last read (the rows are drawn once per stream; their words follow each read). */
 const voteRowOf = (s) => () => votes().streams.find((x) => x.streamId === s.streamId) ?? s;
-const latestOf = (s) => (s.latest == null ? '–' : `${valueText(s.latest, s.display)}${s.display?.unit ? ` ${s.display.unit}` : ''}`);
+const latestOf = (s) => (s.latest == null ? '–' : `${valueText(s.latest, s.display)}${unitText(s.display) ? ` ${unitText(s.display)}` : ''}`);
 const votesHead = (v) => {
   if (!v.loaded) return v.error ? '' : "Reading the Satori contract's streams…";
   return `Each round's SATORI is split across these games by their votes. ${Number(v.burned) > 0 ? `${figure(v.burned)} SATORI voted in all.` : 'No votes yet.'}`;

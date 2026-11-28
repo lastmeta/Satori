@@ -7,7 +7,7 @@ import { html } from '@arrow-js/core';
 import { state } from './state.js';
 import { unlockPrompt } from './parts.js';
 import { figure } from './format.js';
-import { latestText, linePoints, nothingText, pointAt, submitEarly, stepOf, opensAgain, againText } from './gameflow.js';
+import { latestText, linePoints, nothingText, pointAt, shownHistory, shownPlay, submitEarly, stepOf, opensAgain, againText } from './gameflow.js';
 import { UP, DOWN } from '../chain/index.js';
 import { SATORI_DAILY_URL } from '../chain/config.js';
 
@@ -182,8 +182,6 @@ let justDragged = false;
 /** The click that ends a drag is not a press. */
 const tap = (fn) => () => { if (!justDragged) fn(); };
 
-const callWord = (d) => (d === UP ? 'up' : 'down');
-
 // ── the wallet on top: its SATORI, always; what can be claimed, with CLAIM (Home's Claim), while there is some ──
 const claimable = () => Number(state.base.claimable?.total ?? 0);
 // the claim done; a new amount after it (the next rewards, or a part that failed) can be claimed again
@@ -229,7 +227,7 @@ const scrub = (s, down = false) => (e) => {
   const cs = getComputedStyle(el);
   const left = r.left + parseFloat(cs.paddingLeft);
   const width = r.width - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
-  const p = pointAt(s.history, width > 0 ? (e.clientX - left) / width : 1);
+  const p = pointAt(shownHistory(s), width > 0 ? (e.clientX - left) / width : 1);
   state.gameScrub = p ? { streamId: s.streamId, ...p } : null;
 };
 /** The finger lifted off the chart: back to the latest, and on or back if it flicked. */
@@ -274,7 +272,7 @@ function play(a) {
           <b class="gname" data-test="game-name">${s.name}</b>
           <span class="glatest" data-test="game-latest" data-scrub="${() => String(scrubbed(s))}">${() => latestText(s, scrubbed(s) ? state.gameScrub.i : null)}</span>
         </div>
-        <svg class="gchart" data-test="game-chart" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" @pointerdown="${scrub(s, true)}" @pointermove="${scrub(s)}" @pointerup="${unscrub(m)}" @pointercancel="${unscrub(m)}"><polyline points="${linePoints(s.history)}"></polyline><line class="gscrub" data-test="game-scrub" x1="${() => sx(s)}" x2="${() => sx(s)}" y1="0" y2="100" visibility="${() => (scrubbed(s) ? 'visible' : 'hidden')}"></line><line class="gscrub-dot" x1="${() => sx(s)}" x2="${() => sx(s)}" y1="${() => sy(s)}" y2="${() => sy(s)}" visibility="${() => (scrubbed(s) ? 'visible' : 'hidden')}"></line></svg>
+        <svg class="gchart" data-test="game-chart" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" @pointerdown="${scrub(s, true)}" @pointermove="${scrub(s)}" @pointerup="${unscrub(m)}" @pointercancel="${unscrub(m)}"><polyline points="${linePoints(shownHistory(s))}"></polyline><line class="gscrub" data-test="game-scrub" x1="${() => sx(s)}" x2="${() => sx(s)}" y1="0" y2="100" visibility="${() => (scrubbed(s) ? 'visible' : 'hidden')}"></line><line class="gscrub-dot" x1="${() => sx(s)}" x2="${() => sx(s)}" y1="${() => sy(s)}" y2="${() => sy(s)}" visibility="${() => (scrubbed(s) ? 'visible' : 'hidden')}"></line></svg>
       </div>`.key(`${s.streamId}:${g().index}:${starred()}`) : ''; // plain values inside: drawn again when one changes (home.js cell)
     }}</div>
     <div class="gbtns-area">
@@ -290,7 +288,8 @@ function play(a) {
   </div>`;
 }
 
-// a call in the list: its arrow, as on the buttons (up at 45°, down at -45°), green or red; opening a new tab
+// a call in the list: its arrow, as on the buttons (up at 45°, down at -45°), green or red, the way it was pressed
+// (state.game.picks; a play sent before: gameflow.js shownPlay); opening a new tab
 const callArrow = (d) => html`<svg class="${d === UP ? 'garrow up' : 'garrow down'}" viewBox="0 0 24 24" role="img" aria-label="${d === UP ? 'up' : 'down'}"><path d="${d === UP ? 'M6 18L18 6M9 6h9v9' : 'M6 6l12 12M18 9v9H9'}"></path></svg>`;
 const NEW_TAB = () => html`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"></path></svg>`;
 
@@ -338,7 +337,7 @@ export function gameTab(a) {
               @click="${a.gameRemind}">${() => (reminded() ? 'Reminder set' : g().reminding ? 'Setting…' : 'Remind me')}</button>
             <p class="error small" role="alert" data-test="game-remind-error" hidden="${() => !g().remindError}">${() => g().remindError}</p>
           </div>
-          <ul class="gcalls gsent-calls" data-test="game-sent-calls" hidden="${() => !g().sent?.calls?.length}">${() => (g().sent?.calls ?? []).map((c) => html`<li><span>${c.name}</span>${callArrow(c.direction)}</li>`.key(`${c.streamId}:${c.direction}`))}</ul>
+          <ul class="gcalls gsent-calls" data-test="game-sent-calls" hidden="${() => !g().sent?.calls?.length}">${() => (shownPlay(g().sent, g().streams)?.calls ?? []).map((c) => html`<li><span>${c.name}</span>${callArrow(c.direction)}</li>`.key(`${c.streamId}:${c.direction}`))}</ul>
           <button class="gsent-dismiss" data-test="game-dismiss" @click="${a.gameRest}">Dismiss</button>
         </div>
         ${play(a)}

@@ -18,6 +18,7 @@ import { requestAddress, signText } from './keys/connect.js';
 import { openRelay, RELAYS } from './keys/relay.js';
 import { DEFAULTS as CHAIN } from './chain/config.js';
 import { same, UP, DOWN } from './chain/index.js';
+import { directionToDisplay, orientationFor } from './chain/streamOrientation.js';
 import { createAutoLock } from './keys/autolock.js';
 import { createCentral, OFFCHAIN, ONCHAIN } from './central/index.js';
 import { cycle, register, createPoller, centralStatus as statusOf, claimTab, firstPollAt, SERVICE_PAUSED } from './neuron/index.js';
@@ -1277,6 +1278,7 @@ watch(() => {
 /**
  * A day on Home's strip: its network predictions marked against no change (each stream's values from the day before
  * to two days after), its contract calls with their results (each stream's history on the chain, once per stream).
+ * A call is scored as it was sent, then said the way its stream's shown value was called (streamOrientation.js).
  */
 async function dayDetail(date) {
   const [a, b] = dayRange(date);
@@ -1293,7 +1295,7 @@ async function dayDetail(date) {
     if (!batch.calls) continue;
     batch.calls = await Promise.all(batch.calls.map(async (c) => {
       const h = await historyOf(c.streamId);
-      return { ...c, result: h ? callResult(c, h) : null };
+      return { ...c, direction: directionToDisplay(c.direction, orientationFor(c.streamId)), result: h ? callResult(c, h) : null };
     }));
   }
   return day;

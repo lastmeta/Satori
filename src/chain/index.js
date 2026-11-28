@@ -18,7 +18,7 @@ import {
 import { privateKeyToAccount, toAccount as customAccount } from 'viem/accounts';
 import { base as baseMainnet, baseSepolia } from 'viem/chains';
 import {
-  adapterUiAbi, airdropAbi, engineAbi, erc20PermitAbi, gamesAbi, hubAbi, lensAbi, merkleAbi, multicall3Abi, registryAbi, rewardsAbi, safeAbi,
+  adapterUiAbi, airdropAbi, engineAbi, erc20PermitAbi, gamesAbi, hubAbi, lensAbi, merkleAbi, multicall3Abi, pairAbi, registryAbi, rewardsAbi, safeAbi,
   splitterAbi, tokenAbi, uupsAbi, votingAbi,
 } from './abi.js';
 import { approveFor, signPermit } from './permit.js';
@@ -212,6 +212,24 @@ export function createChain({ config, transport, pollingInterval = 1000, settle 
     ...Object.fromEntries(UPGRADEABLE.map((n) => [`uups.${n}`, c(n, uupsAbi)])) };
   const read = (call) => client.readContract(call);
   const many = (contracts) => client.multicall({ contracts, allowFailure: false });
+  /**
+   * Each Uniswap V3 pool's pair: { decimals0, decimals1, symbol0, symbol1 }, or null where the pool or one of its
+   * tokens does not answer, in the order of `pools`. Two multicalls: the pools' tokens, then each token's symbol and
+   * decimals, once.
+   */
+  async function poolPairs(pools) {
+    const of = (address) => (functionName) => ({ address, abi: pairAbi, functionName });
+    const tokens = (await client.multicall({ allowFailure: true, contracts: pools.flatMap((p) => ['token0', 'token1'].map(of(p))) }))
+      .map((r) => (r.status === 'success' ? r.result : null));
+    const asked = [...new Set(tokens.filter(Boolean))];
+    const said = asked.length ? await client.multicall({ allowFailure: true, contracts: asked.flatMap((t) => ['symbol', 'decimals'].map(of(t))) }) : [];
+    const facts = new Map(asked.map((t, i) => [t, said[2 * i].status === 'success' && said[2 * i + 1].status === 'success'
+      ? { symbol: said[2 * i].result, decimals: said[2 * i + 1].result } : null]));
+    return pools.map((_, i) => {
+      const [a, b] = [facts.get(tokens[2 * i]), facts.get(tokens[2 * i + 1])];
+      return a && b ? { decimals0: a.decimals, decimals1: b.decimals, symbol0: a.symbol, symbol1: b.symbol } : null;
+    });
+  }
   /** A call run from `from` without sending: null when it would pass, else the revert's name; RPC errors throw. */
   const dryRun = async (call, from) => {
     try {
@@ -571,7 +589,11 @@ export function createChain({ config, transport, pollingInterval = 1000, settle 
      * How streams' values read, as their adapters say (valueDisplay, IStreamAdapterUIDescriptor.sol): the values are
      * integers in the stream's own units, `decimals` of them after the point (a Sentiment stream: 18, "SATORI", "Net
      * prediction flow"). Three multicalls: the streams' adapter and config, the adapters' addresses, their displays.
-     * → [{ decimals, unit, label }] in the order of `ids`; null for a stream with no adapter (set by its key) or unread
+     * A stream whose unit is 'tick' holds a Uniswap V3 tick and its provider is the pool: its pair is asked too
+     * (poolPairs, two more multicalls), `tickPrice`, what shows the tick as a price (streamOrientation.js). A pool or
+     * token that does not answer leaves it out, and the tick reads as it is.
+     * → [{ decimals, unit, label, tickPrice?: { decimals0, decimals1, symbol0, symbol1 } }] in the order of `ids`; null
+     * for a stream with no adapter (set by its key) or unread
      */
     async streamDisplays(ids) {
       if (!ids.length) return [];
@@ -586,11 +608,15 @@ export function createChain({ config, transport, pollingInterval = 1000, settle 
       const shown = live.length ? await client.multicall({ allowFailure: true, contracts: live.map((m) => ({ address: at.get(m.adapterId),
         abi: adapterUiAbi, functionName: 'valueDisplay', args: [m.provider, m.config] })) }) : [];
       let k = 0;
-      return asked.map((m) => {
+      const displays = asked.map((m) => {
         if (!m) return null;
         const r = shown[k++];
         return r.status === 'success' ? { decimals: r.result[0], unit: r.result[1], label: r.result[2] } : null;
       });
+      const ticks = ids.map((_, i) => i).filter((i) => displays[i]?.unit.toLowerCase() === 'tick' && !same(metas[i].provider, zeroAddress));
+      const pairs = ticks.length ? await poolPairs(ticks.map((i) => metas[i].provider)).catch(() => []) : [];
+      ticks.forEach((i, n) => { if (pairs[n]) displays[i].tickPrice = pairs[n]; });
+      return displays;
     },
 
     /**

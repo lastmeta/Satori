@@ -11,7 +11,7 @@ import { toggleDest } from './neuron/models.js';
 import { box as modelBox } from './ui/models.js';
 import { NEED_GAS, NEED_ALIAS_GAS, NEED_STAKE_GAS, checkVoteAmount } from './neuron/base.js';
 import { shareLink, sharedLink } from './neuron/referral.js';
-import { queueOf, stepOf, favoritesIn, played, opensAgain } from './ui/gameflow.js';
+import { queueOf, stepOf, favoritesIn, played, opensAgain, callOf } from './ui/gameflow.js';
 import { playerOf } from './neuron/play.js';
 import { DEFAULT_PRICE } from './ui/market.js';
 import { formatEther, getAddress, isAddress, parseEther } from 'viem';
@@ -632,7 +632,7 @@ export function createActions(app) {
         state.game = { ...state.game, loading: false, error: errorText(err) };
       }
     },
-    /** Up (UP) or down (DOWN) on the stream shown; the next one. */
+    /** Up (UP) or down (DOWN) on the stream shown, kept as pressed (what is sent: gameSend); the next one. */
     gamePick(direction) {
       const s = state.game.queue[state.game.index];
       if (!s || state.game.screen !== 'play') return;
@@ -717,10 +717,11 @@ export function createActions(app) {
     /**
      * Send the calls: from the alias when staked with it; else from the wallet (Unlock in place, or its wallet app).
      * Streams already predicted (gameflow.js played) are not sent: done, as if they were. All of them: done, nothing sent.
+     * Each press goes as the direction the chain scores (gameflow.js callOf: an inverted price stream's, the opposite).
      */
     async gameSend() {
       const g = state.game;
-      const calls = g.queue.filter((s) => g.picks[s.streamId]).map((s) => ({ stream: s, direction: g.picks[s.streamId] }));
+      const calls = g.queue.filter((s) => g.picks[s.streamId]).map((s) => callOf(s, g.picks[s.streamId]));
       if (!calls.length || g.sending) return undefined;
       // who sends: the stake read from the chain now, at Submit (the tab's read may be minutes old, a Stake elsewhere since)
       state.game = { ...state.game, sending: true, sendError: '' };

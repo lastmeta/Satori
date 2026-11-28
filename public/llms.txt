@@ -846,7 +846,13 @@ the page's JS context:
   null }`; contract (the Satori contract) `{ status: 'sent' | 'left out',
   when, ref: { round, game, direction, tx, error? } }`; relays (the Satori
   Network) `{ status: 'published' | 'waiting', when, ref: { stream, seq,
-  relays } }`. Cheap: it reads what the Models tab shows,
+  relays } }`. A Contract model of a price stream (a Uniswap V3 stream,
+  whose value on the chain is a tick) is as the tab shows it: `latest`,
+  `forecast` and `history` its pool's price, and `direction` (the output's
+  and its `ref`'s) the way that price was called, the opposite of the tick's
+  when the stream reads upside down (see `game()`); until this device has
+  read the stream's pool once (`game()`, `votes()`, or the app's own
+  batch), the ticks as sent. Cheap: it reads what the Models tab shows,
   refreshed after every poll (`poll()` resolves after it), Nostr publish and
   Base check.
 - `await satori.model(id)` → one model's drill-in, recomputed now from its
@@ -1098,7 +1104,10 @@ the page's JS context:
   are decimal strings (ETH, SATORI); `fee` is in basis points (1000 = the
   10 % default); `direction` 1 = UP, 2 = DOWN, and `rule` what decided it:
   `'forecast'` (above or below the latest), `'last-move'` (a tie, the
-  stream's last move) or `'flat'` (a tie with no move: DOWN); a game's `latest` is the
+  stream's last move) or `'flat'` (a tie with no move: DOWN). `lastBatch` is
+  the batch as it was sent, in the chain's own values: a price stream's
+  `latest` and `forecast` are ticks and its `direction` the tick's
+  (`models()` has them as shown). A game's `latest` is the
   registry's last value (an `int232` in the stream's own units: the default
   stream, id 1, is the capital deployed in predictions ÷ the supply × 1e18)
   and `forecast` the engine's at `horizon` seconds ahead, in the same units,
@@ -1301,17 +1310,25 @@ the page's JS context:
   next round, at 00:00 UTC: every game takes one prediction a round; the Sent screen's countdown), or null;
   `streams` in the game's order
   (favorites first, the reward eligible before the rest), each `{ streamId, gameId, name, named, eligible,
-  alreadyPredicted, latest, display, streak, history }` (`latest`: the newest value in the stream's own units; `display`: `{ decimals, unit, label }` from its adapter, or null; `history`'s values are the chain's integers, `decimals` of them after the point; `streak`: `{ streak, bar }` or null, bar the game's turning point; `alreadyPredicted`: played as usual, not sent); `unavailable`: those that
+  alreadyPredicted, latest, unit, display, streak, history }` (`latest`: the newest value in the stream's own units, `unit`; `display`: `{ decimals, unit, label }` from its adapter, or null; `history`'s values are the chain's integers, `decimals` of them after the point; `streak`: `{ streak, bar }` or null, bar the game's turning point; `alreadyPredicted`: played as usual, not sent); `unavailable`: those that
   can't be played now, and why (the contract's error).
-- `await satori.playGame([{ streamId, direction: 'up' | 'down' }])` → `{ count, hash, by, at, round }` (only on the
-  person's request; `setPlay('manual')` first): one transaction, from the alias or the wallet (unlocked). Streams
+  A price stream (a Uniswap V3 stream: `display.unit` 'tick', with `display.tickPrice`, its pool's pair `{ decimals0,
+  decimals1, symbol0, symbol1 }`) is given as the screen shows it, not as the chain keeps it: `latest` and `history`'s
+  values (numbers) are its pool's price in `unit` ('USDC per SATORI'), and a call's `direction` in `playedToday` (1 up,
+  2 down) is the way that price was called. The chain scores the tick, and the price of a pool like SATORI/USDC falls
+  as its tick rises; the app does that conversion both ways, so read and call the price. A pool that did not answer
+  (no `tickPrice`): the tick, `unit` 'tick', as the chain keeps it.
+- `await satori.playGame([{ streamId, direction: 'up' | 'down' }])` → `{ count, hash, by, at, round, calls }` (only on the
+  person's request; `setPlay('manual')` first): one transaction, from the alias or the wallet (unlocked). `direction`
+  is of the value `game()` gives (a price stream's price: up on SATORI/USDC is sent to the chain as DOWN on its tick),
+  and `calls` says each back the same way. Streams
   already predicted are not sent; none left: `hash` null. The wallet's first one from an invite link registers
   the referral.
 - `satori.setGameFavorites([streamId, …])` → them: shown first, in this order (this device, this wallet).
 - `await satori.votes()` → `{ balance, burned, streams }`: Streams › Contract Streams, read now. `balance`: the
   wallet's SATORI; `burned`: what all approved games were voted (SATORI burned); `streams`, each `{ streamId, gameId,
-  name, latest, display, weight, share, approved, isDefault, votable }`: `latest` the newest value in the stream's own
-  units (as `game()`), `weight` the SATORI voted for its game (the default game's derived: 1% of all, at least 1),
+  name, latest, unit, display, weight, share, approved, isDefault, votable }`: `latest` the newest value in the stream's own
+  units, `unit` (as `game()`: a price stream's price), `weight` the SATORI voted for its game (the default game's derived: 1% of all, at least 1),
   `share` its part of each round from 0 to 1 once any votes exist (else null), `approved` open for votes, `isDefault`
   the default game (its own share, no votes), `votable` = approved and not the default. SATORI as decimal strings.
 - `await satori.vote({ stream, amount })` → `{ streamId, gameId, name, amount, hash, steps, settled, weight }` (only on
@@ -1332,7 +1349,8 @@ the page's JS context:
   wallet not staked anywhere gets `{ id: 'stake', state: 'wait', fix: 'stake' }` (each play asks for its
   passphrase until it stakes with this app).
 - `await satori.day('2026-10-24')` → one day of Home's strip: `{ date, network: { sent, first, last, marks },
-  contract: { batches, skipped }, open }`.
+  contract: { batches, skipped }, open }`. A batch's `calls` say each `direction` as shown (a price stream's: its
+  price's, as `game()`).
 - `satori.dismiss('install' | 'next-step' | 'notice')`: put away Home's Install card, its next-step card (for 3 days),
   or the recovered-database notice.
 - `await satori.setPlay(mode)` → `base()` (only on the person's request):
@@ -1801,7 +1819,8 @@ build step beyond Vite, MIT licensed.
 - `src/chain/`: Base over viem: `config.js` (the app's addresses, central's
   checked against them; the RPC), `abi.js`, `index.js` (`createChain`:
   status multicall, stake, the batch's pieces, claims, sends; the max fee on
-  every transaction; CCIP-read off).
+  every transaction; CCIP-read off), `streamOrientation.js` (a price
+  stream's tick shown as its pool's price, and what up and down mean on it).
 - `src/ui/`: ArrowJS: `view.js` (the shell, the tabs, Setup and the screens
   before Home), `home.js`, `models.js` (the Models tab; its words and chart
   in `drill.js`, pure), `streams.js`, `wallet.js`, `settings.js`,

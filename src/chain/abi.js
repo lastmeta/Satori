@@ -70,6 +70,17 @@ export const registryAbi = abi(
 /** A stream adapter's UI descriptor (IStreamAdapterUIDescriptor.sol): how its values read. Must not revert; some adapters lack it. */
 export const adapterUiAbi = abi('function valueDisplay(address target, bytes config) view returns (uint8 decimals, string unit, string label)');
 
+/**
+ * Not Satori's: a Uniswap V3 pool's two tokens, and a token's symbol and decimals. A price stream's provider is its
+ * pool, and its pair is what shows the stream's tick as a price (index.js streamDisplays, streamOrientation.js).
+ */
+export const pairAbi = parseAbi([
+  'function token0() view returns (address)',
+  'function token1() view returns (address)',
+  'function symbol() view returns (string)',
+  'function decimals() view returns (uint8)',
+]);
+
 export const hubAbi = abi(
   'function delegatePredictionPower(address delegate)',
   'function setAllowedDelegator(address allowed)',

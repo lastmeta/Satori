@@ -1,5 +1,6 @@
 // Small display helpers. Times are unix seconds.
 import { skipText } from '../neuron/health.js';
+import { displayValueOf, directionToDisplay, orientationFor, orientationOf } from '../chain/streamOrientation.js';
 
 export function fmtNum(n) {
   if (n == null || !Number.isFinite(n)) return '–';
@@ -280,10 +281,13 @@ export function gasText(id) {
 
 const arrow = (d) => (d === 1 ? '↑' : '↓');
 
-/** The last batch sent: round, time, each game's direction, what was left out. */
+/**
+ * The last batch sent: round, time, each game's direction, what was left out. A direction is the way the stream's shown
+ * value was called: an inverted price stream's, the opposite of what was sent (streamOrientation.js).
+ */
 export function batchText(b) {
   if (!b) return 'None yet';
-  const games = b.games.map((g) => `game ${g.gameId} ${arrow(g.direction)}`).join(', ');
+  const games = b.games.map((g) => `game ${g.gameId} ${arrow(directionToDisplay(g.direction, orientationFor(g.streamId)))}`).join(', ');
   const out = b.dropped?.length ? ` · left out: ${b.dropped.map((g) => `game ${g.gameId} (${g.error})`).join(', ')}` : '';
   return `Round ${b.round} · ${fmtWhen(b.at)} · ${games}${out}`;
 }
@@ -294,9 +298,13 @@ export const figure = (x) => (x == null ? '–' : fmtNum(Number(x)));
 
 /**
  * A registry stream's value in its own units: the chain keeps an integer with its adapter's `decimals` after the point
- * (`display`, valueDisplay; none: a plain number). 999999228392505300 with 18: '0.999999'.
+ * (`display`, valueDisplay; none: a plain number). 999999228392505300 with 18: '0.999999'. A price stream's is a
+ * Uniswap tick, shown as its pool's price once the pair is known (streamOrientation.js): 290116 is '0.251798'.
  */
-export const valueText = (value, display) => fmtNum(Number(value) / 10 ** (display?.decimals ?? 0));
+export const valueText = (value, display) => fmtNum(displayValueOf(Number(value), display) ?? Number(value) / 10 ** (display?.decimals ?? 0));
+
+/** The unit beside that value: a price stream's pair ('USDC per SATORI'), else its adapter's ('SATORI'; none: ''). */
+export const unitText = (display) => orientationOf(display).unitLabel || (display?.unit ?? '');
 
 /** A share of each round, from 0 to 1: '42%', '1%', '0.012%' (two significant digits). */
 export const shareText = (share) => `${(share * 100).toLocaleString('en-US', { maximumSignificantDigits: 2 })}%`;

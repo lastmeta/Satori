@@ -2,7 +2,8 @@
 // model(id) data. A fabricated model with two outputs proves the drill-in draws every output and its destinations.
 import { describe, expect, test } from 'vitest';
 import { drillView, rowView, outcomesView, statusView, chartOf, pctText, qualityText, destinationView, numText, retrainView, ratioWords } from './drill.js';
-import { summaryOf, qualityOf } from '../neuron/models.js';
+import { summaryOf, qualityOf, baseModels } from '../neuron/models.js';
+import { rememberOrientation } from '../chain/streamOrientation.js';
 
 const H = 3600;
 const q = (score, persist = 0.01, kind = 'bvar') => qualityOf({ kind, score, persist });
@@ -175,6 +176,19 @@ describe('the list and the status', () => {
     const hourly = rowView({ ...TWO, name: 'rain', outputs: [{ ...TWO.outputs[1], forecast: { value: 4, step: H, horizon: H, at: AT } }] });
     expect(hourly).toMatchObject({ nowText: 'Now 31', nextText: 'in 1 h 4', arrow: '↓' });
     expect(rowView({ ...TWO, name: 'btc', outputs: [{ ...TWO.outputs[1], as: 'btc_pred' }] }).as).toBe('btc_pred');
+  });
+
+  test('a Contract model of a price stream (a Uniswap tick): the row and Out say its price and the way the price was called', () => {
+    const batch = { round: 20743, at: AT, hash: '0x' + 'ab'.repeat(32), dropped: [], games: [
+      { streamId: 92, gameId: 2, named: false, decimals: 0, direction: 1, rule: 'forecast', model: 'bar1', latest: '290116', forecast: '290200', horizon: 24 * H, step: 12 * H }] };
+    // its pool not known on this device yet: the ticks and the tick's direction, as before
+    expect(rowView(baseModels(batch)[0])).toMatchObject({ latest: '290,116.00', forecast: '290,200.00', arrow: '↑' });
+    rememberOrientation(92, { tickPrice: { decimals0: 6, decimals1: 18, symbol0: 'USDC', symbol1: 'SATORI' } }); // read upside down
+    const [m] = baseModels(batch);
+    expect(rowView(m)).toMatchObject({ nowText: 'Now 0.251798', nextText: 'in 24 h 0.249692', arrow: '↓' });
+    const [out] = drillView({ ...m, model: { kind: 'bar1', horizon: 24 * H, step: 12 * H } }, { now: AT }).outputs;
+    expect(out).toMatchObject({ latest: '0.251798', forecast: 'In 24 h 0.249692', arrow: '↓' });
+    expect(out.destinations[0].text).toBe('Round 20743 · DOWN · tx 0xabab…abab');
   });
 
   test('the status: by kind, by mark', () => {

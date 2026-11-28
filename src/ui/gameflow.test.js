@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
-import { queueOf, stepOf, played, favoritesIn, submitEarly, latestText, linePoints, nothingText, opensAgain, againText, pointAt } from './gameflow.js';
+import { queueOf, stepOf, played, favoritesIn, submitEarly, latestText, linePoints, nothingText, opensAgain, againText, pointAt, shownHistory, callOf, shownPlay } from './gameflow.js';
+import { UP, DOWN } from '../chain/index.js';
 
 const s = (streamId, weight, o = {}) => ({ streamId, weight: String(weight), blocked: null, named: false, history: [], ...o });
 
@@ -78,4 +79,47 @@ test("pointAt: the point nearest the finger's place across the chart; the value 
   expect(pointAt([], 0.5)).toBe(null);
   expect(latestText({ history: h }, 1)).toBe('30');
   expect(latestText({ history: h })).toBe('40');
+});
+
+// Base's price streams (chain/streamOrientation.js): a Uniswap V3 tick, shown as its pool's price
+const TICK = { decimals: 0, unit: 'tick', label: 'Uniswap V3 TWAP tick' };
+const SATORI_USDC = { ...TICK, tickPrice: { decimals0: 6, decimals1: 18, symbol0: 'USDC', symbol1: 'SATORI' } }; // read upside down
+const WETH_USDC = { ...TICK, tickPrice: { decimals0: 18, decimals1: 6, symbol0: 'WETH', symbol1: 'USDC' } };
+const ticks = (display, ...values) => s(2, 1, { display, history: values.map((value) => ({ value: String(value) })) });
+
+test('a price stream: the latest value is its price, not its tick; under a finger too', () => {
+  const satori = ticks(SATORI_USDC, 290000, 290116);
+  expect(latestText(satori)).toBe('0.251798');
+  expect(latestText(satori, 0)).toBe('0.254736');
+  expect(latestText(ticks(WETH_USDC, -202264))).toBe('1,645.22');
+  expect(latestText(ticks(TICK, 290116))).toBe('290,116.00'); // its pool did not answer: the tick, as before
+});
+
+test('a price stream: the chart plots the price shown, so rising ticks on an inverted stream draw a falling line', () => {
+  expect(linePoints(shownHistory(ticks(SATORI_USDC, 290000, 290116)))).toBe('0,8 100,92');
+  expect(linePoints(shownHistory(ticks(WETH_USDC, -202264, -202000)))).toBe('0,92 100,8'); // not inverted: rising
+  expect(pointAt(shownHistory(ticks(SATORI_USDC, 290000, 290116)), 1)).toEqual({ i: 1, x: 100, y: 92 }); // the latest, at the bottom
+  const plain = ticks(TICK, 290000, 290116);
+  expect(shownHistory(plain)).toBe(plain.history); // no pair known: the history as it is
+  expect(linePoints(shownHistory(plain))).toBe('0,92 100,8');
+  expect(shownHistory(s(1, 1, { named: true, display: { decimals: 18 }, history: [{ value: '5' }] }))).toEqual([{ value: '5' }]);
+});
+
+test('a press becomes the call the chain scores: Up on an inverted price stream is sent as DOWN; any other stream as pressed', () => {
+  const [satori, weth, plain] = [ticks(SATORI_USDC, 290116), ticks(WETH_USDC, -202264), s(1, 1)];
+  expect(callOf(satori, UP)).toEqual({ stream: satori, direction: DOWN });
+  expect(callOf(satori, DOWN)).toEqual({ stream: satori, direction: UP });
+  expect([callOf(weth, UP).direction, callOf(weth, DOWN).direction]).toEqual([UP, DOWN]);
+  expect([callOf(plain, UP).direction, callOf(plain, DOWN).direction, callOf(ticks(TICK, 1), UP).direction]).toEqual([UP, DOWN, UP]);
+});
+
+test('a play as it is shown: kept as the chain scores it, each call drawn the way its price was called (a stored DOWN on an inverted stream: Up)', () => {
+  const streams = [ticks(SATORI_USDC, 290116), s(1, 1), { ...ticks(WETH_USDC, -202264), streamId: 3 }];
+  const play = { round: 20754, count: 3, hash: '0xab', calls: [{ streamId: 2, name: 'SATORI/USDC', direction: DOWN },
+    { streamId: 1, name: 'Satori Sentiment', direction: DOWN }, { streamId: 3, name: 'WETH/USDC', direction: UP }, { streamId: 9, name: 'gone', direction: UP }] };
+  expect(shownPlay(play, streams)).toEqual({ ...play, calls: [{ streamId: 2, name: 'SATORI/USDC', direction: UP },
+    { streamId: 1, name: 'Satori Sentiment', direction: DOWN }, { streamId: 3, name: 'WETH/USDC', direction: UP }, { streamId: 9, name: 'gone', direction: UP }] });
+  expect(play.calls[0].direction).toBe(DOWN); // what is kept is not touched
+  const noted = { round: 20754, count: 1, hash: null }; // noted without its calls: as it is
+  expect([shownPlay(noted, streams), shownPlay(null, streams)]).toEqual([noted, null]);
 });
