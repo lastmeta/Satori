@@ -236,6 +236,48 @@ test('the Game tab: greyed out while automatic; by hand, pick, skip, back, submi
   expect((await page.evaluate(() => window.satori.base())).pendingReferrer).toBe(null);
 });
 
+test('a price stream: its pool\'s price and a chart that moves with it, not the tick; Up on one that reads upside down is sent as DOWN and still shown as up', async ({ context, page }) => {
+  test.setTimeout(120_000);
+  const { s, rpc } = fakeSatori({ round: ROUND, hour: 9 });
+  await stubCentral(context, { rpc });
+  // as Base's SATORI/USDC: a Uniswap tick near 290116, its pool's token0 USDC (6), token1 SATORI (18), so the price in
+  // USDC falls as the tick rises (chain/streamOrientation.js)
+  s.streams[2] = { game: 2, named: false, cadence: 60, name: 'SATORI/USDC', pool: true,
+    display: { decimals: 0, unit: 'tick', label: 'Uniswap V3 TWAP tick' }, history: hourly(72, (i) => 289000 + i * 15) };
+  s.weights[2] = 3n * E18;
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openApp(page);
+  await page.evaluate((p) => window.satori.setup({ passphrase: p }), PASS);
+  await expect(page.locator('body')).toHaveAttribute('data-screen', 'home', { timeout: LOAD_TIMEOUT });
+  const b = await page.evaluate(() => window.satori.base());
+  const [V, A] = [b.wallet.address.toLowerCase(), b.alias.address.toLowerCase()];
+  rpc.eth[V] = 10n ** 17n;
+  rpc.eth[A] = 10n ** 17n;
+  s.balance[V] = 100n * E18;
+  s.delegateOf[V] = A; // staked with the alias: it sends, no passphrase
+  await page.evaluate(() => window.satori.setPlay('manual'));
+  await page.evaluate(() => window.satori.go('game'));
+
+  await expect(name(page)).toHaveText('SATORI/USDC', { timeout: 30_000 });
+  await expect(t(page, 'game-latest')).toHaveText(/^0\.2\d+$/); // about a quarter of a USDC, not 290,065.00
+  const line = (await t(page, 'game-chart').locator('polyline').first().getAttribute('points')).trim().split(/\s+/).map((q) => Number(q.split(',')[1]));
+  expect(line.at(-1)).toBeGreaterThan(line[0]); // the ticks rose, so the price fell: the line ends lower (y grows down)
+  const seen = (await page.evaluate(() => window.satori.game())).streams.find((x) => x.streamId === 2);
+  expect(seen.unit).toBe('USDC per SATORI');
+  expect(seen.history.at(-1).value).toBeLessThan(seen.history[0].value);
+
+  await t(page, 'game-up').click(); // SATORI/USDC up: its price in USDC
+  await t(page, 'game-down').click(); // satori down: the last, so the submit screen
+  await expect(t(page, 'game-submit-screen')).toBeVisible();
+  expect(await calls(page)).toEqual(['SATORI/USDC up', 'satori down']);
+  await t(page, 'game-send').click();
+  await expect(t(page, 'game-sent')).toContainText('2 Predictions submitted', { timeout: 30_000 });
+  // the chain scores the tick, which falls when that price rises: DOWN (0x02) for the press on up; satori's as pressed
+  expect(s.batches.at(-1).requests).toMatchObject([{ gameId: 2, payload: '0x02' }, { gameId: 1, payload: '0x02' }]);
+  expect(await t(page, 'game-sent-calls').locator('li').evaluateAll((li) => li.map((x) => `${x.textContent} ${x.querySelector('svg').getAttribute('aria-label')}`)))
+    .toEqual(['SATORI/USDC up', 'satori down']);
+});
+
 test('by hand: staked after the Game tab was read (here, or in the dapp); Submit reads the stake then: the alias sends, no passphrase', async ({ context, page }) => {
   test.setTimeout(120_000);
   const { s, rpc } = fakeSatori({ round: ROUND, hour: 9 });
