@@ -342,6 +342,66 @@ test('staking out of sync (the token-hook bug): Home red on the Contract chip, t
   await expect(page.evaluate(() => window.satori.unstake())).rejects.toThrow('Staking is out of sync.');
 });
 
+test("lock-free, asked of the chain: the lock is said until the token's controller is no longer the hub; then staked SATORI is sent, and a new stake counts from the next round", async ({ context, page }) => {
+  test.setTimeout(180_000);
+  const { s, rpc, central } = await setup(context);
+  central.noWalletAddress = true; // a central that does not say whom it pays: no mismatch to read past
+  await openApp(page);
+  await page.evaluate((p) => window.satori.setup({ passphrase: p }), PASS);
+  await expect(page.locator('body')).toHaveAttribute('data-screen', 'home', { timeout: LOAD_TIMEOUT });
+  let base = await page.evaluate(() => window.satori.base());
+  const V = base.wallet.address.toLowerCase();
+  rpc.eth[base.alias.address.toLowerCase()] = 10n ** 17n;
+  rpc.eth[V] = 10n ** 17n;
+  s.balance[V] = 100n * E18;
+  await page.evaluate((p) => window.satori.unlock(p), PASS);
+  await page.evaluate((p) => window.satori.backup('wallet', p), PASS); // the backup shown: its advice gone, the Stake card's turn
+  const NOTE = "Staking lets this app predict with your wallet's SATORI every round. The SATORI stays in the wallet and earns";
+  const ADVICE = 'Stake with this app to earn on the Satori contract.';
+
+  // before the upgrade (the hub is the token's controller): staking locks, and both places say so
+  expect(await page.evaluate(() => window.satori.base())).toMatchObject({ lockFree: false });
+  await expect(page.locator('[data-test=action-text]')).toHaveText(`${ADVICE} While staked, your SATORI can't be sent until you unstake.`);
+  await go(page, 'wallet');
+  await expect(fact(page, 'stake-note')).toHaveText(`${NOTE}; it can't be sent while staked, or through the round after you unstake.`);
+
+  // the upgrade, with the app as it is: at its next read of the chain neither says a lock
+  s.lockFree();
+  expect(await page.evaluate(() => window.satori.base())).toMatchObject({ lockFree: true, wallet: { staked: 'none', lock: { locked: false } } });
+  await expect(fact(page, 'stake-note')).toHaveText(`${NOTE}.`);
+  await go(page, 'home');
+  await expect(page.locator('[data-test=action-text]')).toHaveText(ADVICE);
+  expect((await page.evaluate(() => window.satori.health())).action).toMatchObject({ id: 'stake', text: ADVICE });
+
+  // staked: nothing is locked, and the stake counts from the next round
+  await page.evaluate(() => window.satori.stake());
+  base = await page.evaluate(() => window.satori.base());
+  expect(base).toMatchObject({ lockFree: true, alias: { power: '100', predictionPower: '0' }, wallet: { staked: 'alias', inSync: true, lock: { locked: false } } });
+  await go(page, 'wallet');
+  await expect(fact(page, 'staking')).toHaveText('Staked: 100 SATORI with this app · counts from the next round');
+  await expect(fact(page, 'lock')).toHaveText('Free to send');
+  await expect(fact(page, 'stake-note')).toHaveText(`${NOTE}.`);
+  await page.setViewportSize({ width: 390, height: 844 }); // a phone: the line as it wraps there
+  await page.locator('[data-test=wallet-stake-card]').screenshot({ path: test.info().outputPath('lockfree-staking-phone.png') });
+  await page.setViewportSize({ width: 1280, height: 720 });
+  // the staked wallet sends SATORI: the review passes, the send goes through, and the stake follows the balance
+  const to = '0x' + '44'.repeat(20);
+  expect(await page.evaluate((t) => window.satori.quoteSend({ asset: 'SATORI', to: t, amount: '10' }), to)).toMatchObject({ asset: 'SATORI', amount: '10' });
+  expect(await page.evaluate(([t, p]) => window.satori.send({ asset: 'SATORI', to: t, amount: '10', passphrase: p }), [to, PASS]))
+    .toMatchObject({ hash: expect.any(String) });
+  expect(s.balance[to]).toBe(10n * E18);
+  await expect(fact(page, 'staking')).toHaveText('Staked: 90 SATORI with this app · counts from the next round');
+  // the next round: all of it counts, and the line says no more
+  rpc.advance(DAY);
+  expect((await page.evaluate(() => window.satori.base())).alias).toMatchObject({ power: '90', predictionPower: '90' });
+  await expect(fact(page, 'staking')).toHaveText('Staked: 90 SATORI with this app');
+  // unstaked: free to send at once
+  await page.evaluate(() => window.satori.unstake());
+  await expect(fact(page, 'lock')).toHaveText('Free to send');
+  expect(await page.evaluate(([t, p]) => window.satori.send({ asset: 'SATORI', to: t, amount: '1', passphrase: p }), [to, PASS]))
+    .toMatchObject({ hash: expect.any(String) });
+});
+
 test('the Base settings: the RPC (https or a path on this site; empty is the default, a change noted on Home for 24 h) and the max fee, on every transaction', async ({ context, page }) => {
   const { rpc } = await setup(context);
   await openApp(page);

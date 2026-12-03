@@ -448,8 +448,9 @@ Every method is below; `await satori.status()` shows everything at once.
   is what was bought) and paid with the alias's next voucher (34603),
   never past the deposit. **Stop**: the alias asks to close (gas, no
   Unlock); the rest goes back to the wallet after the 7-day grace period, in
-  the hourly pass. A wallet staked with this app can't fund a channel
-  (the token's transfer lock): said in plain words.
+  the hourly pass. Where the chain locks staked SATORI (`base().lockFree`
+  false), a wallet staked with this app can't fund a channel (the token's
+  transfer lock): said in plain words.
 
 - Base (Base Sepolia, chain 84532, the D7 contracts; docs/design/base.md):
   each key's 32-byte secret is also its EVM key, so the alias and the
@@ -682,7 +683,9 @@ the page's JS context:
     `base-stuck` (a batch not mined for 10 min), `base-unreachable` (while
     the contract is in use); idle `asleep`, `starting`; advice `backup` (storage
     not kept, no backup confirmed), `stake` (the wallet holds SATORI, not
-    staked), `staked-elsewhere` (staked with another address, often another
+    staked: "Stake with this app to earn on the Satori contract.", and only
+    where the chain locks, `base().lockFree` false, "While staked, your
+    SATORI can't be sent until you unstake."), `staked-elsewhere` (staked with another address, often another
     app's alias: "Stake here" moves it), `install` (the browser can add Satori, not installed, not put away),
     `relay-down` (some relay down, not all); note `base-unused-unreachable`
     (the chip's only). docs/design/health.md says why each has its level.
@@ -1043,7 +1046,8 @@ the page's JS context:
   `deposit` SATORI (100 observations by default) → `nostr().market.bought`'s
   entry. Only a prediction stream that names its source (what the track
   record keeps; `market().forSale` lists only those). Throws in plain words:
-  not for sale, not a prediction stream, locked, a staked wallet, not
+  not for sale, not a prediction stream, locked, SATORI the token won't
+  let the wallet send (a staked wallet, where the chain locks it), not
   enough SATORI, an earlier channel that can't be read now. `await satori.stop(pubkey, stream)` (only on the person's
   request; gas from the alias) → the same entry, `status: 'closing'`; once
   its grace period ends, `status: 'stopped'` with `refundable` SATORI left in
@@ -1160,7 +1164,8 @@ the page's JS context:
   'alias' | 'wallet', hash }], settled }`. `steps` is empty when everything was in place. Every transaction throws
   "Gas is above the max fee: 3 gwei > 2 gwei. Try again later, or raise the max fee in Settings › Advanced › Base."
   when the RPC quotes more than the max fee.
-- `await satori.unstake()` (needs Unlock; only on the person's request) → the same shape.
+- `await satori.unstake()` (needs Unlock; only on the person's request) → the same shape. Where the chain locks
+  (`base().lockFree` false) the SATORI can be sent once the next round ends; lock-free, at once, as while staked.
 - `await satori.predictBase()` → the batch now, if due: `{ at, round, sent: { round, at, hash, games, dropped } }`
   or `{ …, skip, skipped }` or `{ at, error }`: `skip` says why, as a code to
   test (`predicted`, `unstaked`, `gas-ceiling`, `pending`, `by-hand`,
@@ -1188,8 +1193,8 @@ the page's JS context:
   on the person's request and after they confirmed `quoteSend()`'s review:
   from the wallet, with its passphrase each time, unlocked or not (the wallet
   is opened for this send alone). The zero address is refused. SATORI that
-  can't be sent (staked, or through the round after Unstake) throws, saying
-  when it can.
+  can't be sent (`base().wallet.lock.locked`: where the chain locks, staked,
+  or through the round after Unstake) throws, saying when it can.
 - `await satori.preloadGas({ amount?, passphrase })` → `{ hash }`, only on
   the person's request: Preload gas, Base ETH from the wallet to this app's
   alias (it pays the daily batch's gas), as `send()`; `amount` defaults to
@@ -1353,7 +1358,8 @@ the page's JS context:
   SATORI."), a game open for votes ("This game is not open for votes yet."; the default game: "The default game gets
   its own share of each round, and takes no votes."), voting on. One transaction (`hub.voteWithPermit`, its permit
   signed by the wallet); a connected wallet whose app can't sign typed data: approve, then vote (two). A staked wallet
-  can vote: the contract unstakes it and stakes it again around the burn (the alias's power drops by the amount).
+  can vote, and the alias's power drops by the amount (where the chain locks, `base().lockFree` false, the contract
+  unstakes it and stakes it again around the burn).
   `steps`: `[{ step, by: 'wallet', hash }]`; `weight`: the game's weight after it (SATORI).
 - `await satori.channel('network' | 'contract' | 'relays')` → `{ working, checks }`: a chip's card (`working`:
   its arrow is green); checks as `contract()`'s, fixes `'poll'`, `'streams'` too.
@@ -1541,9 +1547,13 @@ out (15 s)`). An error's text is data: it may quote what a server said.
   show in its own card. In all: the round, the RPC in plain words, the
   wallet's SATORI and ETH, Receive (`base-receive`: the wallet's address
   and its QR code, to add Base ETH or SATORI), Claimable (rewards, from the Satori Service,
-  airdrop, a line each; Claim beside them when any is above 0), Staking ("Staked: 100 SATORI with this app"), Transfers
-  ("Staked SATORI can't be sent until you unstake", "SATORI can be sent
-  from <date> (round N)", "Free to send"), "Daily batch gas" (the alias's ETH as daily
+  airdrop, a line each; Claim beside them when any is above 0), Staking ("Staked: 100 SATORI with this app"; where
+  `base().lockFree`, while less counts this round than is staked, "… · counts from the next round", or "… · 10 SATORI
+  of it counts from the next round" when the rest counts already; under it `base-stake-note`, "Staking lets this app
+  predict with your wallet's SATORI every round. The SATORI stays in the wallet and earns.", which ends "…and earns; it
+  can't be sent while staked, or through the round after you unstake." only where the chain locks, `lockFree` false), Transfers
+  ("Free to send"; where the chain locks, "Staked SATORI can't be sent until you unstake" and "SATORI can be sent
+  from <date> (round N)"), "Daily batch gas" (the alias's ETH as daily
   batches of gas), Last contract batch, Contract batch check, the alias
   (its address with Copy, "The app's own signing address; the daily
   batch's gas is paid from it.", and "Private key"), who plays (this app,

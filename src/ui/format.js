@@ -250,10 +250,27 @@ export function claimableText(c) {
   return claimParts(c).map(([what, x]) => `${amountText(x, 'SATORI')} ${what}`).join(' · ');
 }
 
+/**
+ * The Staking card's note. The lock is said only where the chain locks (base().lockFree false: the hub is the token's
+ * controller); lock-free, or before the chain is read, nothing is said of one.
+ */
+export const stakeNote = (b) => `Staking lets this app predict with your wallet's SATORI every round. The SATORI stays in the wallet and earns${
+  b?.lockFree === false ? "; it can't be sent while staked, or through the round after you unstake" : ''}.`;
+
+/**
+ * Lock-free (base().lockFree), a stake counts from the round after it is made, and SATORI a staked wallet receives from
+ * the round after it arrives: said while less counts this round (alias.predictionPower) than is staked (alias.power).
+ */
+function nextRoundText(v) {
+  const waiting = Number(v.alias.power) - Number(v.alias.predictionPower);
+  if (!v.lockFree || v.alias.predictionPower == null || !(waiting > 0) || fmtNum(waiting) === '0') return '';
+  return Number(v.alias.predictionPower) > 0 ? ` · ${fmtNum(waiting)} SATORI of it counts from the next round` : ' · counts from the next round';
+}
+
 /** The wallet's stake in a few words. */
 export function delegationText(v) {
   const d = v?.wallet?.staked;
-  if (d === 'alias') return `Staked: ${amountText(v.alias.power, 'SATORI')} with this app${v.wallet.inSync === false ? ' · out of sync' : ''}`;
+  if (d === 'alias') return `Staked: ${amountText(v.alias.power, 'SATORI')} with this app${nextRoundText(v)}${v.wallet.inSync === false ? ' · out of sync' : ''}`;
   if (d === 'none') return 'Not staked';
   if (d === 'other') return `Staked with ${v.wallet.stakedWith}, not this app`;
   return '–';

@@ -19,7 +19,8 @@ const failed = (at, error = 'Satori Service 500: boom', data = {}) => row('centr
 
 const central = (o = {}) => ({ url: 'https://central2.satorinet.io', registration: { ok: true, peer_id: 7, walletMismatch: false }, nextPoll: NOW + 9 * H,
   polling: false, pending: 0, ...o });
-const base = (o = {}) => ({ config: 'bundled', error: '', round: 20742, alias: { eth: '0.1', power: '0', lowEth: false, batchesLeft: 100 },
+// lockFree false: a chain before the upgrade (the hub is the token's controller, so staking locks), as Base is
+const base = (o = {}) => ({ config: 'bundled', error: '', round: 20742, lockFree: false, alias: { eth: '0.1', power: '0', lowEth: false, batchesLeft: 100 },
   wallet: { satori: '0', eth: '0', staked: 'none' }, claimable: { rewards: '0', airdrop: '0' }, lastBatch: null, lastCheck: null, checking: false, ...o });
 const staked = (o = {}) => base({ alias: { eth: '0.1', power: '100', lowEth: false, batchesLeft: 100 }, wallet: { satori: '100', eth: '0.1', staked: 'alias' }, ...o });
 const nostr = (o = {}) => ({ relays: [{ url: 'wss://a', state: 'open', write: true }, { url: 'wss://b', state: 'open', write: false }], subscriptions: [], ...o });
@@ -276,6 +277,12 @@ describe('staking (docs/design/health.md: stake, staked-elsewhere, stake-out-of-
     expect(h.reasons).toEqual([{ id: 'stake', status: 'advice', channel: 'contract', text: STAKE_TEXT }]);
     expect(h.action).toEqual({ id: 'stake', text: STAKE_TEXT, button: 'Stake', do: 'stake' });
     expect(h.channels.contract).toEqual({ state: 'idle', tone: 'off', text: 'Not staked' });
+  });
+  test('the lock is said only where the chain locks: lock-free, or its controller not read, the advice is to stake and no more', () => {
+    for (const lockFree of [true, null]) {
+      const h = health({ base: base({ lockFree, wallet: { satori: '100', staked: 'none' } }) });
+      expect(h.action).toEqual({ id: 'stake', text: 'Stake with this app to earn on the Satori contract.', button: 'Stake', do: 'stake' });
+    }
   });
   test('staked with another address (another app\'s alias, after a new phone or a restore): advice, a Stake card to move it here', () => {
     const h = health({ base: base({ wallet: { satori: '100', staked: 'other', stakedWith: '0x' + 'ab'.repeat(20) } }) });

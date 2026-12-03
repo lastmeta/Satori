@@ -11,6 +11,9 @@ newest first. The current reference is /llms.txt; read that first. An entry's
   read, so it is right on both: `base()` has `lockFree` (`token.controller()` is not the hub: true; false: staking
   still locks, and `wallet.lock` says until when; null: not read) and `alias.predictionPower` (what counts this round,
   `rewards.getPredictionPower(alias)`, beside `alias.power`, what is staked).
+- The words follow it. Only where the chain locks (`lockFree` false) do the Wallet tab's Staking note
+  (`base-stake-note`) and Home's `stake` advice say that staked SATORI can't be sent. Lock-free, the Staking line says
+  "… · counts from the next round" while a new stake does not count yet.
 
 ## Changed 2026-11-28 (price streams read as prices)
 
