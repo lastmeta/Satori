@@ -16,13 +16,12 @@ const V = wallet.evmAddress.toLowerCase();
 const NEW = `0x${'ab'.repeat(20)}`;
 const run = { step: () => {}, opts: () => ({}) };
 
-let s, chain;
+let s, rpc, chain;
 const roles = () => rolesOf(chain, wallet.evmAddress);
 const act = async (role, action, typed) => roleAct(chain, wallet, await roles(), role, action, typed, run);
 beforeEach(() => {
-  const f = fakeSatori({ eth: { [V]: 10n ** 16n } });
-  s = f.s;
-  chain = createChain({ config: DEFAULTS, transport: f.rpc.transport, pollingInterval: 1, settle: { tries: 5, ms: 1 } });
+  ({ s, rpc } = fakeSatori({ eth: { [V]: 10n ** 16n } }));
+  chain = createChain({ config: DEFAULTS, transport: rpc.transport, pollingInterval: 1, settle: { tries: 5, ms: 1 } });
 });
 
 test('none held: no values read; the holders as the contracts say (split and schedule: the admin, unless set)', async () => {
@@ -107,5 +106,23 @@ describe('the actions', () => {
     expect(s.frozen.voteLock).toBe(true);
     await expect(act('wiring', 'freezeVoteLock')).rejects.toThrow("can't do that");
     expect(valueOf('wiring', 'voteLock', '')).toBe(zeroAddress);
+  });
+
+  test("lock-free (the token's controller is not the hub): the vote lock's two actions are retired, refused before anything is sent; the rest of the page stays", async () => {
+    const RETIRED = "The vote lock is retired: the hub is no longer the token's controller.";
+    const actions = ROLES.find((x) => x.id === 'wiring').actions;
+    const retired = (v) => actions.filter((a) => a.retired?.(v)).map((a) => a.id);
+    expect(retired((await roles()).wiring.values)).toEqual([]); // the hub is the controller: all offered
+    s.lockFree();
+    const r = (await roles()).wiring;
+    expect(retired(r.values)).toEqual(['voteLock', 'freezeVoteLock']); // their cards are not shown (src/ui/roles.js)
+    expect(r.values.voteLockFrozen).toBe(false); // the hub's two getters stay
+    await expect(act('wiring', 'voteLock', NEW)).rejects.toThrow(RETIRED);
+    await expect(act('wiring', 'freezeVoteLock')).rejects.toThrow(RETIRED);
+    expect(rpc.sent).toHaveLength(0);
+    await act('wiring', 'bridge', NEW);
+    expect(s.bridge).toBe(NEW);
+    // the controller's card says what holds on both sides of the upgrade
+    expect(actions.find((a) => a.id === 'controller').text).toBe('The contract the token lets mint rewards and set locks.');
   });
 });

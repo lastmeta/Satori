@@ -14,6 +14,10 @@ newest first. The current reference is /llms.txt; read that first. An entry's
 - The words follow it. Only where the chain locks (`lockFree` false) do the Wallet tab's Staking note
   (`base-stake-note`) and Home's `stake` advice say that staked SATORI can't be sent. Lock-free, the Staking line says
   "… · counts from the next round" while a new stake does not count yet.
+- The wiring key's `voteLock` and `freezeVoteLock` (`specialKey`) are offered only while the hub is the token's
+  controller; lock-free the hub has neither, so their cards are gone and the calls throw "The vote lock is retired:
+  the hub is no longer the token's controller.". The Controller card reads "The contract the token lets mint rewards
+  and set locks."
 
 ## Changed 2026-11-28 (price streams read as prices)
 

@@ -1276,7 +1276,11 @@ the page's JS context:
     the bottom), `bottom` (1-64, at least the top), `shift` (0-64), `target`
     (percent below 100). wiring: `controller`, `hook` (`''`: none),
     `airdrop`, `bridge` (`''`: none), `voteLock` (`''`: none),
-    `freezeVoteLock` (for good). A frozen lever throws.
+    `freezeVoteLock` (for good). A frozen lever throws. `voteLock` and
+    `freezeVoteLock` are the hub's only while it is the token's controller
+    (`base().lockFree` false): lock-free, their cards are not shown and
+    they throw "The vote lock is retired: the hub is no longer the token's
+    controller.".
 - **Safe** (docs/design/safe.md), a tab only for an owner of the Safe that
   holds the token's root, upgrade and freeze keys and the airdrop loader
   (the governor Safe; the dev fee is 15% for good, so there is no fee

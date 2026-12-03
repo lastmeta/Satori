@@ -3,6 +3,8 @@
 // module, admin.js; the dev fee's splitters theirs, devfee.js). Each key is declared here once: how its holder is read,
 // what its page shows, and its actions, each one contract call. The UI, the agent calls and the tests all read these.
 import { formatEther, getAddress, isAddress, isHex, parseUnits, zeroAddress } from 'viem';
+import { DEFAULTS } from '../chain/config.js';
+import { lockFree } from '../chain/index.js';
 
 const same = (a, b) => !!a && !!b && a.toLowerCase() === b.toLowerCase();
 const NO_STEP = 2n ** 128n - 1n; // SatoriHub.NO_STEP: the multiplier is 1, so no step comes
@@ -64,10 +66,16 @@ const hash = {
 };
 
 /**
+ * The vote lock's two levers are the hub's only while it is the token's controller: lock-free (chain/index.js), the
+ * hub has neither setter (its two getters stay), so their cards are not shown and their calls are refused, saying this.
+ */
+const voteLockRetired = (v) => (lockFree(v.controller, DEFAULTS.hub) ? "The vote lock is retired: the hub is no longer the token's controller." : null);
+
+/**
  * The keys. Each: id (its tab), label (the menu), name (a wallet holding it is named so), intro; holder: its reads and
  * how they give { holder, pending }; reads: its page's values; facts: (values) → [[label, text]]; actions: [{ id,
- * title, text, now?, field?: { label, kind }, twice?, folded?, asks?, show?(values, role), call(value) → [contract,
- * functionName, args], done(value) }].
+ * title, text, now?, field?: { label, kind }, twice?, folded?, asks?, show?(values, role), retired?(values) → why it
+ * is gone from this chain (else null), call(value) → [contract, functionName, args], done(value) }].
  */
 export const ROLES = [
   {
@@ -174,7 +182,7 @@ export const ROLES = [
     facts: () => [],
     actions: [
       { id: 'controller', title: 'Controller', now: (v) => `${short(v.controller)}${v.controllerFrozen ? ' (frozen)' : ''}`, twice: true, frozen: (v) => v.controllerFrozen,
-        field: { label: 'New controller', kind: address(false) }, text: 'The contract the token lets mint rewards and set locks: the hub.',
+        field: { label: 'New controller', kind: address(false) }, text: 'The contract the token lets mint rewards and set locks.',
         call: (a) => ['token', 'setController', [a]], done: (a) => `The controller is ${short(a)} now.` },
       { id: 'hook', title: 'Transfer hook', now: (v) => `${who(v.hook)}${v.hookFrozen ? ' (frozen)' : ''}`, twice: true, frozen: (v) => v.hookFrozen,
         field: { label: 'New hook (empty: none)', kind: address(true) }, text: 'The contract every transfer calls, to keep staking power in step. It must be a contract.',
@@ -185,11 +193,11 @@ export const ROLES = [
       { id: 'bridge', title: 'Bridge authority', now: (v) => `${who(v.bridge)}${v.bridgeFrozen ? ' (frozen)' : ''}`, twice: true, frozen: (v) => v.bridgeFrozen,
         field: { label: 'New bridge authority (empty: none)', kind: address(true) }, text: 'The contract that says which bridges may move SATORI between chains. It must be a contract.',
         call: (a) => ['token', 'setBridgeAuthority', [a]], done: (a) => (a === zeroAddress ? 'No bridge authority now.' : `The bridge authority is ${short(a)} now.`) },
-      { id: 'voteLock', title: 'Vote-lock contract', now: (v) => `${who(v.voteLock)}${v.voteLockFrozen ? ' (frozen)' : ''}`, twice: true, frozen: (v) => v.voteLockFrozen,
+      { id: 'voteLock', title: 'Vote-lock contract', now: (v) => `${who(v.voteLock)}${v.voteLockFrozen ? ' (frozen)' : ''}`, twice: true, frozen: (v) => v.voteLockFrozen, retired: voteLockRetired,
         field: { label: 'New vote-lock contract (empty: none)', kind: address(true) }, text: 'The contract that may lock a wallet while it votes. Empty stops new locks; the ones already set run out.',
         call: (a) => ['hub', 'setVoteLockGovernor', [a]], done: (a) => (a === zeroAddress ? 'No vote-lock contract now.' : `The vote-lock contract is ${short(a)} now.`) },
       { id: 'freezeVoteLock', title: 'Freeze the vote-lock contract', asks: 'Freeze the vote-lock contract where it is, for good? No one can change it again.',
-        show: (v) => !v.voteLockFrozen, text: 'Pins the vote-lock contract where it is, for good.',
+        show: (v) => !v.voteLockFrozen, retired: voteLockRetired, text: 'Pins the vote-lock contract where it is, for good.',
         call: () => ['hub', 'freezeVoteLockGovernor', []], done: () => 'The vote-lock contract is frozen for good.' },
     ],
   },
@@ -243,6 +251,8 @@ export async function roleAct(chain, key, roles, role, action, typed, { step, op
   if (!r || !st) throw new Error(`No special key ${role}.`);
   const a = r.actions.find((x) => x.id === action);
   if (!a) throw new Error(`No action ${action} for ${role}.`);
+  const gone = st.values && a.retired?.(st.values);
+  if (gone) throw new Error(gone);
   if (a.show ? !a.show(st.values, st) : !st.isHolder) throw new Error(`This wallet can't do that: it doesn't hold the ${r.name.toLowerCase()} key${st.isPending ? ' yet (accept it first)' : ''}.`);
   if (a.frozen?.(st.values)) throw new Error(`${a.title} is frozen: no one can change it.`);
   const v = valueOf(role, action, typed, st.values);
