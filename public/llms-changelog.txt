@@ -4,6 +4,14 @@ The history of what changed for agents and for people driving the page,
 newest first. The current reference is /llms.txt; read that first. An entry's
 "below" or "above" meant /llms.txt as it was then.
 
+## Changed 2026-12-03 (lock-free SATORI, asked of the chain)
+
+- The SATORI token's upgrade ends the transfer lock: a staked wallet sends, its predictor's power follows, and a
+  wallet's first stake counts from the next round. The app asks the chain which side of the upgrade it is on at every
+  read, so it is right on both: `base()` has `lockFree` (`token.controller()` is not the hub: true; false: staking
+  still locks, and `wallet.lock` says until when; null: not read) and `alias.predictionPower` (what counts this round,
+  `rewards.getPredictionPower(alias)`, beside `alias.power`, what is staked).
+
 ## Changed 2026-11-28 (price streams read as prices)
 
 - A Uniswap V3 price stream of the Satori contract (SATORI/USDC, WETH/USDC, cbBTC/USDC on Base) keeps a tick on the

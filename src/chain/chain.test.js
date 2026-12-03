@@ -48,12 +48,38 @@ describe('status: one multicall', () => {
     const st = await chain.status({ alias: alias.evmAddress, wallet: wallet.evmAddress });
     expect(rpc.log.slice(before).filter((m) => m === 'eth_call')).toHaveLength(1);
     expect(st).toMatchObject({
-      round: ROUND, chainTime: ROUND * 86400 + 9 * 3600, gasPrice: 1_000_000n,
-      alias: { eth: 10n ** 16n, delegate: zeroAddress, power: 0n, fee: 1000, allowedDelegator: zeroAddress },
+      round: ROUND, chainTime: ROUND * 86400 + 9 * 3600, gasPrice: 1_000_000n, lockFree: false, // the hub is the token's controller
+      alias: { eth: 10n ** 16n, delegate: zeroAddress, power: 0n, predictionPower: 0n, fee: 1000, allowedDelegator: zeroAddress },
       wallet: { eth: 10n ** 16n, satori: 100n * E18, delegate: zeroAddress, lockedUntil: 0, lock: { locked: false }, referral: zeroAddress },
       claimable: { rewards: 3n * E18, rewardsComplete: true, airdrop: 7n * E18 },
       errors: [],
     });
+  });
+});
+
+describe("lock-free: the token's controller is not the hub (after the upgrade, C/next/SatoriController.sol)", () => {
+  const TO = '0x' + '44'.repeat(20);
+  const status = () => chain.status({ alias: alias.evmAddress, wallet: wallet.evmAddress });
+  test('read from the chain in the same multicall: the same app says so the moment the controller changes', async () => {
+    expect((await status()).lockFree).toBe(false);
+    s.lockFree();
+    const before = rpc.log.length;
+    expect((await status()).lockFree).toBe(true);
+    expect(rpc.log.slice(before).filter((m) => m === 'eth_call')).toHaveLength(1);
+  });
+  test('a stake sets no lock and counts from the next round; the staked wallet sends, and the alias\'s power follows', async () => {
+    s.lockFree();
+    await chain.delegate({ alias, wallet });
+    let st = await status();
+    expect(st.alias).toMatchObject({ power: 100n * E18, predictionPower: 0n }); // staked in full at once; none of it counts this round
+    expect(st.wallet).toMatchObject({ delegate: alias.evmAddress, lockedUntil: 0, lock: { locked: false } });
+    await chain.sendSatori(wallet, TO, 10n * E18);
+    expect(s.balance[TO]).toBe(10n * E18);
+    rpc.advance(86400);
+    st = await status();
+    expect(st.alias).toMatchObject({ power: 90n * E18, predictionPower: 90n * E18 });
+    await chain.undelegate({ wallet });
+    expect((await status()).wallet).toMatchObject({ delegate: zeroAddress, lockedUntil: 0, lock: { locked: false } });
   });
 });
 

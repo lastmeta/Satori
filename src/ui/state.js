@@ -158,8 +158,8 @@ export const state = reactive({
   relaysError: '',
   // Base (docs/design/base.md): the status (window.satori.base()'s shape), what runs, the last action's result
   base: {
-    rpc: [], rpcSetting: '', maxFeeSetting: null, maxFeeGwei: null, localFork: false, explorer: null, config: null, error: '', round: null,
-    alias: { address: '', eth: null, power: null, batchesLeft: null, lowEth: false, noGas: false, preload: null },
+    rpc: [], rpcSetting: '', maxFeeSetting: null, maxFeeGwei: null, localFork: false, explorer: null, config: null, error: '', round: null, lockFree: null,
+    alias: { address: '', eth: null, power: null, predictionPower: null, batchesLeft: null, lowEth: false, noGas: false, preload: null },
     wallet: { address: '', eth: null, satori: null, stakedWith: null, referral: null, staked: null, inSync: null, shortfall: null, lock: null, lowEth: false },
     claimable: { rewards: null, drop: null, airdrop: null, total: null }, pendingReferrer: null, inviteLink: '', lastBatch: null, lastCheck: null, nextCheck: null, checking: false,
     play: null, // 'auto' | 'manual' (the Game tab); null until read

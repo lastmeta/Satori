@@ -6,6 +6,9 @@
 // (C/next/SatoriToken.sol:816-821), the registry's history page
 // (C/SatoriRegistry.sol:1375-1393), claims (hub, merkle, airdrop), votes (SATORI burned for a game's weight, with
 // SATORI's ERC-2612 permit or an allowance: C/next/SatoriHub.sol:727-822, C/SatoriVoting.sol:270-299).
+// Lock-free (s.lockFree(): the chain from the upgrade on, C/next/SatoriController.sol): the token's controller is not
+// the hub, staking sets no lock, a wallet's first stake counts from the next round, and the hub has no vote-lock
+// setters. The upgraded hub's own rule (no staking in the round a wallet predicted or unstaked) is not here.
 // Unit tests (src/chain, src/neuron) and the e2e (/rpc) share it.
 import { domainSeparator, encodeAbiParameters, encodeErrorResult, hashTypedData, keccak256, parseAbiParameters, zeroAddress } from 'viem';
 import * as abi from '../src/chain/abi.js';
@@ -45,6 +48,7 @@ const ADAPTER = `0x${'ad'.repeat(20)}`;
 const POOL = `0x${'b0'.repeat(20)}`;
 const TOKENS = [`0x${'c0'.repeat(20)}`, `0x${'c1'.repeat(20)}`];
 export const ADMIN = `0x${'a0'.repeat(20)}`;
+const CONTROLLER = `0x${'c7'.repeat(20)}`; // SatoriController: the token's controller and hook once the chain is lock-free
 /** The governor Safe (docs/design/safe.md): root, fee, upgrade and freeze on the token, and the airdrop loader. */
 export const SAFE = `0x${'5a'.repeat(20)}`;
 export const SAFE_OWNERS = [1, 2, 3, 4, 5].map((i) => `0x${`0${i}`.repeat(20)}`); // SatoriRewards.admin() unless a test names the wallet // the adapter whose valueDisplay a stream's `display` answers
@@ -72,6 +76,7 @@ export function fakeSatori({ round = 20741, hour = 9, eth = {} } = {}) {
     allowed: {}, // addr → the one wallet it accepts (allowedDelegator)
     referral: {}, // addr → its referrer (set once)
     lock: {}, // addr → round (transferLockedUntil)
+    countsFrom: {}, // lock-free: addr → the round its stake counts from (the round after its first)
     balance: {}, // SATORI
     rewards: {}, // what the lens says the address can claim with hub.claim()
     airdrop: {}, // vested and unclaimed
@@ -100,7 +105,12 @@ export function fakeSatori({ round = 20741, hour = 9, eth = {} } = {}) {
     // a permit (nonces: owner → its next) can set in the same call; votes: [{ from, gameId, amount, permit }]
     allowance: {}, nonces: {}, votes: [], permit: true, // permit: false = a token without one
   };
-  const powerOf = (a) => Object.entries(s.delegateOf).filter(([, d]) => d === a).reduce((n, [x]) => n + (s.balance[x] ?? 0n), 0n) - (s.short[a] ?? 0n);
+  /** The upgrade: SatoriController is the token's controller and hook from here on, and the chain is lock-free. */
+  s.lockFree = () => Object.assign(s, { controller: CONTROLLER, hook: CONTROLLER });
+  const free = () => s.controller !== DEFAULTS.hub.toLowerCase(); // lock-free: the hub is not the token's controller
+  // what is staked with `a`; in `round`: only the stakes that count in it (s.countsFrom)
+  const powerOf = (a, round = Infinity) => Object.entries(s.delegateOf).filter(([x, d]) => d === a && (s.countsFrom[x] ?? 0) <= round)
+    .reduce((n, [x]) => n + (s.balance[x] ?? 0n), 0n) - (s.short[a] ?? 0n);
   /** SATORI to a staked address in a transaction whose hook ran out of gas: the balance moves, the booked power does not. */
   s.skipHook = (to, amount) => {
     const a = lc(to);
@@ -157,13 +167,15 @@ export function fakeSatori({ round = 20741, hour = 9, eth = {} } = {}) {
     if (d === user) d = zeroAddress;
     if (d !== zeroAddress && s.allowed[d] && s.allowed[d] !== zeroAddress && s.allowed[d] !== user) revert('DelegatorNotAllowed');
     const current = s.delegateOf[user] ?? zeroAddress;
-    if (current === zeroAddress && (s.lock[user] ?? 0) > ctx.round && d !== zeroAddress) revert('Locked');
+    if (!free() && current === zeroAddress && (s.lock[user] ?? 0) > ctx.round && d !== zeroAddress) revert('Locked');
     if (current !== zeroAddress && d !== zeroAddress && s.predicted[`${current}:${ctx.round}`]) revert('DelegateActive');
     // leaving subtracts the live balance from the booked power (SatoriRewards.sol:1884): under it, Panic 0x11
     if (current !== zeroAddress && (s.short[current] ?? 0n) > 0n) panic(0x11);
     if (!ctx.write) return;
     s.delegateOf[user] = d;
-    if (d !== zeroAddress) s.lock[user] = INDEFINITE;
+    if (free()) {
+      if (d !== zeroAddress) s.countsFrom[user] ??= ctx.round + 1; // no lock; marked now, it counts from the next round
+    } else if (d !== zeroAddress) s.lock[user] = INDEFINITE;
     else if (current !== zeroAddress) s.lock[user] = ctx.round + 1; // lockUntilNextRound
   }
 
@@ -317,8 +329,9 @@ export function fakeSatori({ round = 20741, hour = 9, eth = {} } = {}) {
       setEmissionAuthority: ([a], ctx) => { only(ctx, s.scheduleSet === zeroAddress ? s.admin : s.scheduleSet, s.appoint); if (ctx.write) s.scheduleSet = lc(a); },
       voteLockGovernor: () => s.voteLock,
       voteLockGovernorFrozen: () => s.frozen.voteLock,
-      setVoteLockGovernor: ([a], ctx) => { only(ctx, s.wiring); if (s.frozen.voteLock) revert('AlreadySet'); if (ctx.write) s.voteLock = lc(a); },
-      freezeVoteLockGovernor: (_, ctx) => { only(ctx, s.wiring); if (ctx.write) s.frozen.voteLock = true; },
+      // lock-free, the hub has neither setter (its two getters stay): a bare revert
+      setVoteLockGovernor: ([a], ctx) => { if (free()) revert(); only(ctx, s.wiring); if (s.frozen.voteLock) revert('AlreadySet'); if (ctx.write) s.voteLock = lc(a); },
+      freezeVoteLockGovernor: (_, ctx) => { if (free()) revert(); only(ctx, s.wiring); if (ctx.write) s.frozen.voteLock = true; },
       registerAdapter: ([impl, name], ctx) => register('stream', impl, name, ctx),
       registerGameAdapter: ([impl, name], ctx) => register('game', impl, name, ctx),
       vote,
@@ -355,6 +368,8 @@ export function fakeSatori({ round = 20741, hour = 9, eth = {} } = {}) {
       },
       effectivePredictorFee: ([a]) => fee(lc(a)),
       predictionDelegateInfo: ([a]) => [s.delegateOf[lc(a)] ?? zeroAddress, powerOf(lc(a))],
+      // what counts this round: nothing for a staker; else its own SATORI and the stakes with it that count already
+      getPredictionPower: ([a], ctx) => ((s.delegateOf[lc(a)] ?? zeroAddress) !== zeroAddress ? 0n : (s.balance[lc(a)] ?? 0n) + powerOf(lc(a), ctx.round)),
       referral: ([a]) => s.referral[lc(a)] ?? zeroAddress,
       setReferral: ([ref], ctx) => {
         if (lc(ref) === zeroAddress || lc(ref) === ctx.from) revert('InvalidReferral');

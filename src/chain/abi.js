@@ -115,6 +115,7 @@ export const rewardsAbi = abi(
   'function setPredictorFee(uint16 bps)',
   'function effectivePredictorFee(address predictor) view returns (uint16)',
   'function predictionDelegateInfo(address) view returns (address delegate, uint96 power)',
+  'function getPredictionPower(address user) view returns (uint256)', // what counts this round (the engine's number)
   'function referral(address) view returns (address)',
   'function setReferral(address ref)',
   // the admin and its levers (docs/design/admin.md). The capability bitmap has no getter: read bit by bit with

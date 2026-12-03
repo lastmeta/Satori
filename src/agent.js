@@ -514,7 +514,7 @@ export function createAgent(app) {
     async setPayout(channel, address) { ready(); return marketAction('setPayout', () => app.nostr.setPayout(channel, address)); },
     /** Settings: { relays: ['wss://…'], centralWrite: boolean }, either or both. → nostr() */
     async setRelays(settings) { ready(); const s = await app.nostr.setRelays(settings); await refreshNostr(); return s; },
-    /** Base: a fresh read of the chain (one multicall) and the last batch. */
+    /** Base: a fresh read of the chain (one multicall) and the last batch; `lockFree`: whether the chain locks staked SATORI. */
     async base() { ready(); await app.base.refresh(); return app.base.status(); },
     /** Stake with this neuron (needs Unlock): the wallet's prediction power to the alias. → { steps: [{ step, by, hash }], settled } */
     async stake() { ready(); return baseAction('stake', walletOps.delegate); },

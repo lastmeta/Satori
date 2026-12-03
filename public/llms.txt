@@ -467,12 +467,17 @@ Every method is below; `await satori.status()` shows everything at once.
   `hub.delegatePredictionPower(alias)`; the SATORI stays in the wallet and
   earns. First the alias sets its predictor fee to 0
   (`rewards.setPredictorFee(0)`, set-once) and accepts only this wallet
-  (`hub.setAllowedDelegator(wallet)`). Each step only when needed. Staked
-  SATORI can't be sent; Unstake (`delegatePredictionPower(0x0)`) keeps it
-  unsendable through the next round: the token refuses transfers while
+  (`hub.setAllowedDelegator(wallet)`). Each step only when needed.
+  ("Staking" in the Docker neuron too.) Whether staking locks the SATORI is
+  the chain's to say, and the app asks it (`base().lockFree`): while the hub
+  is the token's `controller` (false) staked SATORI can't be sent, and
+  Unstake (`delegatePredictionPower(0x0)`) keeps it unsendable through the
+  next round: the token refuses transfers while
   `transferLockedUntil >= round`, so it can be sent from round
-  `transferLockedUntil + 1` at 00:00 UTC. ("Staking" in the Docker neuron
-  too.)
+  `transferLockedUntil + 1` at 00:00 UTC. Once the controller is another
+  contract (true: the lock-free upgrade) no wallet is locked: a staked
+  wallet sends, the alias's power follows, and a wallet's first stake
+  counts from the next round.
 - Automatic only: on-chain the neuron plays only through the alias's
   daily batch; manual play is Satori Daily (https://games.satorinet.io, the
   dapp). Per wallet per round it is one or the other: the engine refuses a
@@ -1093,7 +1098,7 @@ the page's JS context:
   written to.
 - `await satori.base()` (also `status().base`, without the fresh read) → `{ rpc: ['/rpc'],
   rpcSetting, localFork, explorer, maxFeeSetting, maxFeeGwei, config: 'central' | 'bundled', error, errors, round, chainTime,
-  alias: { address, eth, power, fee, allowedStaker, batchesLeft, lowEth, noGas, preload },
+  lockFree, alias: { address, eth, power, predictionPower, fee, allowedStaker, batchesLeft, lowEth, noGas, preload },
   wallet: { address, eth, satori, stakedWith, referral, staked: 'alias' | 'none' | 'other', inSync, shortfall,
   lock: { locked, indefinite, untilRound, freeAt }, lowEth }, claimable: { rewards, drop, airdrop, total },
   pendingReferrer, inviteLink,
@@ -1120,6 +1125,15 @@ the page's JS context:
   transaction's gas (Claim and Stake say so before trying); `alias.noGas`:
   the same for the alias, which signs two of Stake's steps and the daily
   batch (Stake says so before trying).
+  `lockFree`: whether the chain locks staked SATORI, asked of the chain at
+  each read (`token.controller()` is not the hub: true), never assumed from
+  the build. false: staking locks (`wallet.lock` says until when); true: no
+  wallet is locked, a staked wallet sends and the alias's power follows;
+  null: not read. `alias.power` is the SATORI staked with the alias, in
+  full at once; `alias.predictionPower` is what counts this round
+  (`rewards.getPredictionPower(alias)`): where `lockFree`, a wallet's first
+  stake counts from the next round, and so does SATORI a staked wallet
+  receives, so it is under `power` until then.
   Referral (docs/design/base.md#referral-invite-links): `inviteLink` is
   `<this origin>/?ref=<the wallet's address>`, to give to someone who will run their
   own neuron: they become the wallet's referral, and `claim` collects the cut (5 % of

@@ -46,6 +46,14 @@ export const UPGRADEABLE = ['rewards', 'engine', 'hub', 'voting', 'registry', 'g
 export const same = (a, b) => !!a && !!b && a.toLowerCase() === b.toLowerCase();
 
 /**
+ * Lock-free: the token's controller is not the hub (after the upgrade it is SatoriController, which can only clear a
+ * lock), so no wallet is locked: a staked wallet sends, its predictor's power follows, and a wallet's first stake
+ * counts from the next round. While the hub is the controller, staking locks (transferLock). Asked of the chain
+ * (status), so the app is right on both sides of the upgrade; null when the controller was not read.
+ */
+export const lockFree = (controller, hub) => (controller == null ? null : !same(controller, hub));
+
+/**
  * The token's transfer rule (SatoriToken.sol:816-821): blocked while
  * `lockedUntil != 0 && lockedUntil >= round`. Free from round lockedUntil + 1,
  * at its 00:00 UTC. (Lite's stake_status uses `>`, one round early.)
@@ -386,6 +394,7 @@ export function createChain({ config, transport, pollingInterval = 1000, settle 
     async status({ alias, wallet }) {
       const calls = [
         ['round', token('getCurrentRound')], ['chainTime', mc3('getCurrentBlockTimestamp')],
+        ['controller', token('controller')], ['predictionPower', rewards('getPredictionPower', [alias])],
         ['aliasEth', mc3('getEthBalance', [alias])], ['aliasInfo', rewards('predictionDelegateInfo', [alias])],
         ['fee', rewards('effectivePredictorFee', [alias])], ['allowed', hub('allowedDelegator', [alias])],
         ['walletEth', mc3('getEthBalance', [wallet])], ['satori', token('balanceOf', [wallet])],
@@ -408,9 +417,11 @@ export function createChain({ config, transport, pollingInterval = 1000, settle 
         round,
         chainTime: r.chainTime == null ? null : Number(r.chainTime),
         gasPrice,
+        lockFree: lockFree(r.controller, config.hub),
         alias: {
           address: alias, eth: r.aliasEth ?? null, delegate: r.aliasInfo?.[0] ?? null,
-          power: r.aliasInfo?.[1] ?? null, fee: r.fee ?? null, allowedDelegator: r.allowed ?? null,
+          // power: what is staked with it, in full at once; predictionPower: what counts this round
+          power: r.aliasInfo?.[1] ?? null, predictionPower: r.predictionPower ?? null, fee: r.fee ?? null, allowedDelegator: r.allowed ?? null,
         },
         wallet: {
           address: wallet, eth: r.walletEth ?? null, satori: r.satori ?? null, delegate: r.walletInfo?.[0] ?? null,

@@ -56,6 +56,7 @@
     "SatoriRewards": [
       "function effectivePredictorFee(address) -> (uint16) view",
       "function predictionDelegateInfo(address) -> (address,uint96) view",
+      "function getPredictionPower(address) -> (uint256) view",
       "function referral(address) -> (address) view",
       "function setPredictorFee(uint16) -> () nonpayable",
       "function setReferral(address) -> () nonpayable",

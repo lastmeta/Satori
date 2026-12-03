@@ -469,8 +469,8 @@ describe('createBase', () => {
     s.airdrop[V] = 6n * E18;
     const v = await base.refresh();
     expect(v).toMatchObject({
-      error: '', config: 'bundled', round: ROUND,
-      alias: { address: alias.evmAddress, eth: '0.1', power: '0', fee: 1000, allowedStaker: zeroAddress, lowEth: false },
+      error: '', config: 'bundled', round: ROUND, lockFree: false,
+      alias: { address: alias.evmAddress, eth: '0.1', power: '0', predictionPower: '0', fee: 1000, allowedStaker: zeroAddress, lowEth: false },
       wallet: { address: walletKey.evmAddress, eth: '0.1', satori: '100', stakedWith: zeroAddress, staked: 'none', lock: { locked: false } },
       claimable: { rewards: '0', airdrop: '6' },
     });
@@ -754,6 +754,22 @@ describe('createBase', () => {
     delete s.lock[V];
     expect((await base.delegate()).steps.map((x) => x.step)).toEqual(['delegatePredictionPower(alias)']);
     base.stop();
+  });
+
+  test("lock-free (the token's controller is not the hub): the stake counts from the next round; staked SATORI is sent, and after Unstake too", async () => {
+    s.lockFree();
+    wallet = walletKey;
+    const to = '0x' + '33'.repeat(20);
+    await base.delegate();
+    let v = await base.status();
+    expect(v).toMatchObject({ lockFree: true, alias: { power: '100', predictionPower: '0' }, wallet: { staked: 'alias', inSync: true, lock: { locked: false } } });
+    expect(await base.send({ asset: 'SATORI', to, amount: '10' })).toEqual({ hash: expect.any(String) });
+    rpc.advance(ROUND_S);
+    v = await base.refresh();
+    expect(v).toMatchObject({ lockFree: true, alias: { power: '90', predictionPower: '90' }, wallet: { satori: '90', inSync: true } });
+    await base.undelegate();
+    expect(await base.send({ asset: 'SATORI', to, amount: '1' })).toEqual({ hash: expect.any(String) });
+    expect(s.balance[to]).toBe(11n * E18);
   });
 
   describe('referral (docs/design/base.md#referral-invite-links)', () => {

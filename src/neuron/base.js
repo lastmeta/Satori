@@ -510,8 +510,10 @@ export function createBase({ db, alias, walletAddress, wallet, central, defaultR
       explorer: made && !made.local ? made.config.explorerUrl : null, // links tx hashes (not for a local fork)
       error: statusError, errors: s?.errors ?? [],
       round: s?.round ?? null, chainTime: s?.chainTime ?? null,
+      lockFree: s?.lockFree ?? null, // no wallet is locked (the chain's lockFree); false: staking locks; null: not read
       alias: {
-        address: alias.evmAddress, eth: plainAmount(s?.alias.eth), power: plainAmount(s?.alias.power),
+        // power: what is staked with it; predictionPower: what counts this round (lock-free, a new stake from the next)
+        address: alias.evmAddress, eth: plainAmount(s?.alias.eth), power: plainAmount(s?.alias.power), predictionPower: plainAmount(s?.alias.predictionPower),
         fee: s?.alias.fee ?? null, allowedStaker: s?.alias.allowedDelegator ?? null,
         batchesLeft, lowEth: batchesLeft != null && batchesLeft < LOW_BATCHES,
         noGas: lowOnGas(s?.alias.eth, gas), // under one transaction's gas: Stake says so before it tries
