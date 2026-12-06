@@ -73,8 +73,6 @@ svg .t-b { font-weight: 700; }
 svg .t-m { fill: var(--muted); }
 svg .t-a { fill: var(--accent); font-weight: 700; }
 svg .t-on { fill: var(--on-accent); font-weight: 700; }
-svg .t-ok { fill: var(--ok); font-weight: 700; }
-svg .t-warn { fill: var(--warn); font-weight: 700; }
 svg .box { fill: var(--card); stroke: var(--line); stroke-width: 1.5; }
 svg .box-a { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1.5; }
 svg .box-net { fill: var(--bg); stroke: var(--muted); stroke-width: 1.2; stroke-dasharray: 5 4; }
@@ -88,8 +86,6 @@ svg .fill-game { fill: var(--game); }
 svg .fill-m { fill: var(--muted); opacity: 0.55; }
 svg .fill-ok { fill: var(--ok); }
 svg .fill-bad { fill: var(--bad); }
-svg .lock { stroke: var(--warn); stroke-width: 6; stroke-linecap: round; }
-svg .free { stroke: var(--ok); stroke-width: 6; stroke-linecap: round; }
 svg .axis { stroke: var(--line); stroke-width: 1.5; }
 svg .curve { stroke: var(--game); stroke-width: 3; fill: none; stroke-linecap: round; }
 svg .base { stroke: var(--line); stroke-width: 1.5; }
@@ -381,24 +377,9 @@ footer { margin-top: 40px; font-size: 0.9rem; color: var(--muted); }
       <path class="ln-a" d="M126,172 L78,94" marker-end="url(#m3)"/>
       <text x="94" y="140" text-anchor="end" font-size="11.5" class="t-a">rewards</text>
     </svg>
-    <figcaption>"Stake with this app" lends the alias your prediction power. Your SATORI stays in your wallet the whole time, held while it is staked.</figcaption>
+    <figcaption>"Stake with this app" lends the alias your prediction power. Your SATORI stays in your wallet the whole time.</figcaption>
   </figure>
-  <p>You can unstake whenever you like. To stop the same SATORI being used twice in one day, it stays held until the second midnight UTC after you unstake.</p>
-  <figure>
-    <svg viewBox="0 0 340 104" role="img" aria-label="After you unstake, your SATORI stays held through the next full day and can be moved after the second midnight UTC, between 24 and 48 hours later.">
-      <line class="lock" x1="40" y1="52" x2="250" y2="52"/>
-      <line class="free" x1="250" y1="52" x2="324" y2="52"/>
-      <circle class="fill-a" cx="40" cy="52" r="8"/>
-      <line class="axis" x1="146" y1="40" x2="146" y2="64"/>
-      <line class="axis" x1="250" y1="40" x2="250" y2="64"/>
-      <text x="40" y="30" text-anchor="middle" font-size="11.5" class="t-b">you unstake</text>
-      <text x="146" y="30" text-anchor="middle" font-size="11.5" class="t-warn">still held</text>
-      <text x="288" y="30" text-anchor="middle" font-size="11.5" class="t-ok">free to move</text>
-      <text x="146" y="84" text-anchor="middle" font-size="11" class="t-m">midnight UTC</text>
-      <text x="250" y="84" text-anchor="middle" font-size="11" class="t-m">midnight UTC</text>
-    </svg>
-    <figcaption>Unstaking frees your SATORI 24 to 48 hours later, depending on the time of day you do it.</figcaption>
-  </figure>
+  <p>You can unstake whenever you like, and you can send your SATORI at any time. Only SATORI that stayed in your wallet for the whole day counts for that day, so a new stake counts from the next day.</p>
 </section>
 
 <section aria-labelledby="s-start">
