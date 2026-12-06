@@ -27,7 +27,6 @@ import { serial } from '../util.js';
 export const ROUND_S = 86400; // a round is a UTC day (SatoriToken.sol:329-331)
 export const UP = 1; // base_predict.py:23-24
 export const DOWN = 2;
-export const INDEFINITE = 2 ** 24 - 1; // transferLockedUntil while staked (SatoriHub.sol:426-429)
 export const HISTORY = 768; // the registry's ring (SatoriRegistry.sol HISTORY_SIZE)
 export const DEFAULT_GAME = 1; // the default stream's game: its own share of each round, no votes (SatoriVoting.sol:47-59)
 const CAP_VOTE = 7; // the hub's capability bit for voting (SatoriHub.sol:144)
@@ -44,47 +43,6 @@ export const HOOK_GAS = 500_000n;
 export const UPGRADEABLE = ['rewards', 'engine', 'hub', 'voting', 'registry', 'games', 'merkle'];
 
 export const same = (a, b) => !!a && !!b && a.toLowerCase() === b.toLowerCase();
-
-/**
- * Lock-free: the token's controller is not the hub (after the upgrade it is SatoriController, which can only clear a
- * lock), so no wallet is locked: a staked wallet sends, its predictor's power follows, and a wallet's first stake
- * counts from the next round. While the hub is the controller, staking locks (transferLock). Asked of the chain
- * (status), so the app is right on both sides of the upgrade; null when the controller was not read.
- */
-export const lockFree = (controller, hub) => (controller == null ? null : !same(controller, hub));
-
-/**
- * The token's transfer rule (SatoriToken.sol:816-821): blocked while
- * `lockedUntil != 0 && lockedUntil >= round`. Free from round lockedUntil + 1,
- * at its 00:00 UTC. (Lite's stake_status uses `>`, one round early.)
- */
-export function transferLock(lockedUntil, round) {
-  const locked = lockedUntil !== 0 && lockedUntil >= round;
-  const indefinite = lockedUntil >= INDEFINITE;
-  return {
-    locked,
-    indefinite: locked && indefinite,
-    untilRound: locked && !indefinite ? lockedUntil : null,
-    freeAt: locked && !indefinite ? (lockedUntil + 1) * ROUND_S : null,
-  };
-}
-
-/** Unix seconds → 'Oct 17, 00:00 UTC' (rounds start at 00:00 UTC). */
-export function fmtUtc(s) {
-  return `${new Date(s * 1000).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit',
-    hourCycle: 'h23', timeZone: 'UTC' })} UTC`;
-}
-
-/**
- * Whether the wallet's SATORI can be sent (the token's rule: not while lockedUntil >= round): never while staked; after
- * Unstake, from the round after lockedUntil, at its 00:00 UTC.
- */
-export function lockText(lock) {
-  if (!lock) return '–';
-  if (!lock.locked) return 'Free to send';
-  if (lock.indefinite) return "Staked SATORI can't be sent until you unstake";
-  return `SATORI can be sent from ${fmtUtc(lock.freeAt)} (round ${lock.untilRound + 1})`;
-}
 
 /** The one-byte payload: solidityPacked(['uint8'], [direction]) (base_predict.py:237). */
 export const payload = (direction) => encodePacked(['uint8'], [direction]);
@@ -394,11 +352,11 @@ export function createChain({ config, transport, pollingInterval = 1000, settle 
     async status({ alias, wallet }) {
       const calls = [
         ['round', token('getCurrentRound')], ['chainTime', mc3('getCurrentBlockTimestamp')],
-        ['controller', token('controller')], ['predictionPower', rewards('getPredictionPower', [alias])],
+        ['predictionPower', rewards('getPredictionPower', [alias])],
         ['aliasEth', mc3('getEthBalance', [alias])], ['aliasInfo', rewards('predictionDelegateInfo', [alias])],
         ['fee', rewards('effectivePredictorFee', [alias])], ['allowed', hub('allowedDelegator', [alias])],
         ['walletEth', mc3('getEthBalance', [wallet])], ['satori', token('balanceOf', [wallet])],
-        ['walletInfo', rewards('predictionDelegateInfo', [wallet])], ['referral', rewards('referral', [wallet])], ['lockedUntil', token('transferLockedUntil', [wallet])],
+        ['walletInfo', rewards('predictionDelegateInfo', [wallet])], ['referral', rewards('referral', [wallet])],
         ['rewards', lens('getTotalClaimableRewards', [wallet])], ['airdrop', airdrop('claimableAirdrop', [wallet])],
         ['minted', merkle('alreadyMintedTo', [wallet])], // the reward drop paid so far: central's proof says the entitlement
       ];
@@ -412,21 +370,17 @@ export function createChain({ config, transport, pollingInterval = 1000, settle 
         if (results[i].status === 'success') r[name] = results[i].result;
         else errors.push(`${name}: ${errorText(results[i].error)}`);
       });
-      const round = r.round == null ? null : Number(r.round);
       return {
-        round,
+        round: r.round == null ? null : Number(r.round),
         chainTime: r.chainTime == null ? null : Number(r.chainTime),
         gasPrice,
-        lockFree: lockFree(r.controller, config.hub),
         alias: {
           address: alias, eth: r.aliasEth ?? null, delegate: r.aliasInfo?.[0] ?? null,
           // power: what is staked with it, in full at once; predictionPower: what counts this round
           power: r.aliasInfo?.[1] ?? null, predictionPower: r.predictionPower ?? null, fee: r.fee ?? null, allowedDelegator: r.allowed ?? null,
         },
         wallet: {
-          address: wallet, eth: r.walletEth ?? null, satori: r.satori ?? null, delegate: r.walletInfo?.[0] ?? null,
-          lockedUntil: r.lockedUntil ?? null, referral: r.referral ?? null,
-          lock: r.lockedUntil == null || round == null ? null : transferLock(r.lockedUntil, round),
+          address: wallet, eth: r.walletEth ?? null, satori: r.satori ?? null, delegate: r.walletInfo?.[0] ?? null, referral: r.referral ?? null,
         },
         claimable: { rewards: r.rewards?.[0] ?? null, rewardsComplete: r.rewards?.[1] ?? null, airdrop: r.airdrop ?? null,
           minted: r.minted ?? null },
@@ -487,7 +441,7 @@ export function createChain({ config, transport, pollingInterval = 1000, settle 
      * default game, which has its own share), voting switched on. Then one hub.voteWithPermit, its permit signed in the
      * wallet; a wallet that can't sign one (a token without a permit, a wallet app that won't sign typed data): approve
      * (when the allowance is short), then hub.vote. Each write is simulated first: a revert names its error. A staked
-     * wallet can vote: the hub unstakes it and stakes it again around the burn (SatoriHub.sol:786-822).
+     * wallet can vote: its alias's power drops by the burn.
      * onStep('send' | 'confirm', k, n) for each, then onStep('settle'): the game's weight read again until it shows.
      * → { steps: [{ step, by, hash }], settled, weight }
      */
@@ -714,8 +668,8 @@ export function createChain({ config, transport, pollingInterval = 1000, settle 
     /**
      * A send's fee before it is sent, from the sender's address (no key): the gas limit it would be sent with (ETH:
      * the estimate; SATORI: the estimate + HOOK_GAS), `about` = the estimate at the latest base fee + the tip, `max`
-     * = the limit at the max fee (2 × the base fee + the tip). Wei. An estimate that reverts (too little, a transfer
-     * lock) throws, and so does a max fee over the ceiling (FeeCeilingError: the send would be refused).
+     * = the limit at the max fee (2 × the base fee + the tip). Wei. An estimate that reverts (too little) throws, and
+     * so does a max fee over the ceiling (FeeCeilingError: the send would be refused).
      */
     async sendFee(from, { asset, to, wei }) {
       const [estimate, block, tip] = await Promise.all([
@@ -768,7 +722,7 @@ export function createChain({ config, transport, pollingInterval = 1000, settle 
     /** A Safe transaction executed from `key` (anyone may, once enough owners signed): execTransaction(...args). */
     safeExec: (key, safe, args, opts) => write(key, { address: safe, abi: safeAbi, functionName: 'execTransaction', args }, opts),
 
-    /** SATORI from the wallet (the token refuses while transfer-locked: the simulate says Locked). */
+    /** SATORI from the wallet. */
     sendSatori: (wallet, to, amount, opts) => write(wallet, token('transfer', [to, amount]), opts),
     /** ETH from the wallet: estimated first (a failure throws before sending); a plain transfer runs no hook, so no pad. */
     sendEth: (wallet, to, value, { onSent } = {}) => queued(async () => {

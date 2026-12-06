@@ -514,16 +514,16 @@ export function createAgent(app) {
     async setPayout(channel, address) { ready(); return marketAction('setPayout', () => app.nostr.setPayout(channel, address)); },
     /** Settings: { relays: ['wss://…'], centralWrite: boolean }, either or both. → nostr() */
     async setRelays(settings) { ready(); const s = await app.nostr.setRelays(settings); await refreshNostr(); return s; },
-    /** Base: a fresh read of the chain (one multicall) and the last batch; `lockFree`: whether the chain locks staked SATORI. */
+    /** Base: a fresh read of the chain (one multicall) and the last batch. */
     async base() { ready(); await app.base.refresh(); return app.base.status(); },
     /**
-     * Stake with this neuron (needs Unlock): the wallet's prediction power to the alias; lock-free (base().lockFree), a
-     * wallet's first stake counts from the next round. → { steps: [{ step, by, hash }], settled }
+     * Stake with this neuron (needs Unlock): the wallet's prediction power to the alias; a wallet's first stake counts
+     * from the next round. → { steps: [{ step, by, hash }], settled }
      */
     async stake() { ready(); return baseAction('stake', walletOps.delegate); },
     /** A fresh wallet link to this app's alias, sent at once (needs Unlock, or a connected wallet's approval). → the register's answer */
     async relink() { ready(); return baseAction('link', relinkWallet); },
-    /** Unstake (needs Unlock): where the chain locks (base().lockFree false), the SATORI can be sent once the next round ends. → the same shape */
+    /** Unstake (needs Unlock). → the same shape */
     async unstake() { ready(); return baseAction('unstake', walletOps.undelegate); },
     /**
      * The on-chain rewards, the merkle drop, the airdrop: from the alias where anyone may claim to the wallet, else from

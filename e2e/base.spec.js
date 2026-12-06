@@ -2,7 +2,7 @@
 // (test/fake-satori.js, run in this test process) and a stub central2
 // that serves a merkle proof: the status while locked, Unlock → Stake with
 // this neuron, the alias's batch on its own, a round later the claims
-// and the next batch, Unstake, when SATORI can be sent, sends; the agent API.
+// and the next batch, Unstake, sends; the agent API.
 import { expect, test } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { fakeSatori, E18 } from '../test/fake-satori.js';
@@ -35,7 +35,7 @@ async function phoneShot(page, name) {
   await page.setViewportSize(size);
 }
 
-test('the Base card: stake, the batch on its own, claims, unstake, when SATORI can be sent, sends', async ({ context, page }) => {
+test('the Base card: stake, the batch on its own, claims, unstake, sends', async ({ context, page }) => {
   test.setTimeout(180_000);
   const { s, rpc, central } = await setup(context);
   await openApp(page);
@@ -64,7 +64,6 @@ test('the Base card: stake, the batch on its own, claims, unstake, when SATORI c
   await expect(fact(page, 'wallet-satori')).toHaveText('100');
   await expect(fact(page, 'wallet-eth')).toHaveText('0.1');
   await expect(fact(page, 'alias')).not.toContainText('low');
-  await expect(fact(page, 'lock')).toHaveText('Free to send');
 
   // Unlock → Stake with this app: the alias's two steps, then the wallet's.
   await go(page, 'settings');
@@ -82,10 +81,9 @@ test('the Base card: stake, the batch on its own, claims, unstake, when SATORI c
   expect(rpc.sent.map((t) => [t.from, t.functionName])).toEqual([
     [I, 'setPredictorFee'], [I, 'setAllowedDelegator'], [V, 'delegatePredictionPower'],
   ]);
-  await expect(fact(page, 'staking')).toHaveText('Staked: 100 SATORI with this app');
+  await expect(fact(page, 'staking')).toHaveText('Staked: 100 SATORI with this app · counts from the next round');
   await expect(fact(page, 'play')).toHaveText("Your SATORI is staked with this app, so it can't also play Satori Daily↗ by hand. "
     + 'Unstake to play manually.');
-  await expect(fact(page, 'lock')).toHaveText("Staked SATORI can't be sent until you unstake");
   await expect(page.getByRole('button', { name: 'Unstake' })).toBeVisible();
 
   await expect(page.locator('[data-test=base-txs] > *')).toHaveCount(3);
@@ -137,11 +135,10 @@ test('the Base card: stake, the batch on its own, claims, unstake, when SATORI c
   await expect(fact(page, 'alias')).toContainText('low, send it a little Base ETH');
   rpc.eth[I] = 10n ** 17n;
 
-  // Unstake: SATORI can't be sent through the next round, then it can.
+  // Unstake, then a send.
   await page.getByRole('button', { name: 'Unstake' }).click();
   await expect(fact(page, 'result')).toHaveText('Unstaked.', { timeout: 30_000 });
   await expect(fact(page, 'play')).toHaveText(CHOICE);
-  await expect(fact(page, 'lock')).toHaveText(`SATORI can be sent from Oct 18, 00:00 UTC (round ${ROUND + 3})`);
   const to = '0x' + '44'.repeat(20);
   const review = page.locator('[data-test=send-review]');
   // the zero address burns what it gets: refused before the review
@@ -151,16 +148,6 @@ test('the Base card: stake, the batch on its own, claims, unstake, when SATORI c
   await expect(fact(page, 'action-error')).toHaveText('The zero address (0x000…000) burns what is sent to it: refused.');
   await expect(review).toBeHidden();
   await page.getByLabel('To (0x address)').fill(to);
-  await page.getByRole('button', { name: 'Send', exact: true }).click();
-  // SATORI that can't be sent is said at the review, before the passphrase
-  await expect(fact(page, 'action-error')).toContainText(`SATORI can be sent from Oct 18, 00:00 UTC (round ${ROUND + 3}).`);
-  await expect(review).toBeHidden();
-  rpc.advance(DAY);
-  await page.getByRole('button', { name: 'Refresh' }).click();
-  await expect(fact(page, 'lock')).toContainText(`(round ${ROUND + 3})`); // round N itself still can't send
-  rpc.advance(DAY);
-  await page.getByRole('button', { name: 'Refresh' }).click();
-  await expect(fact(page, 'lock')).toHaveText('Free to send');
   // Send's review: the recipient in full, the amount and the asset, the estimated fee; then the passphrase (each time,
   // unlocked or not) and Send, or Back
   await page.getByRole('button', { name: 'Send', exact: true }).click();
@@ -247,7 +234,7 @@ test('the Base card: stake, the batch on its own, claims, unstake, when SATORI c
   expect([v.staked, v.stakedWith.toLowerCase()]).toEqual(['alias', I]);
   expect(await page.evaluate(() => window.satori.unstake())).toMatchObject({ steps: [{ step: 'delegatePredictionPower(0x0)', by: 'wallet' }], settled: true });
   v = (await page.evaluate(() => window.satori.base())).wallet;
-  expect(v).toMatchObject({ staked: 'none', lock: { locked: true, indefinite: false } });
+  expect(v).toMatchObject({ staked: 'none' });
 });
 
 test("the Satori Service's reward drop before it is claimed: Home's claimable rewards and the Wallet card show it", async ({ context, page }) => {
@@ -310,14 +297,14 @@ test('staking out of sync (the token-hook bug): Home red on the Contract chip, t
   rpc.eth[base.alias.address.toLowerCase()] = 10n ** 17n;
   rpc.eth[V] = 10n ** 17n;
   s.balance[V] = 100n * E18;
-  // not staked, with SATORI: the Stake card is advice (the hero stays green) and says the risk before staking
+  // not staked, with SATORI: the Stake card is advice (the hero stays green)
   await page.evaluate((p) => window.satori.unlock(p), PASS);
   await page.evaluate((p) => window.satori.backup('wallet', p), PASS); // the backup shown: its advice gone, the Stake card's turn
   await page.evaluate(() => window.satori.base());
   let h = await page.evaluate(() => window.satori.health());
   expect(h.reasons.find((r) => r.id === 'stake')).toMatchObject({ status: 'advice' });
   expect(h.reasons.filter((r) => r.status === 'warn' || r.status === 'bad')).toEqual([]); // nothing amber or red
-  await expect(page.locator('[data-test=action-text]')).toHaveText("Stake with this app to earn on the Satori contract. While staked, your SATORI can't be sent until you unstake.");
+  await expect(page.locator('[data-test=action-text]')).toHaveText('Stake with this app to earn on the Satori contract.');
   await page.evaluate(() => window.satori.stake());
   expect((await page.evaluate(() => window.satori.base())).wallet).toMatchObject({ staked: 'alias', inSync: true });
 
@@ -332,7 +319,7 @@ test('staking out of sync (the token-hook bug): Home red on the Contract chip, t
   await expect(page.locator('[data-test=action-button]')).toBeHidden();
   await go(page, 'wallet');
   await expect(fact(page, 'sync')).toHaveText("Staking is out of sync. Unstaking will fail until the contract fix. Don't add SATORI to the wallet.");
-  await expect(fact(page, 'staking')).toHaveText('Staked: 100 SATORI with this app · out of sync');
+  await expect(fact(page, 'staking')).toHaveText('Staked: 100 SATORI with this app · counts from the next round · out of sync');
   // Unstake: the simulate underflows (Panic 0x11); the plain words, not "reverted: Panic", and nothing sent
   const before = rpc.sent.length;
   await page.getByRole('button', { name: 'Unstake' }).click();
@@ -342,7 +329,7 @@ test('staking out of sync (the token-hook bug): Home red on the Contract chip, t
   await expect(page.evaluate(() => window.satori.unstake())).rejects.toThrow('Staking is out of sync.');
 });
 
-test("lock-free, asked of the chain: the lock is said until the token's controller is no longer the hub; then staked SATORI is sent, and a new stake counts from the next round", async ({ context, page }) => {
+test('staking: nothing is said of a lock; a new stake counts from the next round; staked SATORI is sent, and after Unstake too', async ({ context, page }) => {
   test.setTimeout(180_000);
   const { s, rpc, central } = await setup(context);
   central.noWalletAddress = true; // a central that does not say whom it pays: no mismatch to read past
@@ -356,33 +343,24 @@ test("lock-free, asked of the chain: the lock is said until the token's controll
   s.balance[V] = 100n * E18;
   await page.evaluate((p) => window.satori.unlock(p), PASS);
   await page.evaluate((p) => window.satori.backup('wallet', p), PASS); // the backup shown: its advice gone, the Stake card's turn
-  const NOTE = "Staking lets this app predict with your wallet's SATORI every round. The SATORI stays in the wallet and earns";
+  const NOTE = "Staking lets this app predict with your wallet's SATORI every round. The SATORI stays in the wallet and earns.";
   const ADVICE = 'Stake with this app to earn on the Satori contract.';
 
-  // before the upgrade (the hub is the token's controller): staking locks, and both places say so
-  expect(await page.evaluate(() => window.satori.base())).toMatchObject({ lockFree: false });
-  await expect(page.locator('[data-test=action-text]')).toHaveText(`${ADVICE} While staked, your SATORI can't be sent until you unstake.`);
-  await go(page, 'wallet');
-  await expect(fact(page, 'stake-note')).toHaveText(`${NOTE}; it can't be sent while staked, or through the round after you unstake.`);
-
-  // the upgrade, with the app as it is: at its next read of the chain neither says a lock
-  s.lockFree();
-  expect(await page.evaluate(() => window.satori.base())).toMatchObject({ lockFree: true, wallet: { staked: 'none', lock: { locked: false } } });
-  await expect(fact(page, 'stake-note')).toHaveText(`${NOTE}.`);
-  await go(page, 'home');
+  // not staked: the advice and the Staking note
+  expect(await page.evaluate(() => window.satori.base())).toMatchObject({ wallet: { staked: 'none' } });
   await expect(page.locator('[data-test=action-text]')).toHaveText(ADVICE);
   expect((await page.evaluate(() => window.satori.health())).action).toMatchObject({ id: 'stake', text: ADVICE });
+  await go(page, 'wallet');
+  await expect(fact(page, 'stake-note')).toHaveText(NOTE);
 
-  // staked: nothing is locked, and the stake counts from the next round
+  // staked: the stake counts from the next round
   await page.evaluate(() => window.satori.stake());
   base = await page.evaluate(() => window.satori.base());
-  expect(base).toMatchObject({ lockFree: true, alias: { power: '100', predictionPower: '0' }, wallet: { staked: 'alias', inSync: true, lock: { locked: false } } });
-  await go(page, 'wallet');
+  expect(base).toMatchObject({ alias: { power: '100', predictionPower: '0' }, wallet: { staked: 'alias', inSync: true } });
   await expect(fact(page, 'staking')).toHaveText('Staked: 100 SATORI with this app · counts from the next round');
-  await expect(fact(page, 'lock')).toHaveText('Free to send');
-  await expect(fact(page, 'stake-note')).toHaveText(`${NOTE}.`);
+  await expect(fact(page, 'stake-note')).toHaveText(NOTE);
   await page.setViewportSize({ width: 390, height: 844 }); // a phone: the line as it wraps there
-  await page.locator('[data-test=wallet-stake-card]').screenshot({ path: test.info().outputPath('lockfree-staking-phone.png') });
+  await page.locator('[data-test=wallet-stake-card]').screenshot({ path: test.info().outputPath('staking-phone.png') });
   await page.setViewportSize({ width: 1280, height: 720 });
   // the staked wallet sends SATORI: the review passes, the send goes through, and the stake follows the balance
   const to = '0x' + '44'.repeat(20);
@@ -395,9 +373,8 @@ test("lock-free, asked of the chain: the lock is said until the token's controll
   rpc.advance(DAY);
   expect((await page.evaluate(() => window.satori.base())).alias).toMatchObject({ power: '90', predictionPower: '90' });
   await expect(fact(page, 'staking')).toHaveText('Staked: 90 SATORI with this app');
-  // unstaked: free to send at once
+  // unstaked: sent at once
   await page.evaluate(() => window.satori.unstake());
-  await expect(fact(page, 'lock')).toHaveText('Free to send');
   expect(await page.evaluate(([t, p]) => window.satori.send({ asset: 'SATORI', to: t, amount: '1', passphrase: p }), [to, PASS]))
     .toMatchObject({ hash: expect.any(String) });
 });

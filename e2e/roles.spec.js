@@ -1,8 +1,7 @@
 // The special keys' tabs (docs/design/roles.md) against test/fake-satori.js behind /rpc: hidden for a wallet holding
 // none; for one holding them all but the admin, a tab each, named for the appoint key; the split's share with the
-// inline Unlock, the multiplier, a curve dial refused then set, a frozen lever, the vote lock's two cards gone while the
-// chain is lock-free, the vote-lock frozen after asking, the publisher job offered (the agent call); then handed away,
-// the tabs go.
+// inline Unlock, the multiplier, a curve dial refused then set, a frozen lever, the publisher job offered (the agent
+// call); then handed away, the tabs go.
 import { expect, test } from '@playwright/test';
 import { fakeSatori } from '../test/fake-satori.js';
 import { openApp, LOAD_TIMEOUT } from './load.js';
@@ -71,7 +70,7 @@ test('special keys: a tab each for the holder; their actions; gone when handed a
   await expect(top.locator('[data-test=role-now-top]')).toHaveText('4');
   await page.screenshot({ path: test.info().outputPath('appoint-phone.png'), fullPage: true });
 
-  // wiring: a frozen lever says so; the vote-lock frozen after asking; a mistyped address refused
+  // wiring: a frozen lever says so; a mistyped address refused
   s.frozen.hook = true;
   await page.evaluate(() => window.satori.go('wiring'));
   await t(page, 'role-refresh').last().click();
@@ -81,30 +80,6 @@ test('special keys: a tab each for the holder; their actions; gone when handed a
   await bridge.locator('[data-test=role-again]').fill(`0x${'ac'.repeat(20)}`);
   await bridge.locator('[data-test=role-save]').click();
   await expect(bridge.locator('[data-test=role-error]')).toHaveText('The two entries do not match.');
-  const freeze = card(page, 'wiring', 'freezeVoteLock');
-  // lock-free (the token's controller is no longer the hub): the vote lock's two cards go, and the agent call says why;
-  // the controller's card reads the same on both sides
-  const hub = s.controller;
-  await expect(card(page, 'wiring', 'controller')).toContainText('The contract the token lets mint rewards and set locks.');
-  await expect(card(page, 'wiring', 'voteLock')).toBeVisible();
-  s.lockFree();
-  await t(page, 'role-refresh').last().click();
-  await expect(card(page, 'wiring', 'voteLock')).toBeHidden();
-  await expect(freeze).toBeHidden();
-  await expect(card(page, 'wiring', 'controller')).toContainText('The contract the token lets mint rewards and set locks.');
-  await expect(card(page, 'wiring', 'bridge')).toBeVisible();
-  const sentBefore = rpc.sent.length;
-  await expect(page.evaluate(() => window.satori.specialKey('wiring', 'freezeVoteLock')))
-    .rejects.toThrow("The vote lock is retired: the hub is no longer the token's controller.");
-  expect(rpc.sent.length).toBe(sentBefore);
-  Object.assign(s, { controller: hub, hook: hub });
-  await t(page, 'role-refresh').last().click();
-  await expect(card(page, 'wiring', 'voteLock')).toBeVisible();
-  await freeze.locator('[data-test=role-do]').click();
-  await freeze.locator('[data-test=role-yes]').click();
-  await expect(freeze.locator('[data-test=role-result]')).toHaveText('The vote-lock contract is frozen for good.');
-  expect(s.frozen.voteLock).toBe(true);
-  await expect(freeze).toBeHidden();
 
   // the publisher job offered by the agent call
   expect(await page.evaluate((to) => window.satori.specialKey('publisher', 'offer', to), NEW)).toEqual([{ hash: expect.any(String), label: 'Offer the job to another address' }]);

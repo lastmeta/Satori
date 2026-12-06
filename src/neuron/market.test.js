@@ -387,16 +387,15 @@ describe('selling and buying', () => {
     await expect(buyer.setPayout(v.channel, to)).rejects.toThrow('No buyer of ours has that channel.');
   });
 
-  test("what can't buy: locked wallet, a stream not listed, a deposit under one price, a staked wallet (in plain words, nothing kept)", async () => {
+  test("what can't buy: locked wallet, a stream not listed, a deposit under one price, too little SATORI (in plain words, nothing kept)", async () => {
     await seller.sell(STREAM, PRICE);
     walletOpen = false;
     await expect(buyer.buy(entryOf(), 5n * PRICE)).rejects.toThrow('Unlock the wallet first');
     walletOpen = true;
     await expect(buyer.buy(entryOf(null), 5n * PRICE)).rejects.toThrow('not for sale on the Satori contract');
     await expect(buyer.buy(entryOf(), PRICE - 1n)).rejects.toThrow('at least one observation');
-    chainApi.refuse = new ChannelError("Your wallet is staked with this app, so it can't send SATORI: a channel needs SATORI the wallet can send.",
-      { reason: 'Locked' });
-    await expect(buyer.buy(entryOf(), 5n * PRICE)).rejects.toThrow("Your wallet is staked with this app, so it can't send SATORI");
+    chainApi.refuse = new ChannelError('Not enough SATORI in the wallet.', { reason: 'ERC20InsufficientBalance' });
+    await expect(buyer.buy(entryOf(), 5n * PRICE)).rejects.toThrow('Not enough SATORI in the wallet.');
     expect(buyer.status().bought).toEqual([]);
     expect(relay.filter((e) => e.kind === KIND.SUBSCRIPTION)).toEqual([]);
     // the default deposit: 100 observations

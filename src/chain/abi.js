@@ -99,11 +99,6 @@ export const hubAbi = abi(
   'function emissionRateNow() view returns (uint256)',
   'function setEmissionRatio(uint256 ratioWad)',
   'function setEmissionAuthority(address who)',
-  // the wiring authority's on the hub: the vote-lock contract, settable until frozen
-  'function voteLockGovernor() view returns (address)',
-  'function voteLockGovernorFrozen() view returns (bool)',
-  'function setVoteLockGovernor(address g)',
-  'function freezeVoteLockGovernor()',
   // a vote (docs/design/base.md#vote): SATORI burned for a game's weight, for good; with the permit signed in the wallet
   // (SatoriHub.sol:727-760: tried, then burnFrom decides), or after an approve
   'struct SatoriPermit { uint256 value; uint256 deadline; bytes signature; }',
@@ -140,7 +135,6 @@ export const lensAbi = abi('function getTotalClaimableRewards(address user) view
 export const tokenAbi = abi(
   'function balanceOf(address account) view returns (uint256)',
   'function transfer(address to, uint256 value) returns (bool)',
-  'function transferLockedUntil(address user) view returns (uint24)',
   'function getCurrentRound() view returns (uint256)',
   'function PLATFORM_FEE_RECIPIENT() view returns (address)', // the dev fee's splitter tree, its top (docs/design/devfee.md)
   // the token's keys and its wiring (docs/design/roles.md)
@@ -271,7 +265,7 @@ export const multicall3Abi = parseAbi([
 /**
  * PaymentChannels (contract/satori/contracts/channels/PaymentChannels.sol, deployed at config.js PAYMENT_CHANNELS;
  * docs/design/market.md). abi.test.js checks its own items against test/fixtures/abi-channels.json, a snapshot of its
- * build. The token's errors a call can bubble up (SATORI's lock and hook, OpenZeppelin's ERC-20 errors) come after.
+ * build. The token's errors a call can bubble up (SATORI's hook, OpenZeppelin's ERC-20 errors) come after.
  */
 export const CHANNEL_ERRORS = [
   'error BadInput()', 'error ChannelExists()', 'error UnknownChannel()', 'error ChannelClosed()', 'error NotPayee()',
@@ -308,7 +302,7 @@ export const channelsAbi = parseAbi([
   'event GraceChanged(bytes32 indexed channelId, address indexed payer, address indexed payee, address by, uint32 grace)',
   'event PayoutSet(bytes32 indexed channelId, address indexed payer, address indexed payee, address payout)',
   ...CHANNEL_ERRORS,
-  'error Locked()', 'error ERC20InsufficientBalance(address sender, uint256 balance, uint256 needed)',
+  'error ERC20InsufficientBalance(address sender, uint256 balance, uint256 needed)',
   'error ERC20InsufficientAllowance(address spender, uint256 allowance, uint256 needed)', 'error HookFailedWithoutReason()',
 ]);
 
@@ -323,5 +317,5 @@ export const erc20PermitAbi = parseAbi([
   'function name() view returns (string)',
   'function DOMAIN_SEPARATOR() view returns (bytes32)',
   'function eip712Domain() view returns (bytes1 fields, string name, string version, uint256 chainId, address verifyingContract, bytes32 salt, uint256[] extensions)',
-  'error ERC20InsufficientBalance(address sender, uint256 balance, uint256 needed)', 'error Locked()', 'error HookFailedWithoutReason()',
+  'error ERC20InsufficientBalance(address sender, uint256 balance, uint256 needed)', 'error HookFailedWithoutReason()',
 ]);

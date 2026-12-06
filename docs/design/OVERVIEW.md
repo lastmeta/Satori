@@ -108,11 +108,11 @@ stakes with this app once (Unlock; on-chain its
 up/down predictions each UTC round on its own.
 
 ```
-status (no key): one multicall ── ETH ×2, the wallet's SATORI, the stake, fee, lock, round, claimables
+status (no key): one multicall ── ETH ×2, the wallet's SATORI, the stake, fee, round, claimables
 Unlock ─▶ Stake: alias setPredictorFee(0), setAllowedDelegator(wallet) ─▶ wallet delegatePredictionPower(alias)
 each round, first check: power > 0, no batch yet ─▶ registry streams with a game ─▶ engine (≥ 24 h ahead) vs latest: UP/DOWN
      ─▶ simulate each game alone ─▶ predictMultipleWithPayloads(the ones that pass) ─▶ receipt ─▶ persist
-Unlock ─▶ Claim: hub.claim() · merkle (central's proof) · airdrop      Send: ETH; SATORI when it can be sent
+Unlock ─▶ Claim: hub.claim() · merkle (central's proof) · airdrop      Send: ETH or SATORI
 ```
 
 On the dev server the Base RPC is `/rpc`, which Vite proxies to a local
@@ -359,7 +359,7 @@ The deploy image added none to npm; it is
   NIP-65, unsubscribe); Base (the keys' Base addresses against satorilib's
   `ethAddress` and viem, `signDigest` against viem's `sign`; every ABI entry
   against the D7 build output; the config overlay and its cache; the chain
-  module against a fake D7: the status multicall, the transfer lock's `>=`,
+  module against a fake D7: the status multicall,
   stake and unstake, simulates, sends, claims; the batch: due rules, the
   engine's step, Lite's direction, named games' 24 h, per-game simulation,
   the hash kept at send and waited for, persisted only after the receipt, the
@@ -427,8 +427,8 @@ The deploy image added none to npm; it is
   (`wss://relay.satorinet.io`) and the dev relay are routed to nothing in every test. Base
   (`e2e/base.spec.js`) against a fake D6 behind `/rpc` and a stub central
   serving a merkle proof: Unlock → Stake, the alias's batch on its own,
-  claims and the next batch a round later, Unstake, SATORI not sendable
-  through round N, sends, Lock, the low-ETH warning only once staked,
+  claims and the next batch a round later, Unstake,
+  sends, Lock, the low-ETH warning only once staked,
   `stake()` and `unstake()` from the agent API; the Base
   settings (nothing half-saved); the other specs keep off `/rpc`. Every spec
   uses the one stub central (`e2e/stub.js`) and opens and reloads the app

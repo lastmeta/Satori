@@ -14,7 +14,7 @@ import { playerOf } from './play.js';
 import {
   fallback, formatEther, formatGwei, getAddress, http, isAddress, parseEther, parseGwei, zeroAddress, WaitForTransactionReceiptTimeoutError,
 } from 'viem';
-import { createChain, errorText, lockText, panicOf, same, DEFAULT_GAME, DOWN, UP, ROUND_S, VOTE_TEXT } from '../chain/index.js';
+import { createChain, errorText, panicOf, same, DEFAULT_GAME, DOWN, UP, ROUND_S, VOTE_TEXT } from '../chain/index.js';
 import { checkRpcSetting, loadConfig, rpcUrls } from '../chain/config.js';
 import { createChannels } from '../chain/channels.js';
 import { rememberOrientation } from '../chain/streamOrientation.js';
@@ -510,9 +510,8 @@ export function createBase({ db, alias, walletAddress, wallet, central, defaultR
       explorer: made && !made.local ? made.config.explorerUrl : null, // links tx hashes (not for a local fork)
       error: statusError, errors: s?.errors ?? [],
       round: s?.round ?? null, chainTime: s?.chainTime ?? null,
-      lockFree: s?.lockFree ?? null, // no wallet is locked (the chain's lockFree); false: staking locks; null: not read
       alias: {
-        // power: what is staked with it; predictionPower: what counts this round (lock-free, a new stake from the next)
+        // power: what is staked with it; predictionPower: what counts this round (a new stake from the next)
         address: alias.evmAddress, eth: plainAmount(s?.alias.eth), power: plainAmount(s?.alias.power), predictionPower: plainAmount(s?.alias.predictionPower),
         fee: s?.alias.fee ?? null, allowedStaker: s?.alias.allowedDelegator ?? null,
         batchesLeft, lowEth: batchesLeft != null && batchesLeft < LOW_BATCHES,
@@ -525,7 +524,6 @@ export function createBase({ db, alias, walletAddress, wallet, central, defaultR
         referral: hasReferral(s?.wallet.referral) ? s.wallet.referral : null, // who the wallet is referred by (rewards.referral)
         staked,
         ...sync, // inSync, shortfall: the stake booked right (stakeSync)
-        lock: s?.wallet.lock ?? null,
         lowEth: lowOnGas(s?.wallet.eth, gas), // under one transaction's gas: Claim says so before it tries
       },
       // the drop: the Satori Service's reward drop not claimed yet (null: this central does not say)
@@ -587,11 +585,6 @@ export function createBase({ db, alias, walletAddress, wallet, central, defaultR
     } finally {
       await refresh();
     }
-  }
-  /** The wallet's SATORI can be sent now (the token's transfer lock), else it throws when it can. */
-  async function sendable(chain) {
-    const lock = (await chain.status({ alias: alias.evmAddress, wallet: walletAddress })).wallet.lock;
-    if (lock?.locked) throw new Error(`${lockText(lock)}.`);
   }
   /** Safe's transaction service (docs/design/safe.md). */
   const safeSvc = safeService();
@@ -918,14 +911,13 @@ export function createBase({ db, alias, walletAddress, wallet, central, defaultR
     },
 
     /**
-     * The review before a send (no key needed): the inputs checked, SATORI's transfer lock, and the fee: the gas
-     * estimated from the wallet's address, `about` at the base fee + the tip, `max` at the gas limit and the max fee
-     * (decimal ETH). → { asset, to, amount, fee: { gas, about, max } }
+     * The review before a send (no key needed): the inputs checked, and the fee: the gas estimated from the wallet's
+     * address, `about` at the base fee + the tip, `max` at the gas limit and the max fee (decimal ETH).
+     * → { asset, to, amount, fee: { gas, about, max } }
      */
     async quoteSend(o) {
       const { asset, to, amount, wei } = checkSend(o);
       const { chain } = await chainNow();
-      if (asset === 'SATORI') await sendable(chain);
       const fee = await chain.sendFee(walletAddress, { asset, to, wei });
       const less = fee.value != null && fee.value !== wei; // all the ETH: what is left once the fee is paid
       return { asset, to: getAddress(to), amount: less ? formatEther(fee.value) : amount, ...(less && { lessFee: true }),
@@ -1023,7 +1015,6 @@ export function createBase({ db, alias, walletAddress, wallet, central, defaultR
           step('send', 1, 1);
           return { hash: (await chain.sendEth(v, to, wei, tx)).hash };
         }
-        await sendable(chain);
         step('send', 1, 1);
         return { hash: (await chain.sendSatori(v, to, wei, tx)).hash };
       });

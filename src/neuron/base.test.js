@@ -7,7 +7,7 @@ import { formatEther, formatGwei, parseEther, zeroAddress } from 'viem';
 import { publicKey, evmAddress, signDigest } from '../keys/keys.js';
 import { fakeSatori, E18 } from '../../test/fake-satori.js';
 import { CentralError } from '../central/index.js';
-import { UP, DOWN, ROUND_S, INDEFINITE, HOOK_GAS } from '../chain/index.js';
+import { UP, DOWN, ROUND_S, HOOK_GAS } from '../chain/index.js';
 import { orientationFor } from '../chain/streamOrientation.js';
 import { createWork } from './work.js';
 import { FALLBACK_RPC } from '../chain/config.js';
@@ -465,13 +465,13 @@ describe('createBase', () => {
     expect(fired.length % 2).toBe(0); // a request, its answer
   });
 
-  test('status: amounts as decimal strings, the stake, the transfer rule, batches of gas left', async () => {
+  test('status: amounts as decimal strings, the stake, batches of gas left', async () => {
     s.airdrop[V] = 6n * E18;
     const v = await base.refresh();
     expect(v).toMatchObject({
-      error: '', config: 'bundled', round: ROUND, lockFree: false,
+      error: '', config: 'bundled', round: ROUND,
       alias: { address: alias.evmAddress, eth: '0.1', power: '0', predictionPower: '0', fee: 1000, allowedStaker: zeroAddress, lowEth: false },
-      wallet: { address: walletKey.evmAddress, eth: '0.1', satori: '100', stakedWith: zeroAddress, staked: 'none', lock: { locked: false } },
+      wallet: { address: walletKey.evmAddress, eth: '0.1', satori: '100', stakedWith: zeroAddress, staked: 'none' },
       claimable: { rewards: '0', airdrop: '6' },
     });
     expect(v.alias.batchesLeft).toBe(Number(10n ** 17n / (1_500_000n * 2n * 1_000_000n)));
@@ -728,13 +728,13 @@ describe('createBase', () => {
     expect(await base.send({ asset: 'ETH', to: '0x' + '33'.repeat(20), amount: '0.01' }, walletKey)).toEqual({ hash: expect.any(String) });
   });
 
-  test('stake → the alias\'s batch at the next check; unstake → SATORI can be sent once the next round ends', async () => {
+  test('stake → the alias\'s batch at the next check; unstake, then stake again', async () => {
     wallet = walletKey;
     base.start();
     const r = await base.delegate();
     expect(r.steps.map((x) => x.step)).toEqual(['setPredictorFee(0)', 'setAllowedDelegator(wallet)', 'delegatePredictionPower(alias)']);
     let v = await base.status();
-    expect(v.wallet).toMatchObject({ staked: 'alias', stakedWith: alias.evmAddress, lock: { locked: true, indefinite: true } });
+    expect(v.wallet).toMatchObject({ staked: 'alias', stakedWith: alias.evmAddress });
     expect(v.nextCheck).toBe(at.t + FIRST_CHECK_S);
     await timers.at(-1).fn(); // the check
     await vi.waitFor(() => expect(batchesSent()).toHaveLength(1));
@@ -747,26 +747,22 @@ describe('createBase', () => {
 
     await base.undelegate();
     v = await base.status();
-    expect(v.wallet).toMatchObject({ staked: 'none', lock: { locked: true, indefinite: false, untilRound: ROUND + 1 } });
-    await expect(base.send({ asset: 'SATORI', to: '0x' + '33'.repeat(20), amount: '1' }))
-      .rejects.toThrow(`SATORI can be sent from Oct 17, 00:00 UTC (round ${ROUND + 2}).`);
-    // staking again, once the lock is over: the alias's fee and allowed staker are still set, so only the wallet's call is sent
-    delete s.lock[V];
+    expect(v.wallet).toMatchObject({ staked: 'none' });
+    // staking again: the alias's fee and allowed staker are still set, so only the wallet's call is sent
     expect((await base.delegate()).steps.map((x) => x.step)).toEqual(['delegatePredictionPower(alias)']);
     base.stop();
   });
 
-  test("lock-free (the token's controller is not the hub): the stake counts from the next round; staked SATORI is sent, and after Unstake too", async () => {
-    s.lockFree();
+  test('the stake counts from the next round; staked SATORI is sent, and after Unstake too', async () => {
     wallet = walletKey;
     const to = '0x' + '33'.repeat(20);
     await base.delegate();
     let v = await base.status();
-    expect(v).toMatchObject({ lockFree: true, alias: { power: '100', predictionPower: '0' }, wallet: { staked: 'alias', inSync: true, lock: { locked: false } } });
+    expect(v).toMatchObject({ alias: { power: '100', predictionPower: '0' }, wallet: { staked: 'alias', inSync: true } });
     expect(await base.send({ asset: 'SATORI', to, amount: '10' })).toEqual({ hash: expect.any(String) });
     rpc.advance(ROUND_S);
     v = await base.refresh();
-    expect(v).toMatchObject({ lockFree: true, alias: { power: '90', predictionPower: '90' }, wallet: { satori: '90', inSync: true } });
+    expect(v).toMatchObject({ alias: { power: '90', predictionPower: '90' }, wallet: { satori: '90', inSync: true } });
     await base.undelegate();
     expect(await base.send({ asset: 'SATORI', to, amount: '1' })).toEqual({ hash: expect.any(String) });
     expect(s.balance[to]).toBe(11n * E18);
@@ -1011,7 +1007,7 @@ describe('createBase', () => {
     expect(r.airdrop).toMatchObject({ hash: expect.any(String) });
   });
 
-  test('send: ETH any time, SATORI when free; the inputs are checked', async () => {
+  test('send: ETH and SATORI; the inputs are checked', async () => {
     wallet = walletKey;
     const to = '0x' + '44'.repeat(20);
     await expect(base.send({ asset: 'BTC', to, amount: '1' })).rejects.toThrow(/ETH' or 'SATORI/);
@@ -1022,8 +1018,6 @@ describe('createBase', () => {
     expect(rpc.eth[to]).toBe(10n ** 16n);
     await base.send({ asset: 'SATORI', to, amount: '2.5' });
     expect(s.balance[to]).toBe(25n * E18 / 10n);
-    s.lock[V] = INDEFINITE;
-    await expect(base.send({ asset: 'SATORI', to, amount: '1' })).rejects.toThrow("Staked SATORI can't be sent until you unstake.");
   });
 
   test('send: the zero address is refused, before anything is asked of the chain', async () => {
@@ -1053,8 +1047,6 @@ describe('createBase', () => {
     expect(sat.fee).toEqual({ gas: Number(gas + HOOK_GAS), about: formatEther(gas * (1n + 1_000_000n)),
       max: formatEther((gas + HOOK_GAS) * (2n + 1_000_000n)) }); // a contract call's limit has the hook's pad (unused gas is not charged)
     expect(rpc.sent).toHaveLength(0); // nothing sent
-    s.lock[V] = INDEFINITE; // SATORI that can't be sent: said at the review, before the passphrase
-    await expect(base.quoteSend({ asset: 'SATORI', to, amount: '1' })).rejects.toThrow("Staked SATORI can't be sent until you unstake.");
     await expect(base.quoteSend({ asset: 'ETH', to, amount: '1000' })).rejects.toThrow('Not enough Base ETH for this and its fee.');
   });
 });

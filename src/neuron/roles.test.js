@@ -39,7 +39,7 @@ test('all held (the deployer, as live): each page reads its values', async () =>
   expect(ROLES.find((x) => x.id === 'split').facts(r.split.values)).toEqual([['Off-chain share', '50%'], ['On-chain share', '50%']]);
   expect(ROLES.find((x) => x.id === 'schedule').facts(r.schedule.values)).toContainEqual(['Multiplier', '× 0.999708061412966511']);
   expect(r.appoint.values.curve).toEqual([2n, 3n, 12n, 0n]);
-  expect(r.wiring.values.voteLockFrozen).toBe(false);
+  expect(r.wiring.values.controllerFrozen).toBe(false);
 });
 
 describe('the actions', () => {
@@ -96,33 +96,12 @@ describe('the actions', () => {
     expect(s.admin).toBe(NEW);
   });
 
-  test('wiring: a lever moved; a frozen one refused; the vote-lock frozen for good', async () => {
+  test('wiring: a lever moved; a frozen one refused; an empty field is no address', async () => {
     await act('wiring', 'bridge', NEW);
     expect(s.bridge).toBe(NEW);
     await expect(act('wiring', 'controller', '')).rejects.toThrow('not a valid address');
     s.frozen.hook = true;
     await expect(act('wiring', 'hook', NEW)).rejects.toThrow('Transfer hook is frozen');
-    await act('wiring', 'freezeVoteLock');
-    expect(s.frozen.voteLock).toBe(true);
-    await expect(act('wiring', 'freezeVoteLock')).rejects.toThrow("can't do that");
-    expect(valueOf('wiring', 'voteLock', '')).toBe(zeroAddress);
-  });
-
-  test("lock-free (the token's controller is not the hub): the vote lock's two actions are retired, refused before anything is sent; the rest of the page stays", async () => {
-    const RETIRED = "The vote lock is retired: the hub is no longer the token's controller.";
-    const actions = ROLES.find((x) => x.id === 'wiring').actions;
-    const retired = (v) => actions.filter((a) => a.retired?.(v)).map((a) => a.id);
-    expect(retired((await roles()).wiring.values)).toEqual([]); // the hub is the controller: all offered
-    s.lockFree();
-    const r = (await roles()).wiring;
-    expect(retired(r.values)).toEqual(['voteLock', 'freezeVoteLock']); // their cards are not shown (src/ui/roles.js)
-    expect(r.values.voteLockFrozen).toBe(false); // the hub's two getters stay
-    await expect(act('wiring', 'voteLock', NEW)).rejects.toThrow(RETIRED);
-    await expect(act('wiring', 'freezeVoteLock')).rejects.toThrow(RETIRED);
-    expect(rpc.sent).toHaveLength(0);
-    await act('wiring', 'bridge', NEW);
-    expect(s.bridge).toBe(NEW);
-    // the controller's card says what holds on both sides of the upgrade
-    expect(actions.find((a) => a.id === 'controller').text).toBe('The contract the token lets mint rewards and set locks.');
+    expect(valueOf('wiring', 'bridge', '')).toBe(zeroAddress);
   });
 });

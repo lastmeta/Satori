@@ -1,14 +1,12 @@
 // Test double (never imported by the app): a small, stateful Satori D7 on
 // fake-rpc.js, with the rules the app depends on (docs/design/base.md):
-// the engine's batch checks (C/next/SatoriEngine.sol:698-810), staking (delegatePredictionPower) and
-// its locks (C/next/SatoriHub.sol:426-434,813-877), the set-once predictor fee
-// (C/SatoriRewards.sol:119-143,651-669), the token's transfer lock
-// (C/next/SatoriToken.sol:816-821), the registry's history page
+// the engine's batch checks (C/next/SatoriEngine.sol:698-810), staking (delegatePredictionPower: a wallet's first stake
+// counts from the next round), the set-once predictor fee
+// (C/SatoriRewards.sol:119-143,651-669), the registry's history page
 // (C/SatoriRegistry.sol:1375-1393), claims (hub, merkle, airdrop), votes (SATORI burned for a game's weight, with
 // SATORI's ERC-2612 permit or an allowance: C/next/SatoriHub.sol:727-822, C/SatoriVoting.sol:270-299).
-// Lock-free (s.lockFree(): the chain from the upgrade on, C/next/SatoriController.sol): the token's controller is not
-// the hub, staking sets no lock, a wallet's first stake counts from the next round, and the hub has no vote-lock
-// setters. The upgraded hub's own rule (no staking in the round a wallet predicted or unstaked) is not here.
+// No wallet is locked (the token's controller and hook are SatoriController, C/next/SatoriController.sol). The hub's
+// own rule (no staking in the round a wallet predicted or unstaked) is not here.
 // Unit tests (src/chain, src/neuron) and the e2e (/rpc) share it.
 import { domainSeparator, encodeAbiParameters, encodeErrorResult, hashTypedData, keccak256, parseAbiParameters, zeroAddress } from 'viem';
 import * as abi from '../src/chain/abi.js';
@@ -25,7 +23,7 @@ function recoverOwner(hash, sig) {
     .recoverPublicKey(hash.slice(2)).toRawBytes(false);
   return `0x${bytesToHex(keccak_256(pub.slice(1))).slice(-40)}`;
 }
-import { INDEFINITE, HISTORY } from '../src/chain/index.js';
+import { HISTORY } from '../src/chain/index.js';
 import { fakeRpc, revert, panic } from './fake-rpc.js';
 
 export const E18 = 10n ** 18n;
@@ -48,7 +46,7 @@ const ADAPTER = `0x${'ad'.repeat(20)}`;
 const POOL = `0x${'b0'.repeat(20)}`;
 const TOKENS = [`0x${'c0'.repeat(20)}`, `0x${'c1'.repeat(20)}`];
 export const ADMIN = `0x${'a0'.repeat(20)}`;
-const CONTROLLER = `0x${'c7'.repeat(20)}`; // SatoriController: the token's controller and hook once the chain is lock-free
+const CONTROLLER = `0x${'c7'.repeat(20)}`; // SatoriController: the token's controller and hook
 /** The governor Safe (docs/design/safe.md): root, fee, upgrade and freeze on the token, and the airdrop loader. */
 export const SAFE = `0x${'5a'.repeat(20)}`;
 export const SAFE_OWNERS = [1, 2, 3, 4, 5].map((i) => `0x${`0${i}`.repeat(20)}`); // SatoriRewards.admin() unless a test names the wallet // the adapter whose valueDisplay a stream's `display` answers
@@ -75,8 +73,7 @@ export function fakeSatori({ round = 20741, hour = 9, eth = {} } = {}) {
     feeStored: {}, // addr → bps (0 = never set: the 10 % default)
     allowed: {}, // addr → the one wallet it accepts (allowedDelegator)
     referral: {}, // addr → its referrer (set once)
-    lock: {}, // addr → round (transferLockedUntil)
-    countsFrom: {}, // lock-free: addr → the round its stake counts from (the round after its first)
+    countsFrom: {}, // addr → the round its stake counts from (the round after its first)
     balance: {}, // SATORI
     rewards: {}, // what the lens says the address can claim with hub.claim()
     airdrop: {}, // vested and unclaimed
@@ -93,8 +90,8 @@ export function fakeSatori({ round = 20741, hour = 9, eth = {} } = {}) {
     splitSet: zeroAddress, share: 5000n, scheduleSet: zeroAddress, appoint: ADMIN, wiring: ADMIN,
     emission: { issued: 2116n * E18, nextStepAt: 2962n * E18, rate: 846n * E18, prevRate: 847n * E18, from: 20756n, ratioWad: 999708061412966511n, stepsTaken: 1 },
     publisher: ADMIN, pendingPublisher: zeroAddress, root: `0x${'12'.repeat(32)}`, loader: SAFE, operator: zeroAddress,
-    curve: [2n, 3n, 12n, 0n], target: 5000n, controller: DEFAULTS.hub.toLowerCase(), hook: DEFAULTS.hub.toLowerCase(), airdropAt: DEFAULTS.airdrop.toLowerCase(),
-    bridge: zeroAddress, frozen: { controller: false, hook: false, bridge: false, voteLock: false }, voteLock: `0x${'bd'.repeat(20)}`,
+    curve: [2n, 3n, 12n, 0n], target: 5000n, controller: CONTROLLER, hook: CONTROLLER, airdropAt: DEFAULTS.airdrop.toLowerCase(),
+    bridge: zeroAddress, frozen: { controller: false, hook: false, bridge: false },
     // the Safe and its keys (docs/design/safe.md; no fee key: the dev fee is 15% for good): 3 of 5; execTransaction checks the signatures as the Safe does
     safe: { owners: [...SAFE_OWNERS], threshold: 3n, nonce: 0n, executed: [] },
     rootKey: SAFE, pendingRoot: zeroAddress, upgradeKey: SAFE, freezeKey: SAFE,
@@ -105,12 +102,13 @@ export function fakeSatori({ round = 20741, hour = 9, eth = {} } = {}) {
     // a permit (nonces: owner → its next) can set in the same call; votes: [{ from, gameId, amount, permit }]
     allowance: {}, nonces: {}, votes: [], permit: true, // permit: false = a token without one
   };
-  /** The upgrade: SatoriController is the token's controller and hook from here on, and the chain is lock-free. */
-  s.lockFree = () => Object.assign(s, { controller: CONTROLLER, hook: CONTROLLER });
-  const free = () => s.controller !== DEFAULTS.hub.toLowerCase(); // lock-free: the hub is not the token's controller
-  // what is staked with `a`; in `round`: only the stakes that count in it (s.countsFrom)
-  const powerOf = (a, round = Infinity) => Object.entries(s.delegateOf).filter(([x, d]) => d === a && (s.countsFrom[x] ?? 0) <= round)
-    .reduce((n, [x]) => n + (s.balance[x] ?? 0n), 0n) - (s.short[a] ?? 0n);
+  // what is staked with `a`; in `round`: only the stakes that count in it (s.countsFrom; never under 0 for a stake
+  // whose hook was skipped before it counts)
+  const powerOf = (a, round = Infinity) => {
+    const n = Object.entries(s.delegateOf).filter(([x, d]) => d === a && (s.countsFrom[x] ?? 0) <= round)
+      .reduce((sum, [x]) => sum + (s.balance[x] ?? 0n), 0n) - (s.short[a] ?? 0n);
+    return n < 0n ? 0n : n;
+  };
   /** SATORI to a staked address in a transaction whose hook ran out of gas: the balance moves, the booked power does not. */
   s.skipHook = (to, amount) => {
     const a = lc(to);
@@ -167,16 +165,12 @@ export function fakeSatori({ round = 20741, hour = 9, eth = {} } = {}) {
     if (d === user) d = zeroAddress;
     if (d !== zeroAddress && s.allowed[d] && s.allowed[d] !== zeroAddress && s.allowed[d] !== user) revert('DelegatorNotAllowed');
     const current = s.delegateOf[user] ?? zeroAddress;
-    if (!free() && current === zeroAddress && (s.lock[user] ?? 0) > ctx.round && d !== zeroAddress) revert('Locked');
     if (current !== zeroAddress && d !== zeroAddress && s.predicted[`${current}:${ctx.round}`]) revert('DelegateActive');
     // leaving subtracts the live balance from the booked power (SatoriRewards.sol:1884): under it, Panic 0x11
     if (current !== zeroAddress && (s.short[current] ?? 0n) > 0n) panic(0x11);
     if (!ctx.write) return;
     s.delegateOf[user] = d;
-    if (free()) {
-      if (d !== zeroAddress) s.countsFrom[user] ??= ctx.round + 1; // no lock; marked now, it counts from the next round
-    } else if (d !== zeroAddress) s.lock[user] = INDEFINITE;
-    else if (current !== zeroAddress) s.lock[user] = ctx.round + 1; // lockUntilNextRound
+    if (d !== zeroAddress) s.countsFrom[user] ??= ctx.round + 1; // marked now, it counts from the next round
   }
 
   /** The hub's burnFrom (ERC20Burnable: the allowance, then the balance), then the voting contract's checks (C/SatoriVoting.sol:294-299). */
@@ -194,7 +188,7 @@ export function fakeSatori({ round = 20741, hour = 9, eth = {} } = {}) {
     if (amount === 0n) revert('ZeroVote');
     if (!ctx.write) return amount;
     s.allowance[key] = allowed - amount;
-    s.balance[ctx.from] = balance - amount; // a staked wallet's power follows its balance (powerOf), as the hub's unstake and stake again
+    s.balance[ctx.from] = balance - amount; // a staked wallet's power follows its balance (powerOf)
     s.weights[g] = (s.weights[g] ?? 0n) + amount;
     s.votes.push({ from: ctx.from, gameId: g, amount, permit: !!ctx.permit });
     return amount;
@@ -327,11 +321,6 @@ export function fakeSatori({ round = 20741, hour = 9, eth = {} } = {}) {
         if (ctx.write) s.emission.ratioWad = wad;
       },
       setEmissionAuthority: ([a], ctx) => { only(ctx, s.scheduleSet === zeroAddress ? s.admin : s.scheduleSet, s.appoint); if (ctx.write) s.scheduleSet = lc(a); },
-      voteLockGovernor: () => s.voteLock,
-      voteLockGovernorFrozen: () => s.frozen.voteLock,
-      // lock-free, the hub has neither setter (its two getters stay): a bare revert
-      setVoteLockGovernor: ([a], ctx) => { if (free()) revert(); only(ctx, s.wiring); if (s.frozen.voteLock) revert('AlreadySet'); if (ctx.write) s.voteLock = lc(a); },
-      freezeVoteLockGovernor: (_, ctx) => { if (free()) revert(); only(ctx, s.wiring); if (ctx.write) s.frozen.voteLock = true; },
       registerAdapter: ([impl, name], ctx) => register('stream', impl, name, ctx),
       registerGameAdapter: ([impl, name], ctx) => register('game', impl, name, ctx),
       vote,
@@ -386,7 +375,6 @@ export function fakeSatori({ round = 20741, hour = 9, eth = {} } = {}) {
       name: () => TOKEN_DOMAIN.name,
       DOMAIN_SEPARATOR: () => (s.permit ? domainSeparator({ domain: TOKEN_DOMAIN }) : revert()),
       eip712Domain: () => (s.permit ? ['0x0f', TOKEN_DOMAIN.name, TOKEN_DOMAIN.version, BigInt(TOKEN_DOMAIN.chainId), DEFAULTS.token, `0x${'00'.repeat(32)}`, []] : revert()),
-      transferLockedUntil: ([a]) => s.lock[lc(a)] ?? 0,
       getCurrentRound: (_, ctx) => BigInt(ctx.round),
       PLATFORM_FEE_RECIPIENT: () => SPLIT_A,
       rootAuthority: () => s.rootKey,
@@ -417,8 +405,6 @@ export function fakeSatori({ round = 20741, hour = 9, eth = {} } = {}) {
       setAirdrop: ([a], ctx) => wire(ctx, 'airdropAt', a, { zero: false }),
       setBridgeAuthority: ([a], ctx) => wire(ctx, 'bridge', a, { frozen: 'bridge', zero: true }),
       transfer: ([to, value], ctx) => {
-        const l = s.lock[ctx.from] ?? 0;
-        if (l !== 0 && l >= ctx.round) revert('Locked');
         if ((s.balance[ctx.from] ?? 0n) < value) revert('ERC20InsufficientBalance');
         if (ctx.write) {
           s.balance[ctx.from] -= value;

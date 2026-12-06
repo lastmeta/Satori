@@ -14,9 +14,9 @@
 import {
   encodeAbiParameters, hashTypedData, isAddress, keccak256, parseEventLogs, recoverTypedDataAddress, toHex, zeroAddress,
 } from 'viem';
-import { channelsAbi, tokenAbi } from './abi.js';
+import { channelsAbi } from './abi.js';
 import { DEFAULTS } from './config.js';
-import { FeeCeilingError, HOOK_GAS, errorText, fmtUtc, revertName, same, toAccount, transferLock } from './index.js';
+import { FeeCeilingError, HOOK_GAS, errorText, revertName, same, toAccount } from './index.js';
 import { approveFor, signPermit } from './permit.js';
 
 export const CLOSE_GRACE_S = 7 * 86400; // CLOSE_GRACE_PERIOD: a channel's grace period until one side changes it (setGrace)
@@ -57,7 +57,6 @@ const PLAIN = {
   CloseNotReady: "The waiting period after the close request hasn't ended yet.",
   UnsupportedToken: "The token takes a fee on transfer, which channels can't hold.",
   SafeERC20FailedOperation: 'The token refused the transfer.',
-  Locked: "The wallet's SATORI can't be sent now: it is staked, or it predicted by hand this round or the last.",
   ERC20InsufficientBalance: 'Not enough SATORI in the wallet.',
   ERC20InsufficientAllowance: "The channel contract wasn't allowed to take the deposit.",
   HookFailedWithoutReason: 'The transaction ran out of gas; try again.',
@@ -135,14 +134,6 @@ export function settledOf(receipt, contract = DEFAULTS.channels) {
     .map(({ args: a }) => ({ id: a.channelId, cumulative: a.cumulativeAmount, paid: a.paid, settled: a.settled }));
 }
 
-/** SATORI's transfer lock, said before anything is signed or sent (a funded channel needs SATORI the wallet can send). */
-function lockError(lock) {
-  if (!lock.locked) return null;
-  const why = lock.indefinite ? "Your wallet is staked with this app, so it can't send SATORI"
-    : `Your wallet's SATORI can't be sent until ${fmtUtc(lock.freeAt)} (round ${lock.untilRound + 1})`;
-  return new ChannelError(`${why}: a channel needs SATORI the wallet can send.`, { reason: 'Locked' });
-}
-
 const addressOf = (key) => (typeof key === 'string' && key.length === 42 ? key : key?.evmAddress ?? toAccount(key).address);
 /** The wallet's writes need it unlocked (its signer wipes the key at Lock). */
 function unlocked(wallet) {
@@ -159,17 +150,7 @@ export function createChannels({ chain, config = DEFAULTS, settle = { tries: 5, 
   const { client, write } = chain;
   const at = config.channels;
   const ch = (functionName, args = []) => ({ address: at, abi: channelsAbi, functionName, args });
-  const satori = (functionName, args = []) => ({ address: config.token, abi: tokenAbi, functionName, args });
   const run = (fn) => async (...args) => { try { return await fn(...args); } catch (err) { throw plain(err); } };
-
-  /** SATORI only: transferLockedUntil(wallet) vs the round (the token's rule, index.js transferLock). */
-  async function checkLock(wallet, token) {
-    if (!same(token, config.token)) return;
-    const [lockedUntil, round] = await client.multicall({ allowFailure: false,
-      contracts: [satori('transferLockedUntil', [wallet]), satori('getCurrentRound')] });
-    const err = lockError(transferLock(Number(lockedUntil), Number(round)));
-    if (err) throw err;
-  }
 
   async function readChannel(id) {
     const [c, [grace, payout]] = await client.multicall({ allowFailure: false, contracts: [ch('getChannel', [id]), ch('getTerms', [id])] });
@@ -194,15 +175,14 @@ export function createChannels({ chain, config = DEFAULTS, settle = { tries: 5, 
 
     /**
      * The wallet opens a channel to `payee` (the seller's wallet) with `deposit` of `token` (SATORI by default): payer = the
-     * wallet, signer = the alias. One openWithPermit; a token without a permit: approve, then open. SATORI's transfer
-     * lock is checked first. opts: as index.js's writes (onSent). → { id, hash, receipt, permit, approve? }
+     * wallet, signer = the alias. One openWithPermit; a token without a permit: approve, then open.
+     * opts: as index.js's writes (onSent). → { id, hash, receipt, permit, approve? }
      */
     openChannel: run(async ({ wallet, alias, payee, deposit, token = config.token, salt = newSalt() }, opts = {}) => {
       amountOf(deposit, 'The deposit', { positive: true });
       const account = unlocked(wallet);
       const [payer, signer] = [account.address, addressOf(alias)];
       const id = channelIdOf({ payer, payee, token, signer, salt });
-      await checkLock(payer, token);
       const permit = await signPermit({ client, config }, account, { token, spender: at, value: deposit });
       if (permit) {
         const { hash, receipt } = await write(account, ch('openWithPermit',
@@ -219,20 +199,19 @@ export function createChannels({ chain, config = DEFAULTS, settle = { tries: 5, 
       amountOf(amount, 'The amount', { positive: true });
       const account = unlocked(wallet);
       const c = await liveChannel(id);
-      await checkLock(account.address, c.token);
       const approve = await approveFor({ client, write, settle }, account, { token: c.token, spender: at, value: amount }, opts);
       return { ...await write(account, ch('topUp', [id, amount]), opts), ...(approve && { approve }) };
     }),
 
     /** The alias (or the wallet) starts the 7-day grace period; asking again doesn't restart it. */
     requestClose: run((alias, id, opts) => write(alias, ch('requestClose', [id]), opts)),
-    /** The wallet takes its close request back (only the payer may; it moves no tokens, so a staked wallet can). */
+    /** The wallet takes its close request back (only the payer may). */
     cancelClose: run((wallet, id, opts) => write(unlocked(wallet), ch('cancelClose', [id]), opts)),
     /** After the grace period, the alias (or the wallet) sends what was not settled back to the wallet, and the channel ends. */
     withdraw: run((alias, id, opts) => write(alias, ch('withdraw', [id]), opts)),
     /**
      * After the grace period, the wallet takes `amount` of what was not settled to `to` (the wallet by default); the
-     * channel stays, for reuse (cancelClose, then new vouchers). It moves no SATORI out of the wallet, so a staked one can.
+     * channel stays, for reuse (cancelClose, then new vouchers).
      */
     withdrawTo: run(async (wallet, id, amount, to, opts) => {
       amountOf(amount, 'The amount', { positive: true });

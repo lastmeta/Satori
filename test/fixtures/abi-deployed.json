@@ -46,10 +46,6 @@
       "function emissionRateNow() -> (uint256) view",
       "function setEmissionRatio(uint256) -> () nonpayable",
       "function setEmissionAuthority(address) -> () nonpayable",
-      "function voteLockGovernor() -> (address) view",
-      "function voteLockGovernorFrozen() -> (bool) view",
-      "function setVoteLockGovernor(address) -> () nonpayable",
-      "function freezeVoteLockGovernor() -> () nonpayable",
       "function vote(uint32,uint256) -> (uint256) nonpayable",
       "function voteWithPermit(uint32,uint256,(uint256,uint256,bytes)) -> (uint256) nonpayable"
     ],
@@ -81,7 +77,6 @@
       "function balanceOf(address) -> (uint256) view",
       "function getCurrentRound() -> (uint256) view",
       "function transfer(address,uint256) -> (bool) nonpayable",
-      "function transferLockedUntil(address) -> (uint24) view",
       "function appointAuthority() -> (address) view",
       "function wiringAuthority() -> (address) view",
       "function controller() -> (address) view",

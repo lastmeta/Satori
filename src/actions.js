@@ -543,7 +543,7 @@ export function createActions(app) {
     }),
     /**
      * Send, step one: the review (docs/design/base.md#send-the-passphrase-each-time): the recipient in full, the amount and the asset, the
-     * estimated fee; SATORI that can't be sent is said here, before the passphrase.
+     * estimated fee.
      */
     reviewSend: shownAt('baseError', async (f) => {
       Object.assign(state, { baseDid: 'send', baseResult: '', baseTxs: [], sendQuoting: true });

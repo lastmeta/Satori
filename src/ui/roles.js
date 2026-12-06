@@ -21,7 +21,7 @@ function actionCard(a, role, x) {
   const card = `${role.id}:${x.id}`;
   const st = () => R().of?.[role.id];
   const v = () => st()?.values;
-  const shown = () => !!v() && !x.retired?.(v()) && (x.show ? x.show(v(), st()) : !!st()?.isHolder);
+  const shown = () => !!v() && (x.show ? x.show(v(), st()) : !!st()?.isHolder);
   const frozen = () => !!v() && !!x.frozen?.(v());
   const body = html`
     ${x.now ? html`<dl class="facts">${fact('Now', `role-now-${x.id}`, () => (v() ? x.now(v()) : ''))}</dl>` : ''}

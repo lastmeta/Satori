@@ -119,7 +119,7 @@ async function phoneChecks(page, width, height) {
   expect(fold.answer, `Home's first screen at ${width} × ${height}`).toBeLessThanOrEqual(fold.bar);
 }
 
-test('ok, then the Stake card (advice, the risk said; the inline Unlock), then ok on Base too, then warn (gas low)', async ({ context, page }) => {
+test('ok, then the Stake card (advice; the inline Unlock), then ok on Base too, then warn (gas low)', async ({ context, page }) => {
   test.setTimeout(240_000);
   const { s, rpc, central } = await setup(context);
   await seed(page, month(nowS(), { closed: [6, 7], part: [3] }));
@@ -167,14 +167,13 @@ test('ok, then the Stake card (advice, the risk said; the inline Unlock), then o
   await expect(page.locator('[data-test=feed-item]').filter({ hasText: 'Checked the Satori Service: up to date' })).toHaveCount(1);
   await page.setViewportSize({ width: 1280, height: 900 });
 
-  // The wallet gets SATORI: staking is offered as advice while the contract bug is live (the hero stays green), and the
-  // card says the risk before staking. One card, one button.
+  // The wallet gets SATORI: staking is offered as advice while the contract bug is live (the hero stays green).
+  // One card, one button.
   s.balance[st.wallet.address.toLowerCase()] = 100n * E18;
   await page.evaluate(() => window.satori.base());
   h = await health(page);
   expect(h).toMatchObject({ status: 'ok', title: expect.stringMatching(/^Predict(ed|ing)$/), line: 'Up to date · next in 11 h',
-    action: { id: 'stake', button: 'Stake', do: 'stake', text: "Stake with this app to earn on the Satori contract. While staked, your SATORI "
-      + "can't be sent until you unstake." },
+    action: { id: 'stake', button: 'Stake', do: 'stake', text: 'Stake with this app to earn on the Satori contract.' },
     channels: { contract: { state: 'idle', tone: 'off', text: 'Not staked' } } });
   await expect(hero(page)).toHaveAttribute('data-s', 'ok');
   await expect(page.locator('[data-test=action]')).toHaveAttribute('data-action', 'stake');

@@ -44,8 +44,7 @@ not part of it.
   was bought.
 - **Kept** in the meta key `market`: `{ prices, sales, buys }`, amounts as
   decimal strings ([storage.md](storage.md#meta-keys)).
-- **Words:** Sell, Make free, Buy, Stop; a wallet staked with this app
-  can't fund a channel, and `channelErrorText` says why.
+- **Words:** Sell, Make free, Buy, Stop.
 
 ## Channels reused, grace periods, payout addresses (PaymentChannels v3)
 
@@ -152,15 +151,14 @@ them; it can't send money anywhere else.
 
 `openChannel({ wallet, alias, payee, deposit, token?, salt? })`:
 
-1. **The transfer lock** (below) for SATORI, before anything is signed.
-2. **The permit.** The token's `nonces(wallet)`, `eip712Domain()` (ERC-5267)
+1. **The permit.** The token's `nonces(wallet)`, `eip712Domain()` (ERC-5267)
    and `DOMAIN_SEPARATOR()` are read in one multicall. SATORI answers
    `("Satori", "1", 84532, token)`; without `eip712Domain` the domain is
    `name()` and version `"1"`. The domain is used only if it hashes to the
    token's own `DOMAIN_SEPARATOR()`, so a wrong guess can't make a permit
    that fails. The wallet signs `Permit(owner = wallet, spender = channels,
    value = deposit, nonce, deadline = chain time + 1 h)`.
-3. **`openWithPermit(wallet, payee, token, alias, deposit, salt, …)`**
+2. **`openWithPermit(wallet, payee, token, alias, deposit, salt, …)`**
    from the wallet: approve and open in one transaction.
    A token without a permit (or a domain that doesn't match) falls back to
    `approve(channels, deposit)`, then `open`, two transactions; the open
@@ -169,32 +167,8 @@ them; it can't send money anywhere else.
 It returns `{ id, hash, receipt, permit }` (`approve`: the approve's hash on
 the fallback). `topUp(wallet, id, amount)` has no permit form in the
 contract, so it approves first when the allowance is short (two
-transactions), then `topUp`.
-
-### The transfer lock: a staked wallet can't fund a channel
-
-SATORI refuses a transfer **out of** a wallet while
-`transferLockedUntil(wallet) >= getCurrentRound()` ([base.md](base.md#status-no-unlock)):
-while it is staked with a neuron (`2^24 − 1`), through the round after it
-unstakes, and through the round after it predicted by hand. Opening or
-topping up a channel pulls the deposit from the wallet, so:
-
-- **A wallet staked with this app can't fund a channel.** `openChannel`
-  and `topUp` read the lock first and throw, before any signature or gas:
-  "Your wallet is staked with this app, so it can't send SATORI: a
-  channel needs SATORI the wallet can send."
-- **After unstaking** it can, from the round the lock ends: "Your wallet's
-  SATORI can't be sent until Oct 22, 00:00 UTC (round 20748): a channel
-  needs SATORI the wallet can send."
-- **A channel funded before staking keeps working.** Vouchers move nothing
-  out of the wallet, a settle sends from the contract, and a refund to a
-  locked wallet is received (the lock checks only the sender). A staked
-  wallet can still `cancelClose`: it moves no tokens.
-- **A seller can be staked.** Receiving is never locked.
-
-The token's own `Locked()` (a lock that started between the check and the
-send) is said in plain words too ([below](#errors-in-plain-words)). Other
-tokens have no lock, and none is read.
+transactions), then `topUp`. A staked wallet opens and tops up a channel
+like any other: no wallet is locked ([base.md](base.md#status-no-unlock)).
 
 ### Settling: padded for the token's hook
 
@@ -249,7 +223,6 @@ error the same way.
 | `CloseNotRequested` | No close was asked for this channel. |
 | `CloseNotReady` | The waiting period after the close request hasn't ended yet. |
 | `UnsupportedToken` | The token takes a fee on transfer, which channels can't hold. |
-| `Locked` (the token) | The wallet's SATORI can't be sent now: it is staked, or it predicted by hand this round or the last. |
 | `ERC20InsufficientBalance` | Not enough SATORI in the wallet. |
 | `ERC20InsufficientAllowance` | The channel contract wasn't allowed to take the deposit. |
 | `HookFailedWithoutReason` | The transaction ran out of gas; try again. |
@@ -295,11 +268,11 @@ so the pad stays.
   file); sign → recover with our signer and a viem account; `verifyVoucher`
   refusing a wrong signer, channel, amount, chain or contract, and the
   signatures the contract's ECDSA refuses (high `s`, `v` 0/1, 64 bytes);
-  `dueOf`; the lock's two messages before anything is sent; every error's
+  `dueOf`; every error's
   words; and every write against a small fake of the contract and SATORI
-  (in the test file, over `test/fake-rpc.js`): who sends what, the lock
-  before any signature, the permit and its domain check, the fallback, the
-  pads, `settleMany`'s skipping, the max fee. 51 tests.
+  (in the test file, over `test/fake-rpc.js`): who sends what,
+  the permit and its domain check, the fallback, the
+  pads, `settleMany`'s skipping, the max fee. 49 tests.
 - `src/chain/abi.test.js`: `channelsAbi` against a snapshot of the
   contract's ABI (`test/fixtures/abi-channels.json`, from its Hardhat
   artifact; `ABI_SNAPSHOT=channels npx vitest run src/chain/abi.test.js`
@@ -326,8 +299,7 @@ fresh throwaway keys:
    signer as read on chain;
 4. the seller's alias settles the 24th with `settleMany`; the seller's
    stake is still in sync (the alias's power equals the wallet's SATORI);
-5. the buyer's wallet stakes: `openChannel` and `topUp` now throw the plain
-   words and send nothing, while the channel keeps paying (12 more
+5. the buyer's wallet stakes, and the channel keeps paying (12 more
    vouchers, one `settle`);
 6. the buyer's alias asks to close, its staked wallet cancels, the
    alias asks again; `withdraw` is refused before the grace period;

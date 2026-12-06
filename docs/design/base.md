@@ -5,7 +5,7 @@
 The neuron predicts on Base the way Satori Lite (`../neuron`, the Docker
 neuron) does: the **wallet** stakes with this app, and the **alias**
 signs one batch of up/down predictions a day on its own, with no passphrase.
-The wallet signs only what moves or locks its funds: Stake, Unstake, claims
+The wallet signs only what moves or stakes its funds: Stake, Unstake, claims
 and sends, each after **Unlock**. Where the dapp (`../contract/satori-ui`)
 goes further than Lite (it claims on-chain rewards, lets only our wallet
 stake with the alias, mirrors the engine's predict gate), the browser
@@ -13,7 +13,7 @@ follows the dapp.
 
 **Staking (the owner's word, 2026-10-18).** On-chain, staking with this
 neuron is the wallet's `delegatePredictionPower(alias)`: the SATORI stays
-in the wallet, can't be transferred while staked, and earns. Everything
+in the wallet and earns. Everything
 people and agents read says stake and unstake (Lite's word); the contracts
 and the code keep their names, and Lock and Unlock stay the passphrase's.
 
@@ -27,10 +27,10 @@ the engine refuses a staked wallet's own predictions
 
 ```
 page load ─▶ config (bundled D7 addresses, central's /api/v1/base/config over them, 1 h)
-          └─▶ status: one multicall (ETH ×2, SATORI, stake ×2, fee, allowedDelegator, lock, round, claimable ×2, alreadyMintedTo)
+          └─▶ status: one multicall (ETH ×2, SATORI, stake ×2, fee, allowedDelegator, round, claimable ×2, alreadyMintedTo)
                       + central's merkle proof for the wallet (at most hourly)
 Unlock ─▶ Stake with this app: alias setPredictorFee(0) → alias setAllowedDelegator(wallet) → wallet delegatePredictionPower(alias)
-       └─▶ Claim: hub.claim() · merkle (central's proof) · airdrop      Send: ETH, or SATORI when it can be sent
+       └─▶ Claim: hub.claim() · merkle (central's proof) · airdrop      Send: ETH or SATORI
        └─▶ Vote (Streams): the wallet's hub.voteWithPermit(game, amount): SATORI burned for the game's weight
 each round (the alias, no unlock): a batch already sent? wait for it ─▶ power > 0 and no batch yet
           ─▶ registry streams whose game has voting weight ─▶ history ─▶ engine ─▶ UP/DOWN per game
@@ -115,7 +115,7 @@ One `aggregate3` call to Multicall3 (`src/chain/index.js`, `status()`), plus
 | `rewards.predictionDelegateInfo(alias)` | the alias's incoming power (BP:243-248) |
 | `rewards.effectivePredictorFee(alias)` | 10 % until set to 0 (`C/SatoriRewards.sol:119-143`) |
 | `hub.allowedDelegator(alias)` | the one wallet that may stake with the alias (`C/next/SatoriHub.sol:813-819,1007`) |
-| `token.transferLockedUntil(wallet)` | when the wallet's SATORI can be sent |
+| `rewards.getPredictionPower(alias)` | what of the alias's power counts this round |
 | (the alias's power and `allowedDelegator`, the wallet's SATORI, above) | whether the stake is booked right: `wallet.inSync` ([below](#staking-out-of-sync-the-token-hook-bug)) |
 | `token.getCurrentRound()`, `getCurrentBlockTimestamp()` | the round (`block.timestamp / 86400`, `C/next/SatoriToken.sol:329-331`) and chain time |
 | `lens.getTotalClaimableRewards(wallet)` | on-chain rewards (`C/SatoriRewardsLens.sol:319-324`) |
@@ -126,14 +126,13 @@ One `aggregate3` call to Multicall3 (`src/chain/index.js`, `status()`), plus
 Each read may fail on its own (`allowFailure`), so one reverting view does
 not hide the rest.
 
-**When SATORI can be sent.** The token refuses a transfer while
-`transferLockedUntil != 0 && transferLockedUntil >= currentRound`
-(`C/next/SatoriToken.sol:816-821`). `2^24 − 1` means "while staked"
-(`C/next/SatoriHub.sol:426-429`); Unstake sets it to the current round + 1
-(`:431-434`), so SATORI can't be sent through round N = R + 1 and can from
-round N + 1, at 00:00 UTC. The card says "Staked SATORI can't be sent until
-you unstake", then "SATORI can be sent from <date> (round N + 1)". Lite's `stake_status` uses `lock_round > current`
-(BP:316) and so shows the tokens as free one round early.
+**No wallet is locked.** Base runs the lock-free contracts since 2026-12-04,
+and since 2026-12-05 the token's controller is fixed for good to
+`SatoriController` (`C/next/SatoriController.sol`), which can set no lock. A
+staked wallet sends its SATORI at any time and the alias's power follows. A
+wallet's first stake counts from the next round, and so does SATORI a staked
+wallet receives: while less counts this round than is staked, the Staking
+line ends "· counts from the next round".
 
 ## Stake with this app (Unlock)
 
@@ -157,7 +156,7 @@ registered first: if `rewards.referral(wallet)` is zero, the wallet sends
 half done and Stake can be tried again.
 
 **Unstake**: the wallet sends `delegatePredictionPower(0x0)`
-(BP:292-301). Its SATORI can't be sent through the next round (above).
+(BP:292-301).
 
 ## Referral (invite links)
 
@@ -212,9 +211,8 @@ alias's power, and unstaking then underflows (Panic 0x11) for good
 ([issue](../issues/token-hook-gas-estimate.md)). The checks below stay as a guard. While it was live:
 
 - Home offers Stake as advice (not warn), and its card, like the Wallet
-  card's staking note, says the risk before staking: "While staked, your
-  SATORI can't be sent until you unstake. A known contract issue can block
-  unstaking; a fix is coming in the next contract release."
+  card's staking note, said the risk before staking: "A known contract issue
+  can block unstaking; a fix is coming in the next contract release."
 - `stakeSync` (`src/neuron/base.js`) checks it exactly from the status
   multicall: once the alias accepts only this wallet (`allowedDelegator ==
   wallet`) and the wallet stakes with it, the wallet is its only staker, so
@@ -240,8 +238,7 @@ gas, `TransferHookFailed`): power 100, balance 100.000000000000000001,
 
 Words: "Stake with this app" / "Unstake", "Staked: 100 SATORI with this
 neuron" / "Not staked", as Lite says it ("Stake your wallet & predict on
-Base"). The app says Unlock/Lock for the wallet's passphrase, so the token's
-transfer lock is "can't be sent" / "can be sent from <date>".
+Base"). Unlock and Lock are the wallet's passphrase.
 
 **Sending a transaction** (`src/chain/index.js`, `write()`), as EVM:60-93:
 simulate the call first (a revert throws with the contract's error name and
@@ -631,14 +628,13 @@ allowance (0)" before).
 ## Send: the passphrase each time
 
 From the wallet: ETH (a plain transfer, estimated first, no pad), or SATORI
-(`token.transfer`) when it is not transfer-locked by the rule above (the app
-says until when before it simulates). Two steps (2026-10-19, the security
+(`token.transfer`). Two steps (2026-10-19, the security
 review):
 
 1. **The review** (`base.quoteSend`, no key): the inputs are checked
    (`checkSend`: the asset, a 0x address, a positive amount; **the zero
    address is refused**, "The zero address (0x000…000) burns what is sent to
-   it: refused."), SATORI's transfer lock is said, and the fee is estimated
+   it: refused."), and the fee is estimated
    from the wallet's address: "about" = the estimate at the latest base fee +
    the tip, "at most" = the gas limit (SATORI: + `HOOK_GAS`) at the max fee.
    The card shows **Check before sending**: the amount and the asset ("1.5
@@ -742,9 +738,7 @@ Streams tab"), as the dapp's Vote panel does (`UI/hooks/useVoting.ts`,
   "Waiting for Base to confirm…" ("Step 1 of 2: …" for approve, then vote),
   "Checking it on Base…". It needs Unlock and the wallet's Base ETH (said
   before it tries, as the Admin tab's actions).
-- **A staked wallet** can vote: the hub unstakes it, burns, and stakes it
-  again at its smaller balance in the same transaction
-  (`SatoriHub.sol:786-822`); the alias's power drops by the amount.
+- **A staked wallet** can vote: the alias's power drops by the amount.
 - **The card**, Streams › **Contract Streams** (first, folded; read each
   time it opens): "Each round's SATORI is split across these games by their
   votes." and what was voted in all; each stream with a game, its name, its
@@ -786,8 +780,7 @@ Streams tab"), as the dapp's Vote panel does (`UI/hooks/useVoting.ts`,
 | `setAllowedDelegator(wallet)` is sent by the alias (the dapp); Lite does not. | Only our wallet can stake with the alias. |
 | Referral: the wallet's `setReferral` at Stake, and an invite link with the wallet's address; the dapp sets the predictor's through `predictMultipleWithReferral`, and Lite has none. | The wallet is the earner here ([Referral](#referral-invite-links)); the alias's referral would never be paid. |
 | `hub.claim()` when the lens says > 0 (the dapp); Lite never claims on-chain rewards. | They are the wallet's staking earnings. |
-| The transfer lock is shown with `>=` (the token's rule); Lite's display uses `>`. | Lite shows the tokens free one round early. |
-| Words: Lite's "Stake" / "Unstake" (the owner's choice, 2026-10-18), not the dapp's; the token's transfer lock is "can't be sent". | The app's Lock/Unlock is the passphrase. |
+| Words: Lite's "Stake" / "Unstake" (the owner's choice, 2026-10-18), not the dapp's. | The app's Lock/Unlock is the passphrase. |
 | A send has a review step (the recipient in full, the amount, the asset, the fee), asks for the passphrase each time, and refuses the zero address; Lite sends from its unlocked dashboard. | The security review (2026-10-19): an unlocked tab must not move funds without the passphrase, and a typo should be seen before it is sent. |
 | The wallet's Base address is computed from its public key, in clear in the keys record. | Status without Unlock; Lite needs the decrypted wallet. |
 | The dev server's default RPC is a local fork (`/rpc`). | By default a dev checkout does not send to a public chain. |
@@ -810,8 +803,7 @@ Streams tab"), as the dapp's Vote panel does (`UI/hooks/useVoting.ts`,
   batches of gas (red below 7, once staked: before that the alias has
   no batch to pay for); the wallet's SATORI and ETH; Staking ("Staked: 100
   SATORI with this app"; until then "Not staked: Stake with this app,
-  below"); Transfers ("Staked SATORI can't be sent until you unstake", after
-  Unstake "SATORI can be sent from <date> (round N)", then "Free to send");
+  below");
   what is claimable (rewards, from the Satori Service, airdrop: [above](#claims)); the last batch (round, time, each game's direction, what
   was left out, the tx); the last check and the next ("Waits until you stake"
   until then); under them, who plays (`base-play`): while staked "Your
@@ -846,8 +838,8 @@ asked at once.
 ## Testing
 
 - `npm test`: `src/chain/chain.test.js` (viem against `test/fake-rpc.js`, a small
-  in-memory Satori behind a custom transport: the status multicall, the lock
-  rule, stake and unstake, streams kept by voting weight, votes (the checks,
+  in-memory Satori behind a custom transport: the status multicall,
+  stake and unstake, streams kept by voting weight, votes (the checks,
   the permit, approve then vote, a staked wallet, a connected wallet), per-game
   simulation, payload bytes, fees from `eth_maxPriorityFeePerGas` and the
   pad, the max fee on every write and on a send's quote, CCIP-read off (an
@@ -869,8 +861,8 @@ asked at once.
   viem.
 - `npm run e2e`: `e2e/base.spec.js`, the app with the same fake chain behind
   `/rpc` and a stub central serving a merkle proof: status, Unlock, Stake,
-  the batch, claims, Unstake, when SATORI can be sent, a send through its
-  review (the zero address refused, the lock said before the passphrase, the
+  the batch, claims, Unstake, a send through its
+  review (the zero address refused, the
   recipient in full and the fee, Back, a wrong passphrase sending nothing),
   `quoteSend()` and `send()` needing the passphrase while unlocked, Claim's
   inline Unlock locking again after, and `stake()` / `unstake()` from the
@@ -887,8 +879,8 @@ asked at once.
   stake (three steps), the registry's streams (a new junk stream left
   out: no voting weight) and history, a batch and
   `AlreadyPredicted` after it, the airdrop and merkle claims a round later
-  (and that the alias's power then equals the wallet's balance), unstake, the
-  lock still on in round N, a SATORI send in round N + 1, an ETH send.
+  (and that the alias's power then equals the wallet's balance), unstake,
+  a SATORI send, an ETH send.
 
 ### Live, in the running app (2026-10-15)
 

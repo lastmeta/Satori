@@ -17,7 +17,6 @@ Code identifiers keep their names. The rules behind it: `/code/Satori/CLAUDE.md`
 | Unlock, Lock | enter the passphrase; wipe the wallet from memory | log in, Logout, logged out |
 | Backup, Restore | save the wallet; bring it back | Download Wallet, Import Wallet |
 | stake with, unstake | give a wallet's prediction power to a pool or an app (`delegatePredictionPower`) | stake to, Pool Staking |
-| held, free to move | SATORI in a stake, and not | locked, unlocked, for tokens |
 | reward address | where the Service sends rewards instead of the wallet; nothing to do with staking | |
 | rewards | what the Service and the contract pay | earned, earnings |
 

@@ -244,12 +244,9 @@ function baseReasons({ rows, base }) {
           + 'It keeps checking.' }));
   }
   if (base.error || !base.config) return out;
-  // advice: the card offers it; the chip keeps the plain "Not staked" (off). The lock is said only where the chain
-  // locks (base.lockFree false: the hub is the token's controller)
+  // advice: the card offers it; the chip keeps the plain "Not staked" (off)
   if (d === 'none' && Number(base.wallet.satori) > 0) {
-    out.push(reason('stake', 'contract', { text: `Stake with this app to earn on the Satori contract.${base.lockFree === false
-      ? " While staked, your SATORI can't be sent until you unstake." : ''}`,
-    button: 'Stake', act: { do: 'stake' } }));
+    out.push(reason('stake', 'contract', { text: 'Stake with this app to earn on the Satori contract.', button: 'Stake', act: { do: 'stake' } }));
   }
   // staked with another address (another app's alias: a new phone, a restore): Stake moves it here in one step
   if (d === 'other') {

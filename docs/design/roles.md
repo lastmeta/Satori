@@ -18,11 +18,11 @@ pages that mean nothing to anyone else out of the menu. A wallet that holds one 
 | Emission Schedule | `SatoriHub.emissionHolder()` (the admin unless set) | the step multiplier (`setEmissionRatio`, at least 0.001); hand the job on (`setEmissionAuthority`) |
 | Root Publisher | `SatoriMerkle.rootPublisher` / `pendingRootPublisher` | accept an offer; publish a root by hand (`setMerkleRoot`; the Satori Service publishes it daily); offer the job (`setRootPublisher`, two steps; empty cancels) |
 | Appoint | `SatoriToken.appointAuthority` (also the engine's governor) | replace the admin, the split and schedule holders, the airdrop loader; the curve operator; the curve's dials f, g, r, b and the dust target (bounds as the engine's, g ≤ r) |
-| Wiring | `SatoriToken.wiringAuthority` (also the hub's governor) | the token's controller, transfer hook, airdrop contract and bridge authority; the hub's vote-lock contract, and freezing it for good |
+| Wiring | `SatoriToken.wiringAuthority` (also the hub's governor) | the token's controller, transfer hook, airdrop contract and bridge authority |
 
 Left out: the one-shot wiring already done (`SatoriEngine.setHub`, `SatoriHub.setSatoriMerkle`: both refuse once set).
 
 **The cards**: each action its value now, a field and Save. Addresses that can't be taken back are typed twice; a
-freeze asks first; a lever frozen on chain says Frozen. The checks the contracts make are made first, said plainly.
+lever frozen on chain says Frozen. The checks the contracts make are made first, said plainly.
 
 **Agent calls**: `specialKeys()`, `specialKey(role, action, value)` (public/llms.txt).

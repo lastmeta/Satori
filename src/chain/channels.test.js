@@ -1,7 +1,7 @@
 // The channel client (docs/design/market.md#the-chain-client): the id and the voucher digest against values the deployed
 // contract computed (test/fixtures/channels-vectors.json), vouchers signed and checked under the contract's ECDSA rules,
 // and every write against a small fake of PaymentChannels and SATORI (below) over test/fake-rpc.js: who sends what, the
-// lock check, the permit, the pads, the max fee, errors in plain words.
+// permit, the pads, the max fee, errors in plain words.
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import {
@@ -14,7 +14,7 @@ import { publicKey, evmAddress, signDigest } from '../keys/keys.js';
 import { fakeRpc, revert } from '../../test/fake-rpc.js';
 import { channelsAbi, erc20PermitAbi, tokenAbi } from './abi.js';
 import { DEFAULTS } from './config.js';
-import { createChain, HOOK_GAS, INDEFINITE, FeeCeilingError } from './index.js';
+import { createChain, HOOK_GAS, FeeCeilingError } from './index.js';
 import {
   CLOSE_GRACE_S, MAX_AMOUNT, PAYMENT_GAS, ChannelError, channelErrorText, channelIdOf, createChannels, dueOf, newSalt,
   recoverVoucherSigner, settledOf, signVoucher, verifyVoucher, voucherDigest, voucherTypedData,
@@ -142,7 +142,7 @@ const unique = (...abis) => [...new Map(abis.flat().map((i) => [`${i.type}:${i.n
 
 function fakeMarket({ eth = {} } = {}) {
   const s = {
-    balance: {}, allowance: {}, nonces: {}, lock: {}, channels: {},
+    balance: {}, allowance: {}, nonces: {}, channels: {},
     erc5267: true, // eip712Domain()
     permit: true, // nonces / DOMAIN_SEPARATOR / permit
     domainVersion: '1', // what eip712Domain() says (DOMAIN_SEPARATOR is always version 1's)
@@ -150,10 +150,8 @@ function fakeMarket({ eth = {} } = {}) {
   const key = (o, sp) => `${lc(o)}:${lc(sp)}`;
   const bal = (a) => s.balance[lc(a)] ?? 0n;
   const move = (from, to, v) => { s.balance[lc(from)] = bal(from) - v; s.balance[lc(to)] = bal(to) + v; };
-  const locked = (a, ctx) => { const l = s.lock[lc(a)] ?? 0; return l !== 0 && l >= ctx.round; };
 
   function pull(token, from, amount, ctx, permitted = null) {
-    if (lc(token) === lc(TOKEN) && locked(from, ctx)) revert('Locked');
     if (bal(from) < amount) revertWith('ERC20InsufficientBalance', [from, bal(from), amount]);
     const allowance = permitted ?? s.allowance[key(from, CH)] ?? 0n;
     if (allowance < amount) revertWith('ERC20InsufficientAllowance', [CH, allowance, amount]);
@@ -188,9 +186,7 @@ function fakeMarket({ eth = {} } = {}) {
   const contracts = {
     [TOKEN]: { abi: unique(tokenAbi, erc20PermitAbi), fns: {
       balanceOf: ([a]) => bal(a),
-      transferLockedUntil: ([a]) => s.lock[lc(a)] ?? 0,
-      getCurrentRound: (_, ctx) => BigInt(ctx.round),
-      approve: ([sp, v], ctx) => { if (ctx.write) s.allowance[key(ctx.from, sp)] = v; return true; }, // approving is not a transfer: never locked
+      approve: ([sp, v], ctx) => { if (ctx.write) s.allowance[key(ctx.from, sp)] = v; return true; },
       allowance: ([o, sp]) => s.allowance[key(o, sp)] ?? 0n,
       nonces: ([o]) => (s.permit ? s.nonces[lc(o)] ?? 0n : revert()),
       name: () => 'Satori',
@@ -355,24 +351,7 @@ describe('openChannel: the wallet funds it (Unlock), the alias signs for it', ()
     expect(r.approve).toBeUndefined();
     expect(sentBy()).toEqual([['buyer wallet', 'open']]);
   });
-  test('the lock: a wallet staked with this app can\'t fund a channel; said plainly, before any signature or gas', async () => {
-    s.lock[BV] = INDEFINITE;
-    const err = await opened().catch((e) => e);
-    expect(err).toBeInstanceOf(ChannelError);
-    expect(err.message).toBe("Your wallet is staked with this app, so it can't send SATORI: a channel needs SATORI the wallet can send.");
-    expect(err.reason).toBe('Locked');
-    expect(rpc.sent).toHaveLength(0);
-    expect(buyerV.signDigest).not.toHaveBeenCalled();
-  });
-  test('the lock after unstaking (or a hand prediction): until the round after it, with its date', async () => {
-    s.lock[BV] = ROUND + 1;
-    await expect(opened()).rejects.toThrow("Your wallet's SATORI can't be sent until Oct 17, 00:00 UTC (round 20743): a channel needs SATORI the wallet can send.");
-    s.lock[BV] = ROUND - 1; // ended
-    await opened();
-    expect(sentBy()).toEqual([['buyer wallet', 'openWithPermit']]);
-  });
-  test('another token: no lock to read, no permit (approve + open)', async () => {
-    s.lock[BV] = INDEFINITE; // SATORI's lock says nothing about another token
+  test('another token: no permit (approve + open)', async () => {
     expect(await opened({ token: OTHER_TOKEN })).toMatchObject({ permit: false });
     expect(rpc.sent.map((t) => [who[t.from], t.to, t.functionName])).toEqual([['buyer wallet', lc(OTHER_TOKEN), 'approve'], ['buyer wallet', lc(CH), 'open']]);
   });
@@ -410,9 +389,7 @@ describe('topUp and cancelClose (the wallet), requestClose and withdraw (the ali
     expect(r).toMatchObject({ hash: rpc.sent[1].hash, approve: rpc.sent[0].hash });
     expect((await channels.readChannel(id)).deposit).toBe(3n * E18);
   });
-  test('topUp: the same lock rule, said before anything is sent; an unknown channel in plain words', async () => {
-    s.lock[BV] = INDEFINITE;
-    await expect(channels.topUp(buyerV, id, E18)).rejects.toThrow(/staked with this app/);
+  test('topUp: an unknown channel in plain words, nothing sent', async () => {
     await expect(channels.topUp(buyerV, `0x${'99'.repeat(32)}`, E18)).rejects.toThrow('There is no such channel.');
     expect(rpc.sent).toHaveLength(0);
   });
@@ -528,7 +505,6 @@ describe('errors in plain words (channelErrorText)', () => {
     ['CloseNotReady', "The waiting period after the close request hasn't ended yet."],
     ['UnsupportedToken', "The token takes a fee on transfer, which channels can't hold."],
     ['SafeERC20FailedOperation', 'The token refused the transfer.', [TOKEN]],
-    ['Locked', "The wallet's SATORI can't be sent now: it is staked, or it predicted by hand this round or the last."],
     ['ERC20InsufficientBalance', 'Not enough SATORI in the wallet.', [BV, 1n, 2n]],
     ['ERC20InsufficientAllowance', "The channel contract wasn't allowed to take the deposit.", [CH, 1n, 2n]],
     ['HookFailedWithoutReason', 'The transaction ran out of gas; try again.'],

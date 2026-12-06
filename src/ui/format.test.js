@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import {
   fmtNum, fmtWhen, pickIndexes, registrationText, networkLine, mismatchText, pollText, submitText, modelTitle,
   fmtCadence, shortKey, relayText, relaysText, BLOCKED_NOTE, obsText, catalogMatch, predText,
-  shortHash, amountText, fmtUtc, delegationText, stakeNote, claimableText, lockText, gasText, batchText, checkText, claimLine, rpcText, rpcTitle, stepText, referralText, referralNote,
+  shortHash, amountText, delegationText, claimableText, gasText, batchText, checkText, claimLine, rpcText, rpcTitle, stepText, referralText, referralNote,
   storageText, playNote, modelText, historyText, daysText, lockInText, ethFeeText, engineText, openingText,
   saleText, boughtText, graceText, buyerText, valueText, unitText, shareText, votesText,
 } from './format.js';
@@ -144,38 +144,28 @@ test('catalogMatch: name, stream, description or tags, any case', () => {
   expect(catalogMatch(s, 'eth')).toBe(false);
 });
 
-test('Base: amounts, the stake, the transfer rule (sent from round N + 1 at 00:00 UTC)', () => {
+test('Base: amounts, the stake, what can be claimed', () => {
   expect(amountText('100', 'SATORI')).toBe('100 SATORI');
   expect(amountText('0.000123456', 'ETH')).toBe('0.000123 ETH');
   expect(amountText(null, 'ETH')).toBe('–');
-  expect(fmtUtc(20743 * 86400)).toBe('Oct 17, 00:00 UTC');
   const v = { alias: { power: '100' }, wallet: { staked: 'alias', stakedWith: '0xI' } };
   expect(delegationText(v)).toBe('Staked: 100 SATORI with this app');
   expect(delegationText({ ...v, wallet: { ...v.wallet, inSync: false } })).toBe('Staked: 100 SATORI with this app · out of sync');
-  // lock-free, a stake counts from the round after it is made (and SATORI a staked wallet receives, from the round after
-  // it arrives): said while less counts this round (alias.predictionPower) than is staked
-  const free = (power, predictionPower, lockFree = true) => delegationText({ ...v, lockFree, alias: { power, predictionPower } });
-  expect(free('100', '0')).toBe('Staked: 100 SATORI with this app · counts from the next round');
-  expect(free('110', '100')).toBe('Staked: 110 SATORI with this app · 10 SATORI of it counts from the next round');
-  expect(free('100', '100')).toBe('Staked: 100 SATORI with this app'); // all of it counts
-  expect(free('100', '100.5')).toBe('Staked: 100 SATORI with this app'); // and the alias's own SATORI too
-  expect(free('100', null)).toBe('Staked: 100 SATORI with this app'); // not read
-  expect(free('100.000000001', '100')).toBe('Staked: 100 SATORI with this app'); // dust: nothing to say
-  expect(free('100', '0', false)).toBe('Staked: 100 SATORI with this app'); // said only lock-free
+  // a stake counts from the round after it is made (and SATORI a staked wallet receives, from the round after it
+  // arrives): said while less counts this round (alias.predictionPower) than is staked
+  const counts = (power, predictionPower) => delegationText({ ...v, alias: { power, predictionPower } });
+  expect(counts('100', '0')).toBe('Staked: 100 SATORI with this app · counts from the next round');
+  expect(counts('110', '100')).toBe('Staked: 110 SATORI with this app · 10 SATORI of it counts from the next round');
+  expect(counts('100', '100')).toBe('Staked: 100 SATORI with this app'); // all of it counts
+  expect(counts('100', '100.5')).toBe('Staked: 100 SATORI with this app'); // and the alias's own SATORI too
+  expect(counts('100', null)).toBe('Staked: 100 SATORI with this app'); // not read
+  expect(counts('100.000000001', '100')).toBe('Staked: 100 SATORI with this app'); // dust: nothing to say
   // what can be claimed, part by part: the Satori Service's drop in plain words; unknown (a central without the route) is '–', not 0
   expect(claimableText({ rewards: '3', drop: '3.61850955', airdrop: '0' })).toBe('3 SATORI rewards · 3.6185 SATORI from the Satori Service · 0 SATORI airdrop');
   expect(claimableText({ rewards: '0', drop: null, airdrop: '0' })).toBe('0 SATORI rewards · – from the Satori Service · 0 SATORI airdrop');
   expect(delegationText({ ...v, wallet: { staked: 'none' } })).toBe('Not staked');
   expect(delegationText({ ...v, wallet: { staked: 'other', stakedWith: '0xO' } })).toBe('Staked with 0xO, not this app');
   expect(delegationText(null)).toBe('–');
-  // the Staking card's note: the lock only where the chain locks (lockFree false: the hub is the token's controller)
-  const NOTE = "Staking lets this app predict with your wallet's SATORI every round. The SATORI stays in the wallet and earns";
-  expect(stakeNote({ lockFree: false })).toBe(`${NOTE}; it can't be sent while staked, or through the round after you unstake.`);
-  for (const lockFree of [true, null]) expect(stakeNote({ lockFree })).toBe(`${NOTE}.`);
-  expect(lockText({ locked: false })).toBe('Free to send');
-  expect(lockText({ locked: true, indefinite: true })).toBe("Staked SATORI can't be sent until you unstake");
-  expect(lockText({ locked: true, indefinite: false, untilRound: 20742, freeAt: 20743 * 86400 }))
-    .toBe('SATORI can be sent from Oct 17, 00:00 UTC (round 20743)');
 });
 
 test('Base: gas, the last batch, the check, a claim', () => {

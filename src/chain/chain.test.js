@@ -10,7 +10,7 @@ import { fakeSatori, E18 } from '../../test/fake-satori.js';
 import { fakeWallet } from '../../test/fake-wallet.js';
 import { connectedWallet } from '../keys/connect.js';
 
-import { createChain, transferLock, payload, revertName, errorText, panicOf, UP, DOWN, HOOK_GAS, INDEFINITE, NO_FUNDS, VOTE_TEXT } from './index.js';
+import { createChain, payload, revertName, errorText, panicOf, UP, DOWN, HOOK_GAS, NO_FUNDS, VOTE_TEXT } from './index.js';
 
 const signerOf = (hex) => {
   const secret = Uint8Array.from(hex.match(/../g), (b) => parseInt(b, 16));
@@ -30,60 +30,39 @@ beforeEach(() => {
 });
 const sentBy = () => rpc.sent.map((t) => [t.from === I ? 'alias' : t.from === V ? 'wallet' : t.from, t.functionName, t.args]);
 
-describe('the transfer lock: blocked while lockedUntil >= round (SatoriToken.sol:816-821)', () => {
-  test('free, while staked, after unstaking (through the next round), then free', () => {
-    expect(transferLock(0, ROUND)).toEqual({ locked: false, indefinite: false, untilRound: null, freeAt: null });
-    expect(transferLock(INDEFINITE, ROUND)).toEqual({ locked: true, indefinite: true, untilRound: null, freeAt: null });
-    expect(transferLock(ROUND + 1, ROUND)).toEqual({ locked: true, indefinite: false, untilRound: ROUND + 1, freeAt: (ROUND + 2) * 86400 });
-    expect(transferLock(ROUND + 1, ROUND + 1).locked).toBe(true); // Lite's `>` shows this round as free: it is not
-    expect(transferLock(ROUND + 1, ROUND + 2).locked).toBe(false);
-  });
-});
-
 describe('status: one multicall', () => {
-  test('balances, the stake, fee, the transfer rule, the round, claimables', async () => {
+  test('balances, the stake, fee, the round, claimables', async () => {
     s.rewards[V] = 3n * E18;
     s.airdrop[V] = 7n * E18;
     const before = rpc.log.length;
     const st = await chain.status({ alias: alias.evmAddress, wallet: wallet.evmAddress });
     expect(rpc.log.slice(before).filter((m) => m === 'eth_call')).toHaveLength(1);
     expect(st).toMatchObject({
-      round: ROUND, chainTime: ROUND * 86400 + 9 * 3600, gasPrice: 1_000_000n, lockFree: false, // the hub is the token's controller
+      round: ROUND, chainTime: ROUND * 86400 + 9 * 3600, gasPrice: 1_000_000n,
       alias: { eth: 10n ** 16n, delegate: zeroAddress, power: 0n, predictionPower: 0n, fee: 1000, allowedDelegator: zeroAddress },
-      wallet: { eth: 10n ** 16n, satori: 100n * E18, delegate: zeroAddress, lockedUntil: 0, lock: { locked: false }, referral: zeroAddress },
+      wallet: { eth: 10n ** 16n, satori: 100n * E18, delegate: zeroAddress, referral: zeroAddress },
       claimable: { rewards: 3n * E18, rewardsComplete: true, airdrop: 7n * E18 },
       errors: [],
     });
   });
 });
 
-describe("lock-free: the token's controller is not the hub (after the upgrade, C/next/SatoriController.sol)", () => {
-  const TO = '0x' + '44'.repeat(20);
-  const status = () => chain.status({ alias: alias.evmAddress, wallet: wallet.evmAddress });
-  test('read from the chain in the same multicall: the same app says so the moment the controller changes', async () => {
-    expect((await status()).lockFree).toBe(false);
-    s.lockFree();
-    const before = rpc.log.length;
-    expect((await status()).lockFree).toBe(true);
-    expect(rpc.log.slice(before).filter((m) => m === 'eth_call')).toHaveLength(1);
-  });
-  test('a stake sets no lock and counts from the next round; the staked wallet sends, and the alias\'s power follows', async () => {
-    s.lockFree();
+describe('stake: delegatePredictionPower(alias) (Lite\'s Enable staking + the dapp\'s instant signing)', () => {
+  test('a stake counts from the next round; the staked wallet sends, and the alias\'s power follows', async () => {
+    const TO = '0x' + '44'.repeat(20);
+    const status = () => chain.status({ alias: alias.evmAddress, wallet: wallet.evmAddress });
     await chain.delegate({ alias, wallet });
     let st = await status();
     expect(st.alias).toMatchObject({ power: 100n * E18, predictionPower: 0n }); // staked in full at once; none of it counts this round
-    expect(st.wallet).toMatchObject({ delegate: alias.evmAddress, lockedUntil: 0, lock: { locked: false } });
+    expect(st.wallet).toMatchObject({ delegate: alias.evmAddress });
     await chain.sendSatori(wallet, TO, 10n * E18);
     expect(s.balance[TO]).toBe(10n * E18);
     rpc.advance(86400);
     st = await status();
     expect(st.alias).toMatchObject({ power: 90n * E18, predictionPower: 90n * E18 });
     await chain.undelegate({ wallet });
-    expect((await status()).wallet).toMatchObject({ delegate: zeroAddress, lockedUntil: 0, lock: { locked: false } });
+    expect((await status()).wallet).toMatchObject({ delegate: zeroAddress });
   });
-});
-
-describe('stake: delegatePredictionPower(alias) (Lite\'s Enable staking + the dapp\'s instant signing)', () => {
   test('fee → 0 and allowedDelegator → wallet (alias), then the wallet\'s delegatePredictionPower(alias); the reads show it', async () => {
     const r = await chain.delegate({ alias, wallet });
     expect(sentBy()).toEqual([
@@ -94,7 +73,7 @@ describe('stake: delegatePredictionPower(alias) (Lite\'s Enable staking + the da
     expect(r).toEqual({ settled: true, steps: rpc.sent.map((t, i) => ({ ...r.steps[i], hash: t.hash })) });
     const st = await chain.status({ alias: alias.evmAddress, wallet: wallet.evmAddress });
     expect(st.alias).toMatchObject({ fee: 0, power: 100n * E18, allowedDelegator: wallet.evmAddress });
-    expect(st.wallet).toMatchObject({ delegate: alias.evmAddress, lockedUntil: INDEFINITE, lock: { locked: true, indefinite: true } });
+    expect(st.wallet).toMatchObject({ delegate: alias.evmAddress });
   });
   test('only the missing steps: nothing at all when in place', async () => {
     s.feeStored[I] = 1000; // fee already 0
@@ -156,13 +135,12 @@ describe('stake: delegatePredictionPower(alias) (Lite\'s Enable staking + the da
     expect(r.settled).toBe(false);
     expect(rpc.sent).toHaveLength(3);
   });
-  test('unstake: delegatePredictionPower(0x0); SATORI can\'t be sent through the next round', async () => {
+  test('unstake: delegatePredictionPower(0x0)', async () => {
     await chain.delegate({ alias, wallet });
     const r = await chain.undelegate({ wallet });
     expect(sentBy().at(-1)).toEqual(['wallet', 'delegatePredictionPower', [zeroAddress]]);
     expect(r).toMatchObject({ settled: true, steps: [{ step: 'delegatePredictionPower(0x0)', by: 'wallet' }] });
     const st = await chain.status({ alias: alias.evmAddress, wallet: wallet.evmAddress });
-    expect(st.wallet.lock).toEqual({ locked: true, indefinite: false, untilRound: ROUND + 1, freeAt: (ROUND + 2) * 86400 });
     expect(st.alias.power).toBe(0n);
     expect(await chain.undelegate({ wallet })).toEqual({ steps: [], settled: true });
   });
@@ -346,11 +324,8 @@ describe('claims and sends (the wallet)', () => {
     expect(sentBy()).toEqual([['wallet', 'claimAirdrop', undefined]]);
     expect(s.balance[V]).toBe(107n * E18);
   });
-  test('SATORI: the token reverts Locked while staked, sent when free', async () => {
+  test('SATORI: sent from the wallet', async () => {
     const to = '0x' + '33'.repeat(20);
-    await chain.delegate({ alias, wallet });
-    await expect(chain.sendSatori(wallet, to, E18)).rejects.toThrow(/Locked/);
-    s.lock[V] = 0;
     await chain.sendSatori(wallet, to, E18);
     expect(s.balance[to]).toBe(E18);
   });
@@ -537,7 +512,7 @@ describe('votes: SATORI burned for a game\'s weight (docs/design/base.md#vote; S
     expect((await chain.votes([2])).burned).toBe(3n * E18);
   });
 
-  test('a staked wallet votes: the hub unstakes it and stakes it again, so the alias\'s power drops by the burn and it stays staked', async () => {
+  test('a staked wallet votes: the alias\'s power drops by the burn and it stays staked', async () => {
     await chain.delegate({ alias, wallet });
     await chain.vote({ wallet, gameId: 2, amount: 10n * E18 });
     const st = await chain.status({ alias: alias.evmAddress, wallet: wallet.evmAddress });

@@ -7,8 +7,8 @@
 //
 // The buyer's wallet opens a channel with a permit and tops it up; its alias signs 24 vouchers; the seller's alias
 // settles them with settleMany into the seller's wallet, staked so each payment runs the token's hook; the buyer's wallet
-// then stakes, so it can't fund a channel any more (the lock, said plainly), while the channel keeps paying; close asked,
-// cancelled, asked again; withdraw refused, then 8 days on, the rest refunded into the staked wallet. Prints each step's gas.
+// then stakes, and the channel keeps paying; close asked, cancelled, asked again; withdraw refused, then 8 days on, the
+// rest refunded into the staked wallet. Prints each step's gas.
 import { http } from 'viem';
 import { generateSecret, publicKey, evmAddress, signDigest } from '../src/keys/keys.js';
 import { DEFAULTS } from '../src/chain/config.js';
@@ -90,12 +90,8 @@ step('settleMany (1 channel, first settle)', 'seller alias', many.receipt);
 check(many.settled[0]?.paid === 24n * E15 && many.skipped.length === 0, `Settled: paid ${fmt(many.settled[0]?.paid ?? 0n)} SATORI`);
 check(await inSync(seller), 'the seller\'s stake is still in sync: the hook ran in full');
 
-console.log('\n5. the buyer\'s wallet stakes with its alias: it can\'t fund a channel now, the channel keeps paying');
+console.log('\n5. the buyer\'s wallet stakes with its alias: the channel keeps paying');
 await chain.delegate({ alias: buyer.alias, wallet: buyer.wallet });
-const staked = "Your wallet is staked with this app, so it can't send SATORI: a channel needs SATORI the wallet can send.";
-await refused(() => channels.openChannel({ wallet: buyer.wallet, alias: buyer.alias, payee: seller.wallet.evmAddress, deposit: E18 }),
-  staked, buyer.wallet.evmAddress);
-await refused(() => channels.topUp(buyer.wallet, id, E18), staked, buyer.wallet.evmAddress);
 for (let n = 25n; n <= 36n; n++) last = await signVoucher(buyer.alias, v(n * E15));
 const one = await channels.settle(seller.alias, id, 36n * E15, last);
 step('settle (a later one)', 'seller alias', one.receipt);

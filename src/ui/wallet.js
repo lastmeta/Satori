@@ -9,7 +9,7 @@ import { html } from '@arrow-js/core';
 import { state } from './state.js';
 import { fact, form, idRow, preloadNow, unlockPrompt } from './parts.js';
 import {
-  amountText, figure, claimParts, delegationText, stakeNote, lockText, gasText, batchText, checkText, shortHash, rpcText, rpcTitle, playNote, ethFeeText,
+  amountText, figure, claimParts, delegationText, gasText, batchText, checkText, shortHash, rpcText, rpcTitle, playNote, ethFeeText,
   referralText, referralNote, REFERRAL_PCT,
 } from './format.js';
 import { BUY_URL, DEFAULTS, SATORI_DAILY_URL } from '../chain/config.js';
@@ -167,7 +167,7 @@ export function walletTab(a) {
   <section class="card" data-test="wallet-stake-card">
     <dl class="facts">${fact('Staking', 'base-staking', () => (notStaked() ? 'Not staked: Stake with this app, below' : delegationText(b())))}</dl>
     <div class="side-row">
-      <p class="muted small" data-test="base-stake-note">${() => stakeNote(b())}</p>
+      <p class="muted small" data-test="base-stake-note">Staking lets this app predict with your wallet's SATORI every round. The SATORI stays in the wallet and earns.</p>
       <button class="primary" data-test="base-stake" hidden="${staked}" disabled="${busy}" @click="${() => a.walletAction('wallet-stake', 'baseDelegate')}">${() => (state.baseBusy === 'stake' ? BUSY.stake : 'Stake with this app')}</button>
       <button data-test="base-unstake" hidden="${() => !staked()}" disabled="${busy}" @click="${() => a.walletAction('wallet-stake', 'baseUndelegate')}">${() => (state.baseBusy === 'unstake' ? BUSY.unstake : 'Unstake')}</button>
     </div>
@@ -188,7 +188,6 @@ export function walletTab(a) {
       <summary>Details</summary>
       <div class="muted small" title="${() => (b().config === 'central' ? 'The app\'s own Satori contract addresses (the Satori Service\'s are checked against them, never used)' : 'The app\'s own Satori contract addresses (the Satori Service serves none)')}">${() => (b().config ? `${DEFAULTS.chainName} · round ${b().round ?? '–'}` : 'Reading the chain…')}</div>
       <dl class="facts">
-        ${fact('Transfers', 'base-lock', () => lockText(b().wallet.lock))}
         ${fact('RPC', 'base-rpc', html`<span title="${() => rpcTitle(b())}">${() => rpcText(b())}</span>`)}
       </dl>
   </details>

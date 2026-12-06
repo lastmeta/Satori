@@ -8,7 +8,7 @@ import { createWalletClient, encodeAbiParameters, http, keccak256, parseAbi, toH
 import { baseSepolia } from 'viem/chains';
 import { generateSecret, publicKey, evmAddress, signDigest } from '../keys/keys.js';
 import { DEFAULTS } from './config.js';
-import { createChain, revertName, DOWN, INDEFINITE, VOTE_TEXT } from './index.js';
+import { createChain, revertName, DOWN, VOTE_TEXT } from './index.js';
 import { fund, airdrop, merkle, advance, clients, stream, approveGame } from '../../scripts/fork.mjs';
 import { createBase, runBatch } from '../neuron/base.js';
 import { devFeeOf, devFeeOps } from '../neuron/devfee.js';
@@ -31,7 +31,7 @@ const signer = () => {
 };
 
 describe.skipIf(!RPC || !/^http:\/\/(127\.0\.0\.1|localhost)[:/]/.test(RPC))('on a local fork of Base Sepolia', () => {
-  test('stake, the batch, claims, unstake, the transfer rule, a send', { timeout: 180_000 }, async () => {
+  test('stake, the batch, claims, unstake, a send', { timeout: 180_000 }, async () => {
     const alias = signer();
     const wallet = signer();
     const I = alias.evmAddress;
@@ -42,13 +42,13 @@ describe.skipIf(!RPC || !/^http:\/\/(127\.0\.0\.1|localhost)[:/]/.test(RPC))('on
     await fund(RPC, [V], { eth: '0.1', satori: '100' });
 
     const before = await st();
-    expect(before).toMatchObject({ errors: [], alias: { fee: 1000, power: 0n }, wallet: { satori: 100n * E18, delegate: zeroAddress, lockedUntil: 0 } });
+    expect(before).toMatchObject({ errors: [], alias: { fee: 1000, power: 0n }, wallet: { satori: 100n * E18, delegate: zeroAddress } });
 
     const d = await chain.delegate({ alias, wallet });
     expect(d.steps.map((x) => x.step)).toEqual(['setPredictorFee(0)', 'setAllowedDelegator(wallet)', 'delegatePredictionPower(alias)']);
     const on = await st();
     expect(on.alias).toMatchObject({ fee: 0, power: 100n * E18, allowedDelegator: V });
-    expect(on.wallet).toMatchObject({ delegate: I, lockedUntil: INDEFINITE, lock: { locked: true, indefinite: true } });
+    expect(on.wallet).toMatchObject({ delegate: I });
 
     const junk = await stream(RPC, `junk-${Date.now()}`); // anyone's stream: a game, but no voting weight
     expect(junk.gameId).toBeGreaterThan(0);
@@ -80,18 +80,10 @@ describe.skipIf(!RPC || !/^http:\/\/(127\.0\.0\.1|localhost)[:/]/.test(RPC))('on
     // with the bare estimate it fails silently and the unstake below panics (0x11).
     expect(claimed.alias.power).toBe(claimed.wallet.satori);
 
-    // Unstake: transfer-locked through the next round (>=), then free.
+    // Unstake, then a send.
     const off = await chain.undelegate({ wallet });
     expect(off.steps).toHaveLength(1);
-    const stopped = await st();
-    expect(stopped.wallet.lock).toMatchObject({ locked: true, untilRound: stopped.round + 1 });
     const to = '0x000000000000000000000000000000000000dEaD';
-    expect(revertName(await chain.sendSatori(wallet, to, E18).catch((e) => e))).toBe('Locked');
-    await advance(RPC, 1);
-    expect((await st()).wallet.lock.locked).toBe(true); // round N itself is still locked (Lite would say free)
-    expect(revertName(await chain.sendSatori(wallet, to, E18).catch((e) => e))).toBe('Locked');
-    await advance(RPC, 1);
-    expect((await st()).wallet.lock.locked).toBe(false);
     await chain.sendSatori(wallet, to, E18);
     const { pub } = clients(RPC);
     const ethBefore = await pub.getBalance({ address: to });
@@ -130,7 +122,7 @@ describe.skipIf(!RPC || !/^http:\/\/(127\.0\.0\.1|localhost)[:/]/.test(RPC))('on
     expect(p.steps.map((x) => x.step)).toEqual(['approve(hub, amount)', 'vote(game, amount)']);
     expect(p.weight).toBe(3n * E18);
 
-    // staked with an alias: the hub unstakes and stakes it again around the burn; the alias's power is the new balance
+    // staked with an alias: the alias's power is the new balance
     const alias = signer();
     await fund(RPC, [alias.evmAddress], { eth: '0.1' });
     await c.delegate({ alias, wallet });
@@ -378,7 +370,6 @@ describe.skipIf(!RPC || !/^http:\/\/(127\.0\.0\.1|localhost)[:/]/.test(RPC))('on
     await act('split', 'share', '40');
     await act('schedule', 'ratio', '1');
     await act('appoint', 'floor', '3');
-    await act('wiring', 'voteLock', r.wiring.values.voteLock);
     r = await rolesOf(chain(), w.evmAddress);
     expect(r.publisher.isHolder).toBe(true);
     expect(r.split.values.share).toBe(4000n);

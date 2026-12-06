@@ -4,6 +4,16 @@ The history of what changed for agents and for people driving the page,
 newest first. The current reference is /llms.txt; read that first. An entry's
 "below" or "above" meant /llms.txt as it was then.
 
+## Changed 2026-12-06 (the transfer lock is gone)
+
+- Base runs the lock-free contracts since 2026-12-04 and the token's controller is fixed for good since 2026-12-05, so
+  no wallet can be transfer-locked again and the app no longer asks: `base()` loses `lockFree` and `wallet.lock`. The
+  Wallet tab's Details loses Transfers (`base-lock`); `quoteSend()`, `send()` and `buy()` check no lock before a
+  SATORI send or a channel. The Staking note (`base-stake-note`) and Home's `stake` advice say nothing of a lock, and
+  the Staking line says "… · counts from the next round" while a new stake does not count yet, as before.
+- The wiring key's `voteLock` and `freezeVoteLock` (`specialKey`) are gone, with their cards and `specialKeys()`'s
+  `voteLock` and `voteLockFrozen` values: the hub has no vote lock.
+
 ## Changed 2026-12-03 (lock-free SATORI, asked of the chain)
 
 - The SATORI token's upgrade ends the transfer lock: a staked wallet sends, its predictor's power follows, and a

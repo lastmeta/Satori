@@ -25,7 +25,6 @@ import {
 } from 'viem';
 import * as abi from './abi.js';
 import { DEFAULTS } from './config.js';
-import { lockFree } from './index.js';
 
 const SNAPSHOT = new URL('../../test/fixtures/abi-deployed.json', import.meta.url);
 const OUT = process.env.ABI_OUT ?? '/code/Satori/contract/satori/out';
@@ -129,19 +128,13 @@ describe.skipIf(!online)(`live: the deployed contracts on Base Sepolia (${DEFAUL
     return (0x5f + s.length / 2).toString(16) + s;
   };
   const sample = (inputs) => inputs.map((p) => (p.type === 'address' ? zeroAddress : p.type === 'uint32' ? 1 : 0n)); // stream and game 1 exist
-  // The hub's two vote-lock setters are in its code only while it is the token's controller. abi.js keeps them for a
-  // chain that still locks; lock-free (index.js), the hub has neither, which is why the app does not offer them there
-  // (src/neuron/roles.js).
-  const RETIRED = ['setVoteLockGovernor', 'freezeVoteLockGovernor'];
   for (const [name, [c, key]] of Object.entries(CONTRACTS)) {
     test(`${name}: ${c}'s code has each selector, and each view answers in abi.js's shape`, { timeout: 60_000 }, async () => {
       const address = DEFAULTS[key];
       const slot = await client.getStorageAt({ address, slot: IMPLEMENTATION });
       const code = await client.getCode({ address: BigInt(slot ?? 0) ? `0x${slot.slice(-40)}` : address });
-      const free = name === 'hubAbi' && lockFree(await client.readContract({ address: DEFAULTS.token, abi: abi.tokenAbi, functionName: 'controller' }), DEFAULTS.hub);
       for (const f of of(abi[name], 'function')) {
-        const gone = free && RETIRED.includes(f.name);
-        expect(code.includes(pushed(toFunctionSelector(f))), `${sig(f)}: its selector in the deployed code`).toBe(!gone);
+        expect(code.includes(pushed(toFunctionSelector(f))), `${sig(f)}: its selector in the deployed code`).toBe(true);
         if (f.stateMutability !== 'view') continue;
         const call = { abi: abi[name], functionName: f.name };
         const { data } = await client.call({ to: address, data: encodeFunctionData({ ...call, args: sample(f.inputs) }) });
