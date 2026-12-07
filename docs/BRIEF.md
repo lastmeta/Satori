@@ -9,8 +9,9 @@ docs it links to.
 - It's a static site built with Vite, plain JavaScript, ArrowJS, and DuckDB-WASM on OPFS. It's an installable PWA, MIT licensed.
 - Repo: `git@github.com:lastmeta/Satori.git`, branch `main`.
 - It's live at **https://app.satorinet.io** (moved from `neuron.satorinet.io` on 2026-10-23; `neuron.` and `satori.satorinet.io` redirect there with a 301, path and query kept). The dapp is at `games.satorinet.io`, the indexer at `index.`, central's Nostr relay at `nostr.satorinet.io`.
-- The live build talks to the **dev** central (central2), Base Sepolia, and the relays `wss://relay.satorinet.io` (satorian, the network's relay, through a TLS front on central's nginx-proxy; the app's stand-in for central's `ws://` entry) and `wss://nostr.satorinet.io`.
+- The live build talks to the Satori Service (`https://network.satorinet.io`), Base mainnet (real funds), and the relays `wss://relay.satorinet.io` (satorian, the network's relay, through a TLS front on central's nginx-proxy; the app's stand-in for central's `ws://` entry) and `wss://nostr.satorinet.io`: `deploy/build.env`. The test build, `https://test-app.satorinet.io`, talks to the **dev** central (central2) and Base Sepolia: `deploy/build.test.env`.
 - Agents drive it through `window.satori`. `/llms.txt` is the reference for that, and `/llms-changelog.txt` holds its history.
+- Agents find it in Vouch, the index made for agents (`/code/vouch`), as "Satori neuron", the satori owner's listing `0xa849bed3f7c1ad19756381babe19746de06fce331de590793f6a5461b3a130dd`. When what it does for an agent or what it needs changes, the listing gets a new version: `cd /code/vouch && .venv/bin/python -m vouch --as satori show <listing>` prints its words, `... list "Satori neuron" "<what>" "<reach>" --tags <tags> --listing <listing>` replaces them.
 
 Read next, in this order:
 1. `docs/intent/*.md`: the owner's intent. It's short, so follow it exactly.
