@@ -4,6 +4,15 @@ The history of what changed for agents and for people driving the page,
 newest first. The current reference is /llms.txt; read that first. An entry's
 "below" or "above" meant /llms.txt as it was then.
 
+## Changed 2026-12-07 (where each build is live, said right)
+
+- The app did not change: /llms.txt still told the live site as Base Sepolia with faucet ETH, on central2, and the
+  Satori Service as without the history and `base/config` routes. https://app.satorinet.io is Base mainnet (chain 8453,
+  real funds) on the Satori Service (`https://network.satorinet.io`) since 2026-10-31; `base().rpc` there is
+  `['https://mainnet.base.org', 'https://base-rpc.publicnode.com']`, and the Satori Service serves both routes. Base
+  Sepolia (chain 84532, test ETH from a faucet) and central2 are the test build's, https://test-app.satorinet.io, and
+  the dev server's.
+
 ## Changed 2026-12-06 (the transfer lock is gone)
 
 - Base runs the lock-free contracts since 2026-12-04 and the token's controller is fixed for good since 2026-12-05, so

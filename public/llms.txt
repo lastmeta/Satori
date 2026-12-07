@@ -215,9 +215,11 @@ In the page's JS context (Playwright's `page.evaluate`, a browser console):
    observation is forecast and published as `<stream>_pred`. `await satori.records()`: every prediction stream on
    the relays (satorian has about 112) with its track record against no
    change, watched on its own; `record(pubkey, stream)` adds its pairs.
-7. Base, on the person's request: on the live site it is Base Sepolia
-   (chain 84532), so both Base addresses need test ETH (a Base Sepolia
-   faucet) and the wallet SATORI to stake. On the dev server, the local fork:
+7. Base, on the person's request: on the live site it is Base mainnet
+   (chain 8453, real funds), so both Base addresses need ETH on Base and the
+   wallet SATORI to stake. On the test build,
+   https://test-app.satorinet.io, it is Base Sepolia (chain 84532): test ETH
+   (a Base Sepolia faucet). On the dev server, the local fork:
    `node scripts/fork.mjs fund <alias 0x…>` and
    `node scripts/fork.mjs fund <wallet 0x…> --satori 100`. Then
    `await satori.unlock(passphrase)`, `await satori.stake()`,
@@ -253,8 +255,9 @@ Every method is below; `await satori.status()` shows everything at once.
   are derived and replace the earlier ones, and the page
   reloads with them.
 - Central (the Satori Service): `https://network.satorinet.io` in a build
-  unless the build sets another (`VITE_CENTRAL_URL`; app.satorinet.io
-  uses `https://central2.satorinet.io` for now); central2 (the dev central)
+  unless the build sets another (`VITE_CENTRAL_URL`): app.satorinet.io
+  uses it, the test build (https://test-app.satorinet.io)
+  `https://central2.satorinet.io`; central2 (the dev central)
   on the dev server. Changeable (https only); a change is noted on Home for
   24 h (`health().notices`).
 - Register: on every page load (and before each poll while the last one
@@ -296,9 +299,9 @@ Every method is below; `await satori.status()` shows everything at once.
   days), at most 8 calls at a time, at load and in each poll before the
   forecasts. Its rows are stored only if older than the stream's newest
   polled row, so they are never a stream's latest and never trigger a
-  prediction. central2 serves it (about 55,000 rows for 84 streams); a
-  central without the route (404: prod today) is asked again a day later; a
-  failure never breaks the poll.
+  prediction. The Satori Service serves it, and central2 (about 55,000 rows
+  for 84 streams); a central without the route (404) is asked again a day
+  later; a failure never breaks the poll.
 - Prediction: made once for each stream's latest observation, from all of
   its stored history: a new row, or one a poll stored and was cut off
   before forecasting (a reload mid-poll); the next poll predicts it, even
@@ -450,18 +453,22 @@ Every method is below; `await satori.status()` shows everything at once.
   Unlock); the rest goes back to the wallet after the 7-day grace period, in
   the hourly pass.
 
-- Base (Base Sepolia, chain 84532, the D7 contracts; docs/design/base.md):
+- Base (one chain a build, `VITE_CHAIN_ID`: app.satorinet.io is Base
+  mainnet, chain 8453, real funds; the test build, test-app.satorinet.io,
+  and the dev server are Base Sepolia, chain 84532; docs/design/base.md):
   each key's 32-byte secret is also its EVM key, so the alias and the
   wallet each have a Base (0x) address (the wallet's from its public key,
-  stored in clear, while locked). Addresses: the app's own, bundled;
-  central's `/api/v1/base/config` is read (cached 1 h; prod answers 404,
-  central2 serves it) but its addresses are never used: one that differs is
+  stored in clear, while locked). Addresses: the app's own for its chain,
+  bundled; central's `/api/v1/base/config` is read (cached 1 h; the Satori
+  Service and central2 serve it, each its own chain's; a central without it
+  answers 404) but its addresses are never used: one that differs is
   a quiet warning in the feed. RPC: Settings or `setBaseRpc`; empty = the
   default: in a build the one it pins (`VITE_BASE_RPC`; app.satorinet.io
-  `https://sepolia.base.org`), then publicnode (a build that pins none takes
+  `https://mainnet.base.org`, the test build `https://sepolia.base.org`),
+  then its chain's publicnode (a build that pins none takes
   central's `rpcUrl`); on the dev server `/rpc`, a local anvil fork (`node
   scripts/fork.mjs start`). A change is noted on Home for 24 h. An RPC on
-  another chain than 84532 is refused (nothing is read or sent).
+  another chain than the build's is refused (nothing is read or sent).
 - Stake with this app (needs Unlock): on-chain, the wallet's
   `hub.delegatePredictionPower(alias)`; the SATORI stays in the wallet and
   earns. First the alias sets its predictor fee to 0
@@ -626,7 +633,7 @@ the page's JS context:
   - `notices`: the last 24 h's changes of the Satori Service's address, the
     Base RPC or the reward address, newest first, `[{ at, what: 'central' |
     'rpc' | 'reward', text }]` ("Satori Service address changed to https://…",
-    "Base RPC changed to the default, https://sepolia.base.org", "Reward
+    "Base RPC changed to the default, https://mainnet.base.org", "Reward
     address set to 0x…", "Reward address cleared: rewards go to your
     wallet"); Home shows them quietly. One the person did not make is worth
     telling them.
@@ -1135,7 +1142,7 @@ the page's JS context:
   `false` (out of sync: unstaking fails until the contract fix;
   `shortfall` is the SATORI not booked) or `null` (not checked).
   `rpc`: the RPCs in use, in failover order (app.satorinet.io:
-  `['https://sepolia.base.org', 'https://base-sepolia-rpc.publicnode.com']`).
+  `['https://mainnet.base.org', 'https://base-rpc.publicnode.com']`).
   `config`: `'central'` when the Satori Service answered `base/config` (its
   addresses checked against the app's, never used), `'bundled'` when it did
   not. `rpcSetting` and `maxFeeSetting` are what Settings stored (`''` and
