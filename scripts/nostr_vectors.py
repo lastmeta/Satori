@@ -83,6 +83,8 @@ class Capture(SatoriNostr):
         self.sent.append(json.loads(signed.as_json()))
         return signed
 
+    _send_public = _send_builder  # the public events' send (client.py _send_public): as taken by a relay
+
 
 def pred_metadata(pubkey):
     """start.py:3454-3477 (_networkAnnouncePublications) for a `_pred` publication."""
