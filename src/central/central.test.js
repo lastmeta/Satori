@@ -79,6 +79,11 @@ const login = () => ({
   'GET /api/v1/auth/challenge': () => json(200, { challenge: 'c-uuid' }),
   'POST /api/v1/auth/login': () => json(200, { access_token: 'jwt', expires_in: 3600 }),
 });
+/** A fresh challenge per GET (c-1, c-2, …): central's are single-use. */
+const challenges = () => {
+  let n = 0;
+  return { 'GET /api/v1/auth/challenge': () => json(200, { challenge: `c-${++n}` }) };
+};
 const client = (fetch, url = BASE) => createCentral({ url, fetch, alias, version: 'browser-0.1.0+3f11d8c' });
 const paths = (calls) => calls.map((c) => `${c.method} ${c.path}`);
 
@@ -94,11 +99,6 @@ test('traffic: each request to central and each answer', async () => {
 });
 
 describe('register', () => {
-  /** A fresh challenge per GET (c-1, c-2, …): central's are single-use. */
-  const challenges = () => {
-    let n = 0;
-    return { 'GET /api/v1/auth/challenge': () => json(200, { challenge: `c-${++n}` }) };
-  };
   test('the alias, our version, the wallet\'s link (base64, one line) and the alias\'s proof as headers; no token, no body', async () => {
     const res = { success: true, peer_id: 7, wallet_address: '0x3a91ecc0dde5bfea5773345D5f61c894bc84B6E7', nostr_pubkey: null,
       message: 'Peer registered successfully' };
@@ -223,6 +223,16 @@ describe('submitPredictions', () => {
     await expect(client(fetch).submitPredictions([])).rejects.toMatchObject({ status: 500, detail: 'boom' });
     expect(calls.filter((c) => c.path === '/api/v1/predictions/batch')).toHaveLength(2);
     expect(calls.filter((c) => c.path === '/api/v1/auth/login')).toHaveLength(1);
+  });
+  test('a 5xx or a network error on login is resent once, with a fresh challenge (central uses one up once sent)', async () => {
+    const { fetch, calls } = mockFetch({
+      ...challenges(), 'POST /api/v1/auth/login': [json(502, {}), json(200, { access_token: 'jwt' })],
+      'POST /api/v1/predictions/batch': json(200, { successful: 1 }),
+    });
+    expect(await client(fetch).submitPredictions([])).toEqual({ successful: 1 });
+    expect(paths(calls)).toEqual(['GET /api/v1/auth/challenge', 'POST /api/v1/auth/login',
+      'GET /api/v1/auth/challenge', 'POST /api/v1/auth/login', 'POST /api/v1/predictions/batch']);
+    expect(calls.filter((c) => c.path === '/api/v1/auth/login').map((c) => c.headers.message)).toEqual(['c-1', 'c-2']);
   });
   test('other 4xx are not retried', async () => {
     const { fetch, calls } = mockFetch({ ...login(), 'POST /api/v1/predictions/batch': () => json(422, { detail: 'bad' }) });

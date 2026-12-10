@@ -120,18 +120,21 @@ export function createCentral({ url, alias, version, fetch: fetchFn = globalThis
   const call = (method, path, headers = {}, body) => retried(() => once(method, path, headers, body));
 
   /**
-   * A fresh token: the alias signs central's challenge, EIP-191 (login.js; satorilib server.py:87-118).
+   * A fresh token: the alias signs central's challenge, EIP-191 (login.js; satorilib server.py:87-118). A challenge
+   * is used up once sent (central's src/utils/login_fresh.py), so a resend fetches a new one, as register's.
    * Central refusing it is a CentralError with `login: true` (Home's health tells it from a refused batch).
    */
   async function login() {
-    const { challenge } = await call('GET', '/api/v1/auth/challenge');
-    const signature = alias.signCentralLogin(challenge);
-    try {
-      return (await call('POST', '/api/v1/auth/login', { 'alias-pubkey': alias.pubkey, message: challenge, signature })).access_token;
-    } catch (err) {
-      if (err instanceof CentralError && err.status > 0) err.login = true;
-      throw err;
-    }
+    return (await retried(async () => {
+      const { challenge } = await once('GET', '/api/v1/auth/challenge');
+      try {
+        return await once('POST', '/api/v1/auth/login', { 'alias-pubkey': alias.pubkey, message: challenge,
+          signature: alias.signCentralLogin(challenge) });
+      } catch (err) {
+        if (err instanceof CentralError && err.status > 0) err.login = true;
+        throw err;
+      }
+    })).access_token;
   }
 
   /**
