@@ -855,8 +855,8 @@ a.mrow:hover { background: color-mix(in srgb, var(--accent-soft) 55%, transparen
 .base .buy { margin: 12px 0 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
 .to-field { position: relative; display: flex; flex: 3 1 260px; min-width: 0; }
 .to-field input { flex: 1; padding-right: 44px; }
-.to-field .scan-btn { position: absolute; right: 2px; top: 50%; transform: translateY(-50%); display: inline-flex; align-items: center; justify-content: center;
-  min-width: 40px; min-height: 40px; padding: 0; }
+.to-field .scan-btn { position: absolute; right: 0; top: 50%; transform: translateY(-50%); display: inline-flex; align-items: center; justify-content: center;
+  min-width: 44px; min-height: 44px; padding: 0; }
 /* shut, it is hidden once eased shut, so its Cancel is no button to a screen reader */
 .scan-panel { scroll-margin-bottom: calc(12px + var(--bar) + env(safe-area-inset-bottom, 0px)); display: grid; grid-template-rows: 0fr; opacity: 0;
   visibility: hidden; transition: grid-template-rows 0.3s ease, opacity 0.25s ease, visibility 0s 0.3s; }
