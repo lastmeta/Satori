@@ -4,12 +4,6 @@ Blockers and flaws that need a change **outside this repo**, plus the browser
 limits that no change can remove. Paths are relative to `/code/Satori/`.
 Design: [../design/OVERVIEW.md](../design/OVERVIEW.md).
 
-## Fixable — blocks v1
-
-| Issue | Where the fix goes | Blocks |
-|---|---|---|
-| [central-prod-missing-base-routes.md](central-prod-missing-base-routes.md) | central deploy | merkle claim on prod; live Base config (the app uses the bundled addresses there) |
-
 ## Fixable — flaws to fix, not blocking
 
 | Issue | Where | Precondition |

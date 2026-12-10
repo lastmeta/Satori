@@ -9,7 +9,7 @@ amount of SATORI per observation and buys others' streams, paid through
 `PaymentChannels` (`contract/satori/contracts/channels/PaymentChannels.sol`,
 its design note `contract/docs/design/payment-channels.md`), deployed by
 CREATE2 at **`0xa6DCa52936EAb8DD1EC9f8AD98e75D1Afb0DC16c`** (v3), the same
-address on every chain (Base Sepolia, the local fork, Base mainnet later).
+address on every chain (Base mainnet, Base Sepolia, the local fork).
 
 It has two parts: selling and buying over the relays (`src/neuron/market.js`,
 below), and the chain client under it.

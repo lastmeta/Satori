@@ -62,16 +62,17 @@ account).
 
 ## Config
 
-- **Addresses** (`src/chain/config.js`): BCFG's DEFAULTS (`:20-36`), plus
-  `lens`, `voting` and Multicall3 from the dapp (`UI/contracts/addresses.ts:199-221`);
-  they mirror `contract/satori/deployments/baseSepolia.json` (`voting` =
-  `SatoriEngine.satoriVoting()`; `config.test.js` checks it when that file is
-  there). **Now D7** (the redeploy of 2026-10-23, Base Sepolia, from `humble`
-  `59151a65`; deployment block 49048034, round 20749; the record:
-  `contract/HANDOFF-sepolia-redeploy.md`). D6 (2026-10-14, `d9d22632`) is
-  retired: a wallet staked there is not seen from here. `explorerUrl` links tx hashes on the
+- **Addresses** (`src/chain/config.js`): one chain a build (`VITE_CHAIN_ID`,
+  [deploy.md](deploy.md#build-variables)): Base mainnet's (`mainnet.js`, as
+  `contract/satori/deployments/base.json` and BCFG's DEFAULTS) on 8453, the
+  live build's; else Base Sepolia's (`config.js`, D8 of 2026-10-26, as
+  `contract/satori/deployments/baseSepolia.json`, which `config.test.js`
+  checks when that file is there), the test build's and the dev server's.
+  Each also holds `lens`, `voting` (`SatoriEngine.satoriVoting()`) and
+  Multicall3, as the dapp (`UI/contracts/addresses.ts`). A wallet staked on
+  an earlier Sepolia deployment is not seen from here. `explorerUrl` links tx hashes on the
   card (not on a local fork). Central's `GET /api/v1/base/config` is read
-  (only for chain 84532), cached 1 h in memory as BCFG does (`:16,66-88`), but
+  (only for this build's chain), cached 1 h in memory as BCFG does (`:16,66-88`), but
   **its contract addresses are never used**: the app keeps its own, and an
   address central names that is not the app's (case aside) is a quiet warning
   in the activity feed, "The Satori Service's contract addresses differ from
@@ -82,13 +83,13 @@ account).
   bundle's own values (`base().config` `'central'`: it answered; the
   Wallet card's tooltip says its addresses are checked, never used) once it
   serves D7, and until then (central2 still answered with D6's on 2026-10-23)
-  says they differ, as above; prod returns 404 (`'bundled'`). Central's payload has no `lens` or `voting`.
+  says they differ, as above; prod answers with its own, chain 8453 (read 2026-12-10). Central's payload has no `lens` or `voting`.
 - **RPC** (Settings, `meta.base_rpc_url`): empty means the default. **A build
-  pins its RPC** (`VITE_BASE_RPC`; this deployment `https://sepolia.base.org`),
-  then `https://base-sepolia-rpc.publicnode.com` as a fallback (viem's
+  pins its RPC** (`VITE_BASE_RPC`; the live build `https://mainnet.base.org`),
+  then the chain's publicnode (`https://base-rpc.publicnode.com`) as a fallback (viem's
   `fallback` transport); central's `rpcUrl` and `explorerUrl` never override
   it (2026-10-19). A build that pins none takes central's `rpcUrl` (https
-  only, else `https://sepolia.base.org`), then publicnode, as the dapp lists
+  only, else the chain's own), then publicnode, as the dapp lists
   them (`UI/contracts/addresses.ts:218-221`), and its `explorerUrl`. On the
   dev server the default is `/rpc`, which Vite proxies to a local anvil fork
   of Base Sepolia on `127.0.0.1:8545` (`scripts/fork.mjs`), alone, so by
@@ -584,9 +585,7 @@ gas is checked only then. With the alias short of gas, the wallet sends them all
 2. **Merkle**: `GET {central}/api/v1/merkle/proof/{wallet}` alone, as Lite
    (ROUTES:1321-1331). Its 404 says which case
    (`central/src/api/v1/endpoints/merkle.py:45-58`): "no reward drop has been
-   published yet", or "… is not in the current drop"; prod, which lacks the
-   route ([issue](../issues/central-prod-missing-base-routes.md)),
-   answers a plain "Not Found". Then `merkle.claimMerkle(amountWei, proof)`
+   published yet", or "… is not in the current drop". Then `merkle.claimMerkle(amountWei, proof)`
    when `amountWei > alreadyMintedTo(wallet)` (ROUTES:1360-1388, BC:94-104), or
    from the alias with the wallet's address first (above).
    The contract pays what its reserve allows and keeps the rest for a later

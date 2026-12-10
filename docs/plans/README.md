@@ -140,12 +140,12 @@ Questions for the owner: [../inbox/QUESTIONS.md](../inbox/QUESTIONS.md).
   from them; Backup shows the private key for that. Whether new neurons use
   BIP32 paths is an owner decision ([../inbox/QUESTIONS.md](../inbox/QUESTIONS.md)).
 - **A new default central keeps the old central's data.** When a build
-  changes its default central (the deployment's planned move from central2 to
-  prod), a browser that never saved one follows it but keeps central2's
+  changes its default central (as the deployment's move from central2 to prod
+  did, 2026-10-31), a browser that never saved one follows it but keeps central2's
   streams, specs and pending predictions, and its next submission sends
   central2's uuids to prod. Only Settings resets them. Fix: remember the
   central the data is from and reset at start when it differs
-  ([../design/deploy.md](../design/deploy.md#moving-to-the-production-central)).
+  ([../design/deploy.md](../design/deploy.md#the-move-to-the-production-central)).
 - **The token's hook starves on an estimated gas limit.** When a staked
   wallet receives SATORI (any claim, any transfer to it) in a transaction sent
   with `eth_estimateGas`'s limit, the token's try/catch hook fails silently

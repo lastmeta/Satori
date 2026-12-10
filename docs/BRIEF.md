@@ -78,7 +78,7 @@ The short version; owner rulings are in `CLAUDE.md` and `/code/Satori/CLAUDE.md`
 
 ## Deploying app.satorinet.io (the container is still `satori-neuron`)
 From a clean checkout of a commit: `./scripts/deploy.sh`. It builds and checks `dist/`, builds the image **on central's box** (that build only copies files: no npm runs there), swaps the container, keeps the last 8 images and checks app.satorinet.io serves the build; its last line is the undo. `./scripts/deploy.sh --test` does the same for test-app.satorinet.io (`deploy/build.test.env`, the test stack's `satori-test-app`). Detail: `docs/design/deploy.md`.
-- Then run a smoke test with a fresh Playwright profile: setup → Predicting, and central2 accepts N of N.
+- Then run a smoke test with a fresh Playwright profile: setup → Predicting, and the Satori Service (central2 for `--test`) accepts N of N.
 - nginx: `/root/nginx/nginx.conf` on central. It's a single-file bind mount, so back it up first and run `docker exec nginx-proxy nginx -t` before any reload.
 - TLS: one certificate for both names, renewed by certbot's timer.
 - DNS is in Cloudflare. The token is in `/code/Satori/contract/.env` (`CLOUDFLARE_*`).
@@ -157,4 +157,4 @@ What the owner asked for: a data-stream marketplace on the Satori Network and th
 - stream roles and pins;
 - direct links between neurons (WebRTC, with the relays as the rendezvous).
 
-**5. Open questions:** see `docs/inbox/QUESTIONS.md` (D6 interim rewards upgrade, prod routes, key derivation for new neurons).
+**5. Open questions:** see `docs/inbox/QUESTIONS.md` (D6 interim rewards upgrade, key derivation for new neurons).

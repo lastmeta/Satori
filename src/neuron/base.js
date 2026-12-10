@@ -172,7 +172,7 @@ export function checkVoteAmount(amount) {
 /**
  * Central's answer for the wallet's merkle proof (merkle.py:45-58), or its error → { state: 'ok', amountWei, proof, root }
  * (the lifetime entitlement), 'none' (no drop published yet), 'not-in' (this wallet is not in the current drop), or
- * 'unknown' (missing: a central without the route, as prod on main; else central did not answer), with `error`.
+ * 'unknown' (missing: a central without the route; else central did not answer), with `error`.
  */
 export function proofState({ entry, error } = {}) {
   if (error) {
@@ -600,7 +600,7 @@ export function createBase({ db, alias, walletAddress, wallet, central, defaultR
 
   /**
    * The merkle drop: central's proof alone, as Lite (routes.py:1321-1331); its
-   * 404 says which case (merkle.py:45-58), and prod, which lacks the route,
+   * 404 says which case (merkle.py:45-58); a central without the route
    * answers a plain Not Found. What was paid is read back at the claim's
    * block: the lane's reserve may pay only part (SatoriMerkle.sol:196-201).
    */

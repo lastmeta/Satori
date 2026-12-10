@@ -189,7 +189,7 @@ export function createCentral({ url, alias, version, fetch: fetchFn = globalThis
     history: (uuid, { limit = 500, since } = {}) => call('GET', `/api/v1/observations/history?stream_uuid=${
       encodeURIComponent(uuid)}&limit=${limit}${since == null ? '' : `&since=${since}`}`),
 
-    /** Base's addresses (base.py:15-19); prod answers 404 (docs/issues/central-prod-missing-base-routes.md). */
+    /** Base's addresses (base.py:15-19); a central without the route answers 404. */
     baseConfig: () => call('GET', '/api/v1/base/config'),
     /** { root, address, amountWei, amount, proof }; 404 = not in the drop, or none published (merkle.py:45-58). */
     merkleProof: (address) => call('GET', `/api/v1/merkle/proof/${encodeURIComponent(address)}`),

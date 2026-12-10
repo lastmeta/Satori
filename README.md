@@ -100,8 +100,8 @@ node scripts/fork.mjs fund 0xWALLET --satori 100        # gas, and SATORI: the p
 node scripts/fork.mjs --help                           # airdrop, merkle, advance, predict, stream, stop
 ```
 
-A build uses the RPC it pins (`VITE_BASE_RPC`; the deployment's
-`https://sepolia.base.org`), then publicnode, or, pinning none, central's;
+A build uses the RPC it pins (`VITE_BASE_RPC`; app.satorinet.io's
+`https://mainnet.base.org`), then publicnode, or, pinning none, central's;
 any https RPC can be set under **Settings**, and so can the max fee every
 transaction is held to (2 gwei by default).
 
@@ -146,8 +146,9 @@ variables, when set and not empty, replaces one; a bad value stops the build
 The app is served at https://app.satorinet.io (https://neuron.satorinet.io and
 https://satori.satorinet.io redirect there): one static image, `satori-neuron` (nginx), behind
 the nginx-proxy on Satori's central server, which terminates TLS. Its build
-uses `deploy/build.env` (the dev central, `wss://nostr.satorinet.io` and
-`https://sepolia.base.org` for now). The image sends the CSP, nosniff and
+uses `deploy/build.env`: Base mainnet (chain 8453), the Satori Service
+(`https://network.satorinet.io`), `wss://nostr.satorinet.io` and
+`https://mainnet.base.org`. The image sends the CSP, nosniff and
 HSTS on every response:
 
 ```sh

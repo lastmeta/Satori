@@ -124,18 +124,19 @@ Every build (and the dev server, when it starts) stamps the neuron's version,
 register sends as `neuron-version` and Settings › This device and
 `status().version` show; `e2e/deploy.spec.js` checks it.
 
-These set the defaults that a user can change under **Settings**, and one
-setting that is not a user's (`VITE_NOSTR_WSS`). Vite bakes them into the
+These set the defaults that a user can change under **Settings**, and two
+settings that are not a user's (`VITE_NOSTR_WSS`, `VITE_CHAIN_ID`). Vite bakes them into the
 bundle when the app is built (`src/config.js`), so changing one means a new
 build.
 
 | Variable | Sets | A build's default | The dev server's default | This deployment (`deploy/build.env`) |
 |---|---|---|---|---|
-| `VITE_CENTRAL_URL` | central, https only (Settings › Central URL) | `https://network.satorinet.io` | `https://central2.satorinet.io` | `https://central2.satorinet.io` |
+| `VITE_CENTRAL_URL` | central, https only (Settings › Central URL) | `https://network.satorinet.io` | `https://central2.satorinet.io` | `https://network.satorinet.io` |
 | `VITE_NOSTR_RELAYS` | the user's relays, a comma list of `ws://` or `wss://` URLs (Settings › Nostr relays) | none | `ws://localhost:7778` | `wss://nostr.satorinet.io` |
 | `VITE_NOSTR_WSS` | relays' wss stand-ins, a comma list of `ws://…=wss://…` pairs: a `ws://` relay the page can't open (a build, an https page) is reached at its `wss://` address, as that same relay ([nostr.md](nostr.md#relays-and-the-read-only-flag)); set, it replaces the default map; not in Settings | `ws://satorian.satorinet.io:7777=wss://relay.satorinet.io` | the same (unused on its plain-http page, which opens `ws://`) | unset (the default) |
 | `VITE_NOSTR_CENTRAL_WRITE` | `true` or `false`: whether central's relays are written to (Settings › Publish to central's relays) | `true` | `false` | unset (`true`) |
-| `VITE_BASE_RPC` | the Base RPC used when none is saved: `https://…` (then publicnode as the fallback), or a same-origin path (alone); central's `rpcUrl` and `explorerUrl` never override it (Settings › Base RPC) | none: central's `rpcUrl`, then publicnode | `/rpc` (the local fork) | `https://sepolia.base.org` (then publicnode) |
+| `VITE_BASE_RPC` | the Base RPC used when none is saved: `https://…` (then publicnode as the fallback), or a same-origin path (alone); central's `rpcUrl` and `explorerUrl` never override it (Settings › Base RPC) | none: central's `rpcUrl`, then publicnode | `/rpc` (the local fork) | `https://mainnet.base.org` (then publicnode) |
+| `VITE_CHAIN_ID` | the chain and its bundled addresses: `8453` is Base mainnet (`src/chain/mainnet.js`), any other value Base Sepolia (`src/chain/config.js`); not in Settings | Base Sepolia | Base Sepolia (the local fork) | `8453` |
 | `VITE_WALLETCONNECT_PROJECT_ID` | the WalletConnect project id for Connect's "Other wallet" ([wallets.md](wallets.md#a-connected-wallet)) | Satori's (the dapp's) | Satori's | Satori's |
 
 - An empty variable counts as unset.
@@ -149,14 +150,17 @@ build.
   `scripts/deploy-image.sh` sets them for its own run only.
 - A build has only its own defaults in the bundle: the dev server's
   (central2, `localhost:7778`, `/rpc`) are dropped from it. That is why the
-  script's check for `central2.satorinet.io` in the bundle is a real check.
+  script's check that the bundle holds each value the deployment sets
+  (`scripts/deploy-image.sh`, step 2) is a real check.
 - These are defaults. A value the user has saved in Settings wins. A user who
   has saved nothing gets a new build's default on the next load.
   `VITE_NOSTR_WSS` has no Settings: the build's map is the one used.
 
-This deployment uses the dev central until the owner moves to the production
-one. Its Base RPC is pinned (2026-10-19), so the central it uses, dev or
-production, can't choose the RPC that quotes the wallet's fees. Central
+This deployment is Base mainnet and the Satori Service since 2026-10-31
+([below](#the-move-to-the-production-central)); the test build,
+test-app.satorinet.io (`deploy/build.test.env`), is Base Sepolia and the dev
+central. Its Base RPC is pinned (2026-10-19), so the central it uses can't
+choose the RPC that quotes the wallet's fees. Central
 lists only `ws://satorian.satorinet.io:7777`, which an https page can't open
 ([issue](../issues/relays-not-wss.md)): the app reaches it through its wss
 stand-in, `wss://relay.satorinet.io` (a TLS front on central's nginx-proxy,
@@ -297,21 +301,13 @@ passed: a fresh profile registered with central2, which accepted 83 of 83
 predictions, and the relay was open. Central2 has no history route yet, so
 it shows "Not on this central".
 
-## Moving to the production central
+## The move to the production central
 
-To switch, set `VITE_CENTRAL_URL=https://network.satorinet.io` in
-`deploy/build.env`, or delete the line, which gives a build's default. Then
-rebuild and redeploy.
-
-There is a fixable problem with this. A browser that never saved a central
-follows the new default on its next load, but it keeps central2's stream
-list, its specs and its pending predictions. Only a change in Settings resets
-those (`setCentral` → `db.resetCentral()`); a new default does not. So if
-that browser's queue is under 22 h old, its next submission sends central2's
-stream uuids to prod, which files an unknown uuid under its `bitcoin` stream
-([central.md](central.md#settings)).
-
-- **Fix (not built):** store which central the data belongs to (a meta key),
-  and reset at start when the central in use differs.
-- **Until then:** a tester can save the prod URL once under Settings, which
-  resets the data.
+The build moved to the production central, with Base mainnet, on 2026-10-31
+(`41bfdf2`). A browser that never saved a central followed the new default
+but kept central2's stream list, specs and pending predictions: only a change
+in Settings resets those (`setCentral` → `db.resetCentral()`), so a queue
+under 22 h old sent central2's stream uuids to prod
+([central.md](central.md#settings)). Not built: storing which central the data
+belongs to and resetting at start when it differs; a build that changes its
+default again meets the same.

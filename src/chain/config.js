@@ -58,7 +58,7 @@ const https = (v) => typeof v === 'string' && /^https:\/\/[^\s"'<>]+$/.test(v);
 
 /**
  * The config, from a cache of the same central (`url`) younger than 1 h, or a fresh fetch (`fresh`). `fetchCentral`
- * returns central's JSON or throws (prod's 404, central down): the bundle then. Only a config for this build's chain is read.
+ * returns central's JSON or throws (central down, or a central without the route): the bundle then. Only a config for this build's chain is read.
  * Central's contract addresses are never used: `differs` lists the ones that are addresses and not the bundle's
  * (case aside). Its rpcUrl and explorerUrl (https only) are used unless `pinned` (the build or the dev server fixed
  * the RPC: rpcUrls).

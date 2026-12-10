@@ -11,11 +11,7 @@ today, so nothing waits on an answer.
    app still offers staking as advice with the risk said, and shows a
    stake out of sync; whether to drop those words now is open
    ([../issues/token-hook-gas-estimate.md](../issues/token-hook-gas-estimate.md)).
-2. **Prod central's Base and merkle routes.** `network.satorinet.io` answers
-   404 for `/api/v1/base/config` and `/api/v1/merkle/proof/…`; central2 serves
-   both. A build defaults to prod, so its merkle claim says the route is
-   missing and the Base addresses are the bundled ones. Deploy those routers
-   to prod? ([../issues/central-prod-missing-base-routes.md](../issues/central-prod-missing-base-routes.md))
+2. *(Resolved, below.)*
 3. *(Resolved 2026-10-20, below.)*
 4. **Key derivation for new neurons.** Today one 32-byte secret is at once
    the private key and the BIP39 entropy of the 24 words, with no HD path
@@ -37,6 +33,9 @@ today, so nothing waits on an answer.
 
 ## Resolved
 
+- **Prod central's Base and merkle routes** (was item 2). Done: prod serves
+  `/api/v1/base/config` (chain 8453, the bundle's addresses) and
+  `/api/v1/merkle/proof/…` (read 2026-12-10).
 - **D7 before the central flip.** Decided 2026-10-19: **yes.** Deploy D7
   (it carries the token-hook fix, `humble` 86e2bdb3) before prod central
   moves to `base-upgrade`, so the flip happens once, on D7's addresses and a

@@ -322,8 +322,8 @@ so without this such a person could not reach the key at, say, change 3.
 As the dapp connects one (`contract/satori-ui/src/hooks/useWallet.ts`): the
 wallets installed in this browser announce themselves (EIP-6963; else the
 injected `window.ethereum`), the person picks one, `eth_requestAccounts`
-gives its address, and before a transaction the wallet is switched to Base
-Sepolia (added with the chain's EIP-3085 fields when it answers 4902). The
+gives its address, and before a transaction the wallet is switched to this
+build's chain (added with the chain's EIP-3085 fields when it answers 4902). The
 app uses viem over the wallet's EIP-1193 provider (the dapp uses ethers).
 
 **On a phone**, or any browser with no wallet in it, the dapp's other two

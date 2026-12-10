@@ -679,7 +679,7 @@ first, with how long ago:
 - "Satori Service address changed to https://central.example · 2 h ago"
   ("… changed to the default, https://network.satorinet.io" when emptied);
 - "Base RPC changed to https://rpc.example" ("… changed to the default,
-  https://sepolia.base.org");
+  https://mainnet.base.org");
 - "Reward address set to 0x3a91ecc0dde5bfea5773345D5f61c894bc84B6E7" (the
   whole address, so a swap is seen), "Reward address cleared: rewards go to
   your wallet" ([central.md](central.md#the-reward-address)).
