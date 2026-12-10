@@ -104,6 +104,31 @@ describe('stake: delegatePredictionPower(alias) (Lite\'s Enable staking + the da
       expect(s.referral[V]).toBeUndefined();
     });
   });
+  test('a wallet that predicted this round by hand: the hub would say Locked, so it is said plainly and nothing is sent', async () => {
+    s.predicted[`${V}:${ROUND}`] = 1;
+    const err = await chain.delegate({ alias, wallet }).catch((e) => e);
+    expect(errorText(err)).toBe('This wallet predicted or unstaked this round, so it can stake from the next round.');
+    expect(rpc.sent).toHaveLength(0);
+  });
+  test('unstaked this round: back to the neuron it left passes; another is said plainly, nothing sent', async () => {
+    await chain.delegate({ alias, wallet });
+    await chain.undelegate({ wallet });
+    rpc.sent.length = 0;
+    const other = signerOf('33'.repeat(32));
+    const err = await chain.delegate({ alias: other, wallet }).catch((e) => e);
+    expect(errorText(err)).toMatch(/^This wallet predicted or unstaked this round/);
+    expect(rpc.sent).toHaveLength(0);
+    await chain.delegate({ alias, wallet });
+    expect(sentBy()).toEqual([['wallet', 'delegatePredictionPower', [alias.evmAddress]]]);
+  });
+  test('switching from a neuron that predicted this round: said plainly, nothing sent', async () => {
+    await chain.delegate({ alias, wallet });
+    s.predicted[`${I}:${ROUND}`] = 1;
+    rpc.sent.length = 0;
+    const err = await chain.delegate({ alias: signerOf('33'.repeat(32)), wallet }).catch((e) => e);
+    expect(errorText(err)).toMatch(/^The neuron this wallet stakes with predicted this round/);
+    expect(rpc.sent).toHaveLength(0);
+  });
   test('a fee set once to something else: the simulate says AlreadySet, nothing is sent', async () => {
     s.feeStored[I] = 500;
     const err = await chain.delegate({ alias, wallet }).catch((e) => e);

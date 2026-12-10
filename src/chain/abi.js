@@ -85,6 +85,7 @@ export const hubAbi = abi(
   'function delegatePredictionPower(address delegate)',
   'function setAllowedDelegator(address allowed)',
   'function allowedDelegator(address) view returns (address)',
+  'function lastPredictionDelegation(address) view returns (address delegate, uint24 undelegatedRound)', // whom a wallet left, and the round
   'function claim() returns (uint256)',
   // anyone may claim the owner's rewards to the owner (D8, contract ce2ce664); elsewhere, only its named claimer.
   // The app's alias claims the wallet's this way.

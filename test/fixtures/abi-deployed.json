@@ -33,6 +33,7 @@
     ],
     "SatoriHub": [
       "function allowedDelegator(address) -> (address) view",
+      "function lastPredictionDelegation(address) -> (address,uint24) view",
       "function claim() -> (uint256) nonpayable",
       "function claim(address) -> (uint256) nonpayable",
       "function claimFor(address,address) -> (uint256) nonpayable",

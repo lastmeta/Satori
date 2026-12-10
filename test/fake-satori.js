@@ -5,8 +5,8 @@
 // (C/SatoriRewards.sol:119-143,651-669), the registry's history page
 // (C/SatoriRegistry.sol:1375-1393), claims (hub, merkle, airdrop), votes (SATORI burned for a game's weight, with
 // SATORI's ERC-2612 permit or an allowance: C/next/SatoriHub.sol:727-822, C/SatoriVoting.sol:270-299).
-// No wallet is locked (the token's controller and hook are SatoriController, C/next/SatoriController.sol). The hub's
-// own rule (no staking in the round a wallet predicted or unstaked) is not here.
+// No wallet is locked (the token's controller and hook are SatoriController, C/next/SatoriController.sol); the hub's
+// own rule is: no staking in the round a wallet predicted or unstaked, but back to whom it left.
 // Unit tests (src/chain, src/neuron) and the e2e (/rpc) share it.
 import { domainSeparator, encodeAbiParameters, encodeErrorResult, hashTypedData, keccak256, parseAbiParameters, zeroAddress } from 'viem';
 import * as abi from '../src/chain/abi.js';
@@ -65,6 +65,7 @@ export function fakeSatori({ round = 20741, hour = 9, eth = {} } = {}) {
     deadGames: {}, // gameId → error name ('' = none): a game that always reverts (a stale bridge, say)
     pair: [{ symbol: 'USDC', decimals: 6 }, { symbol: 'SATORI', decimals: 18 }], // the pool's token0 and token1; null: it (or the token) does not answer
     predicted: {}, // `${addr}:${round}` → games in the batch
+    left: {}, // wallet → [the alias it staked with last, the round it unstaked, 0 while staked] (hub lastPredictionDelegation)
     streak: {}, // `${addr}:${gameId}` → the player's streak
     threshold: {}, // gameId → its adaptive streak threshold (the bar: max(2, it))
     lastPred: {}, // `${addr}:${gameId}` → hour
@@ -165,11 +166,16 @@ export function fakeSatori({ round = 20741, hour = 9, eth = {} } = {}) {
     if (d === user) d = zeroAddress;
     if (d !== zeroAddress && s.allowed[d] && s.allowed[d] !== zeroAddress && s.allowed[d] !== user) revert('DelegatorNotAllowed');
     const current = s.delegateOf[user] ?? zeroAddress;
-    if (current !== zeroAddress && d !== zeroAddress && s.predicted[`${current}:${ctx.round}`]) revert('DelegateActive');
+    if (current === zeroAddress) { // no staking in the round the wallet predicted or unstaked, but back to whom it left (C/next/SatoriHub.sol:767-778)
+      const [left, round] = s.left[user] ?? [zeroAddress, 0];
+      const unstakedNow = round === ctx.round;
+      if ((unstakedNow || s.predicted[`${user}:${ctx.round}`]) && (d === zeroAddress || d !== left || !unstakedNow)) revert('Locked');
+    } else if (d !== zeroAddress && s.predicted[`${current}:${ctx.round}`]) revert('DelegateActive');
     // leaving subtracts the live balance from the booked power (SatoriRewards.sol:1884): under it, Panic 0x11
     if (current !== zeroAddress && (s.short[current] ?? 0n) > 0n) panic(0x11);
     if (!ctx.write) return;
     s.delegateOf[user] = d;
+    s.left[user] = d !== zeroAddress ? [d, 0] : [current, ctx.round];
     if (d !== zeroAddress) s.countsFrom[user] ??= ctx.round + 1; // marked now, it counts from the next round
   }
 
@@ -290,6 +296,7 @@ export function fakeSatori({ round = 20741, hour = 9, eth = {} } = {}) {
       delegatePredictionPower: delegate,
       setAllowedDelegator: ([a], ctx) => { if (ctx.write) s.allowed[ctx.from] = lc(a); },
       allowedDelegator: ([a]) => s.allowed[lc(a)] ?? zeroAddress,
+      lastPredictionDelegation: ([a]) => s.left[lc(a)] ?? [zeroAddress, 0],
       claim: (_, ctx) => {
         const amount = s.rewards[ctx.from] ?? 0n;
         if (ctx.write) {

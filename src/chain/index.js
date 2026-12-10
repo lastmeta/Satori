@@ -124,6 +124,8 @@ const VOTE_ERRORS = ['CannotVoteDefault', 'GameNotApproved', 'GameNotMintEligibl
 /** Contract errors said in plain words. */
 const PLAIN = {
   HookFailedWithoutReason: 'The transaction ran out of gas; try again', // a starved transfer (D7)
+  Locked: 'This wallet predicted or unstaked this round, so it can stake from the next round.',
+  DelegateActive: 'The neuron this wallet stakes with predicted this round, so it can switch from the next round.',
   ...Object.fromEntries(VOTE_ERRORS.map((k) => [k, VOTE_TEXT[k]])),
 };
 
@@ -178,6 +180,15 @@ export function createChain({ config, transport, pollingInterval = 1000, settle 
     ...Object.fromEntries(UPGRADEABLE.map((n) => [`uups.${n}`, c(n, uupsAbi)])) };
   const read = (call) => client.readContract(call);
   const many = (contracts) => client.multicall({ contracts, allowFailure: false });
+  /** The hub's no to `wallet` staking with `to` this round, its error's name, or null (C/next/SatoriHub.sol:767-781). */
+  async function stakeRefusal(wallet, to, current) {
+    const round = await read(token('getCurrentRound'));
+    if (!same(current, zeroAddress)) return (await read(engine('predictedStreamsCount', [current, round]))) !== 0n ? 'DelegateActive' : null;
+    const [predicted, [left, unstakedRound]] = await many([engine('predictedStreamsCount', [wallet, round]),
+      hub('lastPredictionDelegation', [wallet])]);
+    const unstakedNow = BigInt(unstakedRound) === round;
+    return (unstakedNow || predicted !== 0n) && !(unstakedNow && same(left, to)) ? 'Locked' : null;
+  }
   /**
    * Each Uniswap V3 pool's pair: { decimals0, decimals1, symbol0, symbol1 }, or null where the pool or one of its
    * tokens does not answer, in the order of `pools`. Two multicalls: the pools' tokens, then each token's symbol and
@@ -403,6 +414,8 @@ export function createChain({ config, transport, pollingInterval = 1000, settle 
       const look = () => many([rewards('effectivePredictorFee', [I.address]), hub('allowedDelegator', [I.address]),
         rewards('predictionDelegateInfo', [V.address]), rewards('referral', [V.address])]);
       const [fee, allowed, [delegate], referral] = await look();
+      const refused = !same(delegate, I.address) && await stakeRefusal(V.address, I.address, delegate);
+      if (refused) throw new Error(PLAIN[refused]); // before any step, so a stake the hub refuses costs no gas
       const todo = [
         referrer && !same(referrer, V.address) && same(referral, zeroAddress) && ['setReferral(referrer)', 'wallet', V, rewards('setReferral', [referrer])],
         fee !== 0 && ['setPredictorFee(0)', 'alias', I, rewards('setPredictorFee', [0])],
