@@ -91,9 +91,6 @@ describe.skipIf(!RPC || !/^http:\/\/(127\.0\.0\.1|localhost)[:/]/.test(RPC))('on
     expect(await pub.getBalance({ address: to })).toBe(ethBefore + 10n ** 15n);
   });
 
-  // A batch that never mines (docs/design/base.md#a-batch-that-never-mines): anvil's mining stopped (interval mining off,
-  // no automine), the batch waits in its pool; after STUCK_S (0 here) its nonce is still pending, so it is sent again at
-  // that nonce with a quarter more fee, which the pool takes in its place; mining again, the replacement is mined.
   test('a vote: SATORI burned for an approved game, by permit; approve then vote; a staked wallet stays staked', { timeout: 180_000 }, async () => {
     const c = chain();
     const wallet = signer();
@@ -133,6 +130,9 @@ describe.skipIf(!RPC || !/^http:\/\/(127\.0\.0\.1|localhost)[:/]/.test(RPC))('on
     expect((await c.votes([gameId])).burned).toBe(before.burned + 4n * E18);
   });
 
+  // A batch that never mines (docs/design/base.md#a-batch-that-never-mines): anvil's mining stopped (interval mining off,
+  // no automine), the batch waits in its pool; after STUCK_S (0 here) its nonce is still pending, so it is sent again at
+  // that nonce with a quarter more fee, which the pool takes in its place; mining again, the replacement is mined.
   test('a batch that never mines: replaced at its nonce with a higher fee, within the ceiling; past it, said and not sent', { timeout: 180_000 }, async () => {
     const { test: anvil, pub } = clients(RPC);
     const mem = () => {
@@ -180,7 +180,7 @@ describe.skipIf(!RPC || !/^http:\/\/(127\.0\.0\.1|localhost)[:/]/.test(RPC))('on
       await anvil.mine({ blocks: 1 }); // Base mines again: the replacement, not the first
       const done = await run(one, db);
       expect(done).toMatchObject({ sent: { hash: q.hash } });
-      expect((await chain.batchState(one.evmAddress)).predicted).toBe(1);
+      expect((await chain.batchState(one.evmAddress)).predicted).toBe(q.games.length); // its own games: each weighted game on the fork
       expect(await pub.getTransactionReceipt({ hash: p.hash }).catch(() => null)).toBe(null); // the first never mined
       expect((await run(two, db2)).sent).toMatchObject({ hash: p2.hash }); // the other, as it was, at the old fee
     } finally {
