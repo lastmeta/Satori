@@ -9,7 +9,6 @@ Design: [../design/OVERVIEW.md](../design/OVERVIEW.md).
 | Issue | Where | Precondition |
 |---|---|---|
 | [token-hook-gas-estimate.md](token-hook-gas-estimate.md) | contracts: fixed on `humble` (86e2bdb3), live on D7 (2026-10-23) | on D6, a staked wallet receives SATORI (a claim, a transfer, from anyone: 1 wei is enough) with an estimated gas limit: it can't unstake, and its SATORI can't be sent. The app pads its own writes, offers staking as advice with the risk said, and detects the frozen state exactly |
-| [central-login-replayable.md](central-login-replayable.md) | central | someone sees one login header set |
 | [base-batch-one-bad-game-reverts-all.md](base-batch-one-bad-game-reverts-all.md) | Docker neuron (the browser simulates each game) | a game with no new value since our last prediction on it |
 | [duckdb-wasm-opfs-wal.md](duckdb-wasm-opfs-wal.md) | DuckDB (replay), DuckDB-WASM (the OPFS WAL); worked around here | a write committed without a checkpoint on OPFS: lost on reload, or (an ALTER on a table with a nextval default) the database does not open |
 
