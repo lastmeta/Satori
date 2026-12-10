@@ -77,7 +77,7 @@ The short version; owner rulings are in `CLAUDE.md` and `/code/Satori/CLAUDE.md`
 - Note: the docker daemon is remote (`tcp://docker-daemon:2376`), and `ss`/`dig` aren't installed.
 
 ## Deploying app.satorinet.io (the container is still `satori-neuron`)
-From a clean checkout of a commit: `./scripts/deploy.sh`. It builds and checks `dist/`, builds the image **on central's box** (that build only copies files: no npm runs there), swaps the container, keeps the last 8 images and checks app.satorinet.io serves the build; its last line is the undo. Detail: `docs/design/deploy.md`.
+From a clean checkout of a commit: `./scripts/deploy.sh`. It builds and checks `dist/`, builds the image **on central's box** (that build only copies files: no npm runs there), swaps the container, keeps the last 8 images and checks app.satorinet.io serves the build; its last line is the undo. `./scripts/deploy.sh --test` does the same for test-app.satorinet.io (`deploy/build.test.env`, the test stack's `satori-test-app`). Detail: `docs/design/deploy.md`.
 - Then run a smoke test with a fresh Playwright profile: setup → Predicting, and central2 accepts N of N.
 - nginx: `/root/nginx/nginx.conf` on central. It's a single-file bind mount, so back it up first and run `docker exec nginx-proxy nginx -t` before any reload.
 - TLS: one certificate for both names, renewed by certbot's timer.
