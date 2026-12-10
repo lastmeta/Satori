@@ -110,7 +110,7 @@ nothing):
   "kind": "connected", "address": "0x…", "rdns": "io.metamask", "name":
   "MetaMask" }`: nothing secret, no passphrase.
 - `link` is the wallet's EIP-191 signature of its link to the alias
-  ([wallets.md](wallets.md#the-satori-network-register-login-and-the-link)):
+  ([wallets.md](wallets.md#the-satori-service-register-login-and-the-link)):
   `{ message, signature }`, made at Create, Restore and Import, and at the
   next Unlock of a wallet stored without one.
 - Each wallet carries its own KDF and cipher parameters, so a later iteration

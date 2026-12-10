@@ -232,8 +232,7 @@ uses central's `rpcUrl`, then publicnode.
   `'wasm-unsafe-eval'` for DuckDB, `connect-src 'self' https: wss:` for the
   chosen central, the RPC and the relays (the dev server adds `ws:` for its
   test relay), `form-action 'none'`. An https page can't open `ws://` (mixed
-  content), so a deployed app needs `wss://` relays
-  ([issue](../issues/relays-not-wss.md)): central's `ws://satorian…` is
+  content), so a deployed app needs `wss://` relays: central's `ws://satorian…` is
   reached through its wss stand-in, `wss://relay.satorinet.io`
   ([nostr.md](nostr.md#relays-and-the-read-only-flag)). The deployment also sends HSTS
   ([deploy.md](deploy.md#what-it-sends)).

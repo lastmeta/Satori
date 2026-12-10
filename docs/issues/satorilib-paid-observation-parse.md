@@ -1,20 +1,20 @@
 # Paid observations never parse through the fetch helper
 
-**Status:** open · **Kind:** fixable flaw · **Fix in:** satorilib (`origin/base-upgrade`) · **Matters for:** paid streams (later)
+**Status:** open · **Kind:** fixable flaw · **Fix in:** satorilib (`main`) · **Matters for:** paid streams (later)
 
 ## Precondition
 
 Fetching the latest observation of a **paid** stream (freshness check,
 backfill) instead of receiving it live.
 
-## Finding (verified in origin client)
+## Finding (verified on satorilib `main` 605bf84, 2026-12-10)
 
 `parse_observation_event` decrypts a paid event and passes the plaintext to
-`DatastreamObservation.from_json` (origin/base-upgrade
-`client.py:918-940`). Paid content is only `str(value)`
-(`satorilib/src/satorilib/satori_nostr/client.py:593`), so the result is `None`.
-Only the live push path (`client.py:1643-1700`), which rebuilds seq/timestamp
-from tags, works.
+`DatastreamObservation.from_json`
+(`satorilib/src/satorilib/satori_nostr/client.py:780-804`). Paid content is
+only `str(observation.value)` (`deliver_observation`, `client.py:681-683`), so
+the result is `None`. Only the live push path (`_handle_observation_event`,
+`client.py:1660-1716`), which rebuilds seq/timestamp from tags, works.
 
 ## Fix
 

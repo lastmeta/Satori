@@ -160,9 +160,10 @@ This deployment is Base mainnet and the Satori Service since 2026-10-31
 ([below](#the-move-to-the-production-central)); the test build,
 test-app.satorinet.io (`deploy/build.test.env`), is Base Sepolia and the dev
 central. Its Base RPC is pinned (2026-10-19), so the central it uses can't
-choose the RPC that quotes the wallet's fees. Central
-lists only `ws://satorian.satorinet.io:7777`, which an https page can't open
-([issue](../issues/relays-not-wss.md)): the app reaches it through its wss
+choose the RPC that quotes the wallet's fees. The relay
+list the app asks central for holds only `ws://satorian.satorinet.io:7777`,
+which an https page can't open
+([nostr.md](nostr.md#relays-and-the-read-only-flag)): the app reaches it through its wss
 stand-in, `wss://relay.satorinet.io` (a TLS front on central's nginx-proxy,
 2026-10-20; the default map, so `deploy/build.env` doesn't set
 `VITE_NOSTR_WSS`), as central's relay, written to as a build writes to

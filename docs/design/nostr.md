@@ -24,8 +24,8 @@ hourly: refetch the relay list, reconnect (a reconnect announces again); daily: 
 Short names: `START` = `neuron/neuron-lite/start.py`; `ROUTES` =
 `neuron/web/routes.py`; `NDB` = `neuron/neuron-lite/satorineuron/network_db.py`;
 `CLIENT` = satorilib's `satori_nostr/client.py` and `MODELS` = its
-`models.py`, both at `origin/base-upgrade` (dec62db, the client Lite runs;
-`git -C ../satorilib show origin/base-upgrade:src/satorilib/satori_nostr/client.py`);
+`models.py`, both at satorilib dec62db (2026-10-02, the client Lite ran when this was
+written; `git -C ../satorilib show dec62db:src/satorilib/satori_nostr/client.py`);
 `PEER` = `central/src/api/v1/endpoints/peer.py`.
 
 ## What Satori Lite does, and what the browser does
@@ -117,7 +117,7 @@ The 10002 id (6077ae96…) is the same in both.
 
 The owner's direction of 2026-10-16 ("migrate in, never back"): copy what
 readers depend on, not Lite's bytes. Checked against satorilib
-(`origin/base-upgrade`), Lite and central's relay watcher:
+(dec62db), Lite and central's relay watcher:
 
 | Item | Kind | Verdict | Evidence |
 |---|---|---|---|
@@ -144,10 +144,10 @@ readers depend on, not Lite's bytes. Checked against satorilib
   ([health.md](health.md#relays-blocked-and-reconnecting)). The dev server is
   plain `http://localhost:5180`, which can open any `ws://`: there nothing
   is blocked and no stand-in is used.
-- **A relay's wss stand-in** (2026-10-20). Central lists one relay,
-  `ws://satorian.satorinet.io:7777`, the one every Satori Lite neuron uses
-  (~350 live streams, Lite's `_pred` among them), and a deployed (https)
-  app could not reach it ([issue](../issues/relays-not-wss.md)).
+- **A relay's wss stand-in** (2026-10-20). The relay list the app asks
+  central for holds one relay, `ws://satorian.satorinet.io:7777`, the one
+  every Satori Lite neuron uses (~350 live streams, Lite's `_pred` among
+  them), and a deployed (https) app could not reach it.
   `wss://relay.satorinet.io` is a TLS front for it (nginx on central's
   nginx-proxy, proxying to port 7777): the same relay, the same events. The
   app keeps an explicit map from a `ws://` relay to the `wss://` address
@@ -171,9 +171,10 @@ readers depend on, not Lite's bytes. Checked against satorilib
     (the `ws://` address), so a central that later lists a `wss://` address
     itself just works, with no stand-in.
 
-  Without a stand-in a blocked relay is blocked as before. The proper fix is
-  central listing a `wss://` address itself, which waits on the relay
-  redesign ([issue](../issues/relays-not-wss.md)). The deployment's build
+  Without a stand-in a blocked relay is blocked as before. Central's relay
+  plan (`/peer/relays?for=`, central ab76abb) lists Satori's relays as
+  `wss://` itself; the app asking for it is still to do
+  ([transport.md](../plans/transport.md#still-to-do)). The deployment's build
   also sets `VITE_NOSTR_RELAYS=wss://nostr.satorinet.io`, Satori's public
   relay over TLS, as the user's relay by default
   ([deploy.md](deploy.md#build-variables)).

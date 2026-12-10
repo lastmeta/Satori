@@ -230,7 +230,7 @@ can charge" doesn't work.
 0. **One relay everyone can reach.** TLS in front of satorian, or Lite
    neurons on `wss://nostr.satorinet.io` with central's watcher able to
    reach it. Without it, browser and Lite neurons can't trade at all
-   ([issue](../issues/relays-not-wss.md)). Every design needs it, so it is
+   ([../design/nostr.md](../design/nostr.md#relays-and-the-read-only-flag)). Every design needs it, so it is
    not a fix that a redesign would undo. Done 2026-10-20 for the browser:
    `wss://relay.satorinet.io` fronts satorian, and the app maps central's
    `ws://` entry to it, so Lite and browser neurons share one relay. Live

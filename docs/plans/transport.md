@@ -9,15 +9,22 @@ publish and announce, unsubscribe, hourly reconcile and NIP-65
 references and every deviation). This file keeps only what is still to do.
 
 "origin client" below means
-`git show origin/base-upgrade:src/satorilib/satori_nostr/client.py` (dec62db).
+`git show dec62db:src/satorilib/satori_nostr/client.py` (satorilib, 2026-10-02).
 
 ## Still to do
 
-- **A wss relay from central.** A deployed (https) app can't open `ws://`,
-  and central lists only `ws://satorian.satorinet.io:7777`. Worked around
-  2026-10-20: the app reaches it through its wss stand-in,
-  `wss://relay.satorinet.io`; central listing a `wss://` address itself
-  waits on the relay redesign ([issue](../issues/relays-not-wss.md)).
+- **Central's relay plan.** A deployed (https) app can't open `ws://`, and
+  the relay list the app asks central for (`GET /peer/relays`) holds only
+  `ws://satorian.satorinet.io:7777`, reached through its wss stand-in,
+  `wss://relay.satorinet.io`
+  ([../design/nostr.md](../design/nostr.md#relays-and-the-read-only-flag)).
+  Since central ab76abb (2026-11-29) a neuron's own plan,
+  `GET /peer/relays?for=<its Nostr pubkey>`, lists Satori's relays first, as
+  `wss://` (the network setting `always_relays`: `wss://relay.satorinet.io`,
+  `wss://nostr.satorinet.io`), the neuron holding the first `keep`
+  (`/peer/relay-config`; `central/src/utils/relay_plan.py`); a neuron outside
+  the rollout (`rollout_percent`) gets an empty plan. Asking for its plan, the
+  app needs no stand-in for central's relays.
 - **Paid and encrypted streams.** Per-subscriber NIP-04 events, a payment on
   Base (to design: Lite pays over Evrmore payment channels, 34603-34606, which
   this app does not take up), the `#p` personal filter and kind 34604 in the
