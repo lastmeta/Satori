@@ -545,6 +545,21 @@ Every method is below; `await satori.status()` shows everything at once.
 
 Times are unix seconds.
 
+### Direct links
+
+The relays stay the default way apps reach each other; a direct link is one more. An app that takes them says so in
+every announcement it publishes (kind 34600): the tag `["direct", "webrtc"]` (Satori Lite ignores it). An app that
+follows a stream from such a publisher offers it a WebRTC data channel (browser to browser, through NAT with ICE;
+STUN and TURN servers from the Satori Service, `GET /api/v1/peer/ice`): the offer and answer travel through the relays
+as kind 25050 events, NIP-04 encrypted to the other side, with the whole SDP in one event (no trickle). Over the
+channel the publisher speaks NIP-01 as a relay would: REQ and CLOSE answered from what it publishes of its own
+streams, then EOSE, then each new one live; an EVENT sent to it is refused (`OK` false). On the follower the link is
+one more relay, `webrtc:<pubkey>`, read only, with the same follow REQ; what arrives goes through the same intake
+(verified, stored once), so the two paths agree. At most 8 links out and 16 in; a link ends when nothing followed is
+that publisher's any more, and one that drops is offered again with backoff. While the Service does not give ice
+servers there are no new links, and nothing else changes. Read them with `satori.nostr().links` and
+`satori.channel('relays')`.
+
 ## Drive it from the page (window.satori)
 
 Open the app and wait until `document.body.dataset.screen` is not `loading`
@@ -996,6 +1011,11 @@ the page's JS context:
   'open' | 'closing', closeAt }], error }` (amounts in SATORI, decimal
   strings; `received`: the last seq; `closeAt`: when the refund can be
   withdrawn, s; `error`: the hourly pass's last failure, or null);
+  `links`: the direct links, `[{ with, npub, direction: 'out' | 'in', state:
+  'connecting' | 'open' | 'closed', streams }]` (`with`: the other app's Nostr
+  pubkey; `streams`: the streams of theirs this app follows, for an `out`
+  link; `[]` where the browser has no WebRTC), and `satori.channel('relays')`
+  says them as its `direct` check (see "Direct links" under Concepts);
   `watching`: `{ streams, sources, found, left, at, error }` (the
   prediction streams and sources watched for the track record, at most 200
   prediction streams in all (ours first, then the ones already watched,
@@ -1350,7 +1370,8 @@ the page's JS context:
   can vote, and the alias's power drops by the amount.
   `steps`: `[{ step, by: 'wallet', hash }]`; `weight`: the game's weight after it (SATORI).
 - `await satori.channel('network' | 'contract' | 'relays')` → `{ working, checks }`: a chip's card (`working`:
-  its arrow is green); checks as `contract()`'s, fixes `'poll'`, `'streams'` too.
+  its arrow is green); checks as `contract()`'s, fixes `'poll'`, `'streams'` too. The `relays` card's last check
+  is `{ id: 'direct', state: 'ok' | 'wait', text }`: the direct links, said calmly (none yet is a wait, not a fault).
 - `await satori.contract()` → `{ play, predictedToday, checks }`: Home's Satori contract card. Each check
   `{ id, state: 'ok' | 'bad' | 'wait', text, fix? }`; `fix`: `'stake'` (stake()), `'fund'` (with `address` and
   `who`: send it a little Base ETH), `'game'` (play by hand). By hand, a

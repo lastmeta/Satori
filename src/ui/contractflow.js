@@ -74,7 +74,22 @@ const usable = (n) => (n?.relays ?? []).filter((r) => r.state !== 'blocked');
 /** The Satori Network: at least one connected. */
 export const relaysOn = (n) => usable(n).some((r) => r.state === 'open');
 
-/** The Relays card's checks: connected, watching prediction streams, publishing (fix: 'streams'). */
+/** Who a direct link is with, for people: its stream (the first it follows from them), else the start of their npub. */
+const linkName = (l) => l.streams?.[0] ?? `${l.npub?.slice(0, 12) ?? l.with.slice(0, 8)}…`;
+
+/** The direct links line: calm whether or not there are any (the relays carry everything either way). */
+export function directCheck(links) {
+  const up = (links ?? []).filter((l) => l.state === 'open');
+  if (!up.length) {
+    const trying = (links ?? []).length;
+    return { id: 'direct', state: 'wait', text: trying ? `Linking directly with ${trying} app${trying === 1 ? '' : 's'}…`
+      : 'No direct links yet. They come up with publishers that take them; the relays carry everything meanwhile.' };
+  }
+  const names = up.slice(0, 3).map(linkName).join(', ') + (up.length > 3 ? ` and ${up.length - 3} more` : '');
+  return { id: 'direct', state: 'ok', text: `Linked directly with ${up.length} app${up.length === 1 ? '' : 's'}: ${names}.` };
+}
+
+/** The Relays card's checks: connected, watching prediction streams, publishing (fix: 'streams'), direct links. */
 export function relayChecks(n) {
   if (!n) return [];
   const all = usable(n);
@@ -90,5 +105,6 @@ export function relayChecks(n) {
       : { id: 'own', state: 'wait', text: "This app's Satori Service and Satori contract predictions are published after its next poll." },
     subs ? { id: 'publishing', state: 'ok', text: `Publishing your predictions for ${subs} stream${subs === 1 ? '' : 's'} you subscribe to.` }
       : { id: 'publishing', state: 'wait', text: 'You can choose streams to predict; their predictions are relayed to the Nostr network.', fix: 'streams' },
+    ...(Array.isArray(n.links) ? [directCheck(n.links)] : []),
   ];
 }

@@ -4,6 +4,15 @@ The history of what changed for agents and for people driving the page,
 newest first. The current reference is /llms.txt; read that first. An entry's
 "below" or "above" meant /llms.txt as it was then.
 
+## Changed 2026-12-14 (direct links, WebRTC)
+
+- Apps can now reach each other directly, browser to browser, beside the relays (which stay the default and carry the
+  setup). `nostr()` has a new field `links`: `[{ with, npub, direction: 'out' | 'in', state, streams }]`, and
+  `channel('relays')` has a new last check `{ id: 'direct', state: 'ok' | 'wait', text }`. Every announcement the app
+  publishes now carries the tag `["direct", "webrtc"]`. New: kind 25050 events (the setup of a link, encrypted) addressed
+  to the app, and the Service's `GET /api/v1/peer/ice` (a Service without it: no direct links, nothing else changes).
+  Details: "Direct links" under Concepts in /llms.txt.
+
 ## Changed 2026-12-07 (where each build is live, said right)
 
 - The app did not change: /llms.txt still told the live site as Base Sepolia with faucet ETH, on central2, and the

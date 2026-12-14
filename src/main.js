@@ -29,6 +29,7 @@ import { createRetrain } from './neuron/retrain.js';
 import { box as modelBox, modelHref } from './ui/models.js';
 import { backfillHistory } from './neuron/history.js';
 import { createNostr } from './neuron/nostr.js';
+import { createDirect } from './neuron/direct.js';
 import { callResult, dayOf, dayRange, networkMark } from './neuron/day.js';
 import { createBase, checkSend } from './neuron/base.js';
 import { dataOf, modelsFile, putData, putModels } from './neuron/transfer.js';
@@ -413,7 +414,7 @@ async function startNeuron() {
     state.central = { ...state.central, nextPoll: next, polling: running };
   } });
   await refresh();
-  nostr = createNostr({ db, key: session.nostr, aliasPubkey: alias.pubkey, central: () => central, ws: import.meta.env.DEV, // csp.js: only the dev page allows ws:
+  nostr = createNostr({ db, key: session.nostr, direct: createDirect({ key: session.nostr, central: () => central, onChange: () => refreshNostr() }), aliasPubkey: alias.pubkey, central: () => central, ws: import.meta.env.DEV, // csp.js: only the dev page allows ws:
     defaults: { relays: DEFAULTS.relays, centralWrite: DEFAULTS.centralWrite, wss: DEFAULTS.wss }, // wss: relays' stand-ins (config.js)
     onChange: refreshNostr, onPublished: () => activity.published(), onError: (err) => activity.error('nostr', err),
     onRecords: refreshRecords, work,

@@ -31,7 +31,7 @@ test("by hand: the player's gas, staked (else Stake), played today (else Play)",
   expect(contractChecks(base({ play: null }))).toEqual([]);
 });
 
-import { networkSent, networkChecks, relaysOn, relayChecks } from './contractflow.js';
+import { networkSent, networkChecks, relaysOn, relayChecks, directCheck } from './contractflow.js';
 const NOW = 1_000_000;
 const ids = (list) => list.map((c) => `${c.id}:${c.state}${c.fix ? `:${c.fix}` : ''}`);
 
@@ -57,4 +57,15 @@ test('the Relays card: connected, watching, publishing', () => {
   expect(ids(relayChecks({ relays: [{ state: 'closed' }], watching: { streams: 0 }, subscriptions: [] })))
     .toEqual(['connected:bad', 'watching:wait', 'own:wait', 'publishing:wait:streams']);
   expect(relaysOn({ relays: [] })).toBe(false);
+});
+
+test('the Relays card says its direct links calmly: none, linking, linked (by stream, else npub)', () => {
+  const l = (o) => ({ with: 'ab'.repeat(32), npub: 'npub1qqqqqqqqqqqqqqqq', direction: 'out', state: 'open', streams: [], ...o });
+  expect(directCheck([])).toMatchObject({ id: 'direct', state: 'wait', text: expect.stringContaining('No direct links yet') });
+  expect(directCheck([l({ state: 'connecting' })])).toMatchObject({ state: 'wait', text: 'Linking directly with 1 app…' });
+  expect(directCheck([l({ streams: ['btc'] }), l({}), l({ state: 'connecting' })])).toEqual({ id: 'direct', state: 'ok',
+    text: 'Linked directly with 2 apps: btc, npub1qqqqqqq….' });
+  expect(directCheck(Array.from({ length: 5 }, () => l({ streams: ['s'] }))).text).toBe('Linked directly with 5 apps: s, s, s and 2 more.');
+  const n = { relays: [{ state: 'open' }], watching: { streams: 1 }, subscriptions: [], own: { streams: 0 }, links: [] };
+  expect(relayChecks(n).map((c) => c.id)).toEqual(['connected', 'watching', 'own', 'publishing', 'direct']);
 });
