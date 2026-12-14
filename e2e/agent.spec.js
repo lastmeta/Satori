@@ -326,3 +326,12 @@ test('votes by call (docs/design/base.md#vote): the streams and their votes; a v
   expect(b.wallet).toMatchObject({ staked: 'alias', satori: '2.5' });
   expect(b.alias.power).toBe('2.5');
 });
+
+test('direct links by call: nostr().links is a list, and the relays channel carries the direct check', async ({ context, page }) => {
+  await stubCentral(context);
+  await openApp(page);
+  await call(page, 'setup', { passphrase: PASS });
+  expect((await call(page, 'nostr')).links).toEqual([]);
+  const channel = await call(page, 'channel', 'relays');
+  expect(channel.checks.at(-1)).toMatchObject({ id: 'direct', state: expect.stringMatching(/^(ok|wait)$/), text: expect.any(String) });
+});

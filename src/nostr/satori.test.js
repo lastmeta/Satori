@@ -53,7 +53,7 @@ describe("the events, as satorilib's client makes them", () => {
     same(sign(relayListEvent(['ws://satorian.satorinet.io:7777'], now)), fx.events.relayList);
   });
   test('kinds', () => {
-    expect(KIND).toEqual({ ANNOUNCE: 34600, OBSERVATION: 34601, SUBSCRIPTION: 34602, PAYMENT: 34603, RELAY_LIST: 10002 });
+    expect(KIND).toEqual({ ANNOUNCE: 34600, OBSERVATION: 34601, SUBSCRIPTION: 34602, PAYMENT: 34603, RELAY_LIST: 10002, SIGNAL: 25050 });
   });
   test('a name falls back to the stream; no cadence is null', () => {
     const meta = predMetadata({ sub: { ...sub, name: '', cadence_seconds: null }, pubkey: fx.pubkeyHex, aliasPubkey: '02ab' });

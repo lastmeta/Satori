@@ -115,7 +115,7 @@ test('discover, subscribe, observations in, `_pred` out on the relay we write to
   const [ann] = await user.fetch([{ kinds: [34600], authors: [me], '#d': [pred] }]);
   expect(verifyEvent(ann)).toBe(true);
   expect(ann.tags).toEqual([['d', pred], ['satori', 'datastream'], ['stream', `satori:stream:${pred}`],
-    ['source_stream', stream], ['source_pubkey', provider.pubkey], ['a', `34600:${provider.pubkey}:${stream}`]]); // `a`: the source, addressable
+    ['source_stream', stream], ['source_pubkey', provider.pubkey], ['a', `34600:${provider.pubkey}:${stream}`], ['direct', 'webrtc']]); // `a`: the source, addressable
   expect(JSON.parse(ann.content)).toEqual({ stream_name: pred, nostr_pubkey: me, name: 'Predictions for E2E walk',
     description: '', encrypted: false, price_per_obs: 0, created_at: expect.any(Number), cadence_seconds: 60, tags: [],
     approval_required: false, metadata: { source_stream_name: stream, source_provider_pubkey: provider.pubkey,
