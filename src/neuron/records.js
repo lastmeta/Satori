@@ -320,7 +320,7 @@ export function createWatch({ db, me, now = () => Date.now() / 1000, onChange = 
       const ts = Number.isFinite(o.timestamp) && o.timestamp > EPOCH[0] && o.timestamp < EPOCH[1] ? Math.floor(o.timestamp) : null; // as the relay intake's
       if (ts === null || ts > at + Math.max(cadenceOf(row.cadence_seconds) ?? DEFAULT_CADENCE_S, AHEAD_S)) return false;
       const n = numericValue(o.value);
-      const fresh = await db.addWatchObservation({ stream_uuid: uuid, seq: o.seq, ts, value: Number.isFinite(n) ? n : null,
+      const fresh = await db.addWatchObservation({ stream_uuid: uuid, seq: o.seq, ts, value: n,
         received_at: Math.ceil(at), event_id: e.id }); // only while its stream is still watched (a scan may drop it meanwhile)
       if (!fresh) return false;
       if (rows.get(uuid)?.kind === 'pred') dirty.add(uuid);

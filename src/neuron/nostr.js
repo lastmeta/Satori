@@ -398,7 +398,7 @@ export function createNostr({ db, key, aliasPubkey, central, defaults, makeRelay
     if (ts !== null && ts > at + Math.max(cadence, AHEAD_S)) return; // far ahead of its arrival: never kept
     if (ts !== null && sub.obs_ts != null && ts < sub.obs_ts - windowS) return; // older than the window: a replay, never kept
     const n = numericValue(o.value);
-    const value = ts !== null && Number.isFinite(n) ? n : null;
+    const value = ts !== null ? n : null;
     const fresh = await db.addRelayObservation({ stream_uuid: uuid, seq: o.seq, ts, value,
       raw: JSON.stringify(o.value) ?? 'null', event_id: e.id, received_at: t() });
     if (!fresh) return;

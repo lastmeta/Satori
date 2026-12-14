@@ -218,18 +218,20 @@ export function pyFloat(s) {
 const pyFloatOf = (v) => (typeof v === 'number' ? v : typeof v === 'boolean' ? Number(v)
   : typeof v === 'string' ? pyFloat(v) : null);
 
+const finite = (n) => (Number.isFinite(n) ? n : null);
+
 /**
- * Lite's _numericObservationValue (start.py:1365-1410): a scalar as a float; a
- * dict's `value`, else its `raw` unless `unit` is 'tick'; else null.
+ * Lite's _numericObservationValue (neuron-lite/start.py): a scalar as a float; a
+ * dict's `value`, else its `raw` unless `unit` is 'tick'; else null, as for nan and inf.
  */
 export function numericValue(v) {
   if (v && typeof v === 'object' && !Array.isArray(v)) {
-    if (v.value !== null && v.value !== undefined) return pyFloatOf(v.value);
+    if (v.value !== null && v.value !== undefined) return finite(pyFloatOf(v.value));
     if (v.unit === 'tick') return null;
-    if (v.raw !== null && v.raw !== undefined) return pyFloatOf(v.raw);
+    if (v.raw !== null && v.raw !== undefined) return finite(pyFloatOf(v.raw));
     return null;
   }
-  return pyFloatOf(v);
+  return finite(pyFloatOf(v));
 }
 
 /**

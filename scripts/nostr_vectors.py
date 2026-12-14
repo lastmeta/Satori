@@ -15,6 +15,7 @@ Paths default to the sibling checkouts (../satorilib, ../neuron).
 """
 import ast
 import asyncio
+import importlib
 import json
 import os
 import subprocess
@@ -123,11 +124,17 @@ async def events():
 
 
 def numeric_observation_value():
-    """Lite's _numericObservationValue, taken from start.py's source."""
+    """Lite's _numericObservationValue, taken from start.py's source, with the
+    modules start.py imports whole (`import math`) that this Python has."""
     tree = ast.parse(open(START).read())
     fn = next(n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef) and n.name == '_numericObservationValue')
     fn.decorator_list = []
     ns = {}
+    for name in [a.name for n in tree.body if isinstance(n, ast.Import) for a in n.names if '.' not in a.name]:
+        try:
+            ns[name] = importlib.import_module(name)
+        except ImportError:
+            pass
     exec(compile(ast.Module(body=[fn], type_ignores=[]), START, 'exec'), ns)
     return ns['_numericObservationValue'], fn.lineno, fn.end_lineno
 
@@ -136,7 +143,7 @@ def main():
     pubkey, built = asyncio.run(events())
     unwrap, first, last = numeric_observation_value()
     cases = [
-        '82234', '0.10380000', '32.1', 82234, 80072.5, '-3', 'abc', '', None, True, [1, 2],
+        '82234', '0.10380000', '32.1', 82234, 80072.5, '-3', 'abc', '', 'nan', 'inf', '-Infinity', None, True, [1, 2],
         {'chainId': 84532, 'streamId': 1, 'round': 20741, 'raw': '59058240589371161', 'unit': 'raw'},
         {'value': '540.44', 'raw': '213397', 'unit': 'tick'},
         {'raw': '213397', 'unit': 'tick'},
