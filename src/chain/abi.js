@@ -37,6 +37,8 @@ export const engineAbi = abi(
   // the same, setting the sender's referral first when it has none (SatoriRewards.setReferralFor: never reverts)
   'function predictMultipleWithReferral(address referrer, Request[] requests)',
   'function predictedStreamsCount(address, uint256) view returns (uint256)',
+  // the part of a balance that counts as power this round: its lowest this round (SatoriEngine.stillBalance)
+  'function stillBalance(address user) view returns (uint256)',
   // the streak and its S-curve's turning point (SatoriEngine.sol:557, 469, 80): h = max(curveConfig's f, the game's threshold)
   'function streaks(address user, uint32 gameId) view returns (uint256)',
   'function curveConfig() view returns (uint256 f, uint256 g, uint256 r, uint256 b)',
@@ -112,6 +114,8 @@ export const rewardsAbi = abi(
   'function effectivePredictorFee(address predictor) view returns (uint16)',
   'function predictionDelegateInfo(address) view returns (address delegate, uint96 power)',
   'function getPredictionPower(address user) view returns (uint256)', // what counts this round (the engine's number)
+  // rewards credited and not claimed: they count in getPredictionPower beside the still balance and the stakes
+  'function unclaimedRewards(address) view returns (uint256)',
   'function referral(address) view returns (address)',
   'function setReferral(address ref)',
   // the admin and its levers (docs/design/admin.md). The capability bitmap has no getter: read bit by bit with

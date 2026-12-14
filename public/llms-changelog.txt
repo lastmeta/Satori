@@ -4,6 +4,13 @@ The history of what changed for agents and for people driving the page,
 newest first. The current reference is /llms.txt; read that first. An entry's
 "below" or "above" meant /llms.txt as it was then.
 
+## Changed 2026-12-14 (the stake that waits, said right)
+
+- `base().alias` has a new field `own`: the alias's own SATORI that counts in `predictionPower` (its still balance and
+  unclaimed rewards; null: not read). The Staking line's "… SATORI of it counts from the next round" took that SATORI
+  for the stake's, so an alias holding SATORI of its own said too little waiting, or nothing; it now says `power` less
+  (`predictionPower` less `own`).
+
 ## Changed 2026-12-14 (direct links, WebRTC)
 
 - Apps can now reach each other directly, browser to browser, beside the relays (which stay the default and carry the

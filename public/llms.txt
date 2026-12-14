@@ -1118,7 +1118,7 @@ the page's JS context:
   written to.
 - `await satori.base()` (also `status().base`, without the fresh read) → `{ rpc: ['/rpc'],
   rpcSetting, localFork, explorer, maxFeeSetting, maxFeeGwei, config: 'central' | 'bundled', error, errors, round, chainTime,
-  alias: { address, eth, power, predictionPower, fee, allowedStaker, batchesLeft, lowEth, noGas, preload },
+  alias: { address, eth, power, predictionPower, own, fee, allowedStaker, batchesLeft, lowEth, noGas, preload },
   wallet: { address, eth, satori, stakedWith, referral, staked: 'alias' | 'none' | 'other', inSync, shortfall,
   lowEth }, claimable: { rewards, drop, airdrop, total },
   pendingReferrer, inviteLink,
@@ -1147,9 +1147,11 @@ the page's JS context:
   batch (Stake says so before trying).
   `alias.power` is the SATORI staked with the alias, in
   full at once; `alias.predictionPower` is what counts this round
-  (`rewards.getPredictionPower(alias)`): a wallet's first
-  stake counts from the next round, and so does SATORI a staked wallet
-  receives, so it is under `power` until then.
+  (`rewards.getPredictionPower(alias)`): the alias's own SATORI, `alias.own`
+  (its still balance, `engine.stillBalance`, and its unclaimed rewards,
+  `rewards.unclaimedRewards`), and the stake that counts already. A wallet's
+  first stake counts from the next round, and so does SATORI a staked wallet
+  receives, so `predictionPower` less `own` is under `power` until then.
   Referral (docs/design/base.md#referral-invite-links): `inviteLink` is
   `<this origin>/?ref=<the wallet's address>`, to give to someone who will run their
   own neuron: they become the wallet's referral, and `claim` collects the cut (5 % of

@@ -238,6 +238,7 @@ export function fakeSatori({ round = 20741, hour = 9, eth = {} } = {}) {
   const contracts = {
     [DEFAULTS.engine]: fns(abi.engineAbi, {
       predictMultipleWithPayloads: predict,
+      stillBalance: ([a]) => s.balance[lc(a)] ?? 0n, // no move within a round here: the whole balance is still
       predictMultipleWithReferral: ([ref, requests], ctx) => {
         predict([requests], ctx);
         const r = lc(ref);
@@ -364,8 +365,11 @@ export function fakeSatori({ round = 20741, hour = 9, eth = {} } = {}) {
       },
       effectivePredictorFee: ([a]) => fee(lc(a)),
       predictionDelegateInfo: ([a]) => [s.delegateOf[lc(a)] ?? zeroAddress, powerOf(lc(a))],
-      // what counts this round: nothing for a staker; else its own SATORI and the stakes with it that count already
-      getPredictionPower: ([a], ctx) => ((s.delegateOf[lc(a)] ?? zeroAddress) !== zeroAddress ? 0n : (s.balance[lc(a)] ?? 0n) + powerOf(lc(a), ctx.round)),
+      // what counts this round: nothing for a staker; else its own SATORI (its balance, its unclaimed rewards) and the
+      // stakes with it that count already
+      getPredictionPower: ([a], ctx) => ((s.delegateOf[lc(a)] ?? zeroAddress) !== zeroAddress ? 0n
+        : (s.balance[lc(a)] ?? 0n) + (s.rewards[lc(a)] ?? 0n) + powerOf(lc(a), ctx.round)),
+      unclaimedRewards: ([a]) => s.rewards[lc(a)] ?? 0n,
       referral: ([a]) => s.referral[lc(a)] ?? zeroAddress,
       setReferral: ([ref], ctx) => {
         if (lc(ref) === zeroAddress || lc(ref) === ctx.from) revert('InvalidReferral');

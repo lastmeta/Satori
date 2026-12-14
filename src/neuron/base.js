@@ -511,8 +511,10 @@ export function createBase({ db, alias, walletAddress, wallet, central, defaultR
       error: statusError, errors: s?.errors ?? [],
       round: s?.round ?? null, chainTime: s?.chainTime ?? null,
       alias: {
-        // power: what is staked with it; predictionPower: what counts this round (a new stake from the next)
+        // power: what is staked with it; predictionPower: what counts this round (a new stake from the next), its own
+        // SATORI (own) with it
         address: alias.evmAddress, eth: plainAmount(s?.alias.eth), power: plainAmount(s?.alias.power), predictionPower: plainAmount(s?.alias.predictionPower),
+        own: plainAmount(s?.alias.own),
         fee: s?.alias.fee ?? null, allowedStaker: s?.alias.allowedDelegator ?? null,
         batchesLeft, lowEth: batchesLeft != null && batchesLeft < LOW_BATCHES,
         noGas: lowOnGas(s?.alias.eth, gas), // under one transaction's gas: Stake says so before it tries

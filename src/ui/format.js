@@ -250,12 +250,15 @@ export function claimableText(c) {
 
 /**
  * A stake counts from the round after it is made, and SATORI a staked wallet receives from the round after it arrives:
- * said while less counts this round (alias.predictionPower) than is staked (alias.power).
+ * said while less of the stake counts this round than is staked (alias.power). What counts this round
+ * (alias.predictionPower) holds the alias's own SATORI too (alias.own), which is not the stake's.
  */
 function nextRoundText(v) {
-  const waiting = Number(v.alias.power) - Number(v.alias.predictionPower);
-  if (v.alias.predictionPower == null || !(waiting > 0) || fmtNum(waiting) === '0') return '';
-  return Number(v.alias.predictionPower) > 0 ? ` · ${fmtNum(waiting)} SATORI of it counts from the next round` : ' · counts from the next round';
+  if (v.alias.predictionPower == null || v.alias.own == null) return '';
+  const counting = Number(v.alias.predictionPower) - Number(v.alias.own);
+  const waiting = Number(v.alias.power) - counting;
+  if (!(waiting > 0) || fmtNum(waiting) === '0') return '';
+  return counting > 0 && fmtNum(counting) !== '0' ? ` · ${fmtNum(waiting)} SATORI of it counts from the next round` : ' · counts from the next round';
 }
 
 /** The wallet's stake in a few words. */

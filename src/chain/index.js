@@ -364,6 +364,7 @@ export function createChain({ config, transport, pollingInterval = 1000, settle 
       const calls = [
         ['round', token('getCurrentRound')], ['chainTime', mc3('getCurrentBlockTimestamp')],
         ['predictionPower', rewards('getPredictionPower', [alias])],
+        ['aliasStill', engine('stillBalance', [alias])], ['aliasUnclaimed', rewards('unclaimedRewards', [alias])],
         ['aliasEth', mc3('getEthBalance', [alias])], ['aliasInfo', rewards('predictionDelegateInfo', [alias])],
         ['fee', rewards('effectivePredictorFee', [alias])], ['allowed', hub('allowedDelegator', [alias])],
         ['walletEth', mc3('getEthBalance', [wallet])], ['satori', token('balanceOf', [wallet])],
@@ -387,8 +388,11 @@ export function createChain({ config, transport, pollingInterval = 1000, settle 
         gasPrice,
         alias: {
           address: alias, eth: r.aliasEth ?? null, delegate: r.aliasInfo?.[0] ?? null,
-          // power: what is staked with it, in full at once; predictionPower: what counts this round
-          power: r.aliasInfo?.[1] ?? null, predictionPower: r.predictionPower ?? null, fee: r.fee ?? null, allowedDelegator: r.allowed ?? null,
+          // power: what is staked with it, in full at once; predictionPower: what counts this round (getPredictionPower:
+          // its own still balance and unclaimed rewards, `own`, and the stakes that count already)
+          power: r.aliasInfo?.[1] ?? null, predictionPower: r.predictionPower ?? null,
+          own: r.aliasStill == null || r.aliasUnclaimed == null ? null : r.aliasStill + r.aliasUnclaimed,
+          fee: r.fee ?? null, allowedDelegator: r.allowed ?? null,
         },
         wallet: {
           address: wallet, eth: r.walletEth ?? null, satori: r.satori ?? null, delegate: r.walletInfo?.[0] ?? null, referral: r.referral ?? null,

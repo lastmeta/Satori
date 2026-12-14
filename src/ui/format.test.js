@@ -152,13 +152,18 @@ test('Base: amounts, the stake, what can be claimed', () => {
   expect(delegationText(v)).toBe('Staked: 100 SATORI with this app');
   expect(delegationText({ ...v, wallet: { ...v.wallet, inSync: false } })).toBe('Staked: 100 SATORI with this app · out of sync');
   // a stake counts from the round after it is made (and SATORI a staked wallet receives, from the round after it
-  // arrives): said while less counts this round (alias.predictionPower) than is staked
-  const counts = (power, predictionPower) => delegationText({ ...v, alias: { power, predictionPower } });
+  // arrives): said while less of the stake counts this round (alias.predictionPower less the alias's own, alias.own)
+  // than is staked
+  const counts = (power, predictionPower, own = '0') => delegationText({ ...v, alias: { power, predictionPower, own } });
   expect(counts('100', '0')).toBe('Staked: 100 SATORI with this app · counts from the next round');
   expect(counts('110', '100')).toBe('Staked: 110 SATORI with this app · 10 SATORI of it counts from the next round');
   expect(counts('100', '100')).toBe('Staked: 100 SATORI with this app'); // all of it counts
-  expect(counts('100', '100.5')).toBe('Staked: 100 SATORI with this app'); // and the alias's own SATORI too
+  expect(counts('100', '100.5', '0.5')).toBe('Staked: 100 SATORI with this app'); // and the alias's own SATORI too
+  // the alias's own SATORI (its still balance and unclaimed rewards) counts in predictionPower, never as the stake's
+  expect(counts('110', '105', '5')).toBe('Staked: 110 SATORI with this app · 10 SATORI of it counts from the next round');
+  expect(counts('100', '10', '10')).toBe('Staked: 100 SATORI with this app · counts from the next round');
   expect(counts('100', null)).toBe('Staked: 100 SATORI with this app'); // not read
+  expect(counts('100', '100', null)).toBe('Staked: 100 SATORI with this app'); // the alias's own not read
   expect(counts('100.000000001', '100')).toBe('Staked: 100 SATORI with this app'); // dust: nothing to say
   // what can be claimed, part by part: the Satori Service's drop in plain words; unknown (a central without the route) is '–', not 0
   expect(claimableText({ rewards: '3', drop: '3.61850955', airdrop: '0' })).toBe('3 SATORI rewards · 3.6185 SATORI from the Satori Service · 0 SATORI airdrop');

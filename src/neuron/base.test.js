@@ -470,7 +470,7 @@ describe('createBase', () => {
     const v = await base.refresh();
     expect(v).toMatchObject({
       error: '', config: 'bundled', round: ROUND,
-      alias: { address: alias.evmAddress, eth: '0.1', power: '0', predictionPower: '0', fee: 1000, allowedStaker: zeroAddress, lowEth: false },
+      alias: { address: alias.evmAddress, eth: '0.1', power: '0', predictionPower: '0', own: '0', fee: 1000, allowedStaker: zeroAddress, lowEth: false },
       wallet: { address: walletKey.evmAddress, eth: '0.1', satori: '100', stakedWith: zeroAddress, staked: 'none' },
       claimable: { rewards: '0', airdrop: '6' },
     });

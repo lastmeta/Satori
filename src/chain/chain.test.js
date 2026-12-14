@@ -39,7 +39,7 @@ describe('status: one multicall', () => {
     expect(rpc.log.slice(before).filter((m) => m === 'eth_call')).toHaveLength(1);
     expect(st).toMatchObject({
       round: ROUND, chainTime: ROUND * 86400 + 9 * 3600, gasPrice: 1_000_000n,
-      alias: { eth: 10n ** 16n, delegate: zeroAddress, power: 0n, predictionPower: 0n, fee: 1000, allowedDelegator: zeroAddress },
+      alias: { eth: 10n ** 16n, delegate: zeroAddress, power: 0n, predictionPower: 0n, own: 0n, fee: 1000, allowedDelegator: zeroAddress },
       wallet: { eth: 10n ** 16n, satori: 100n * E18, delegate: zeroAddress, referral: zeroAddress },
       claimable: { rewards: 3n * E18, rewardsComplete: true, airdrop: 7n * E18 },
       errors: [],
@@ -62,6 +62,15 @@ describe('stake: delegatePredictionPower(alias) (Lite\'s Enable staking + the da
     expect(st.alias).toMatchObject({ power: 90n * E18, predictionPower: 90n * E18 });
     await chain.undelegate({ wallet });
     expect((await status()).wallet).toMatchObject({ delegate: zeroAddress });
+  });
+  test('the alias\'s own SATORI and unclaimed rewards count in its prediction power, apart from the stake (own)', async () => {
+    s.balance[I] = 5n * E18;
+    s.rewards[I] = 2n * E18;
+    const status = () => chain.status({ alias: alias.evmAddress, wallet: wallet.evmAddress });
+    await chain.delegate({ alias, wallet });
+    expect((await status()).alias).toMatchObject({ power: 100n * E18, predictionPower: 7n * E18, own: 7n * E18 });
+    rpc.advance(86400);
+    expect((await status()).alias).toMatchObject({ power: 100n * E18, predictionPower: 107n * E18, own: 7n * E18 });
   });
   test('fee → 0 and allowedDelegator → wallet (alias), then the wallet\'s delegatePredictionPower(alias); the reads show it', async () => {
     const r = await chain.delegate({ alias, wallet });
