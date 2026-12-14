@@ -60,7 +60,7 @@ async function linkOf(h, heldIssued = 0) {
 /**
  * @param {import('@playwright/test').BrowserContext} context
  * @param {{url?: string, relays?: string[], rpc?: {http: Function}}} [o] relays: central's relay list
- * @returns the stub: set `batch`, `otherWallet` (register's `wallet_address` whatever the link: central pays another
+ * @returns the stub: set `ice` (the answer of GET /peer/ice: null = 404), read `iceCalls`; set `batch`, `otherWallet` (register's `wallet_address` whatever the link: central pays another
  *   address), `noWalletAddress` (no such field: a central that does not say), `fail` (statuses for the next
  *   predictions batches), `failRegister` (how many registers answer 503: each register() is resent once on a 5xx), `refuseLogin` (every login is a 401, as for a signature central does not take), `delayMs` (the observations batch), `root` and `proofs` (address → central's proof),
  *   `history` (stream uuid → its rows, oldest first; null: the route 404s), `reward` (the reward address central keeps:
@@ -76,7 +76,7 @@ export async function stubCentral(context, { url = CENTRAL, relays = [], rpc = n
   const held = { batch: null, register: null, submit: null };
   const stub = { batch: [], otherWallet: null, noWalletAddress: false, fail: [], failRegister: 0, refuseLogin: false, delayMs: 0, root: null, proofs: {}, history: null,
     historyDelayMs: 0, reward: null, rewardHold: null, rewardRefuse: null,
-    pools: [], lending: null, workerOf: null, poolCalls: [], registered: [], polls: [], logins: [], batches: [], merkleCalls: [], historyCalls: [], rewardCalls: [], prod: [], blocked: [],
+    ice: null, iceCalls: [], pools: [], lending: null, workerOf: null, poolCalls: [], registered: [], polls: [], logins: [], batches: [], merkleCalls: [], historyCalls: [], rewardCalls: [], prod: [], blocked: [],
     hold(what = 'batch') {
       let release;
       held[what] = new Promise((r) => { release = r; });
@@ -118,6 +118,12 @@ export async function stubCentral(context, { url = CENTRAL, relays = [], rpc = n
     }
     // the pool (docs/design/central.md#the-pool): `pools` open ({ address, pool_name, commission }), `lending` the one
     // staked with (or null); `poolCalls` each lend / unlend
+    // the ice servers for a direct link: `ice` ({ ice_servers, ttl }, or null: the route 404s, as a Service without it), `iceCalls` (each token)
+    if (req.method() === 'GET' && pathname === '/api/v1/peer/ice') {
+      stub.iceCalls.push(h.authorization);
+      if (!signedIn(h)) return reply(route, 401, { detail: 'bad token' });
+      return stub.ice ? reply(route, 200, stub.ice) : reply(route, 404, { detail: 'Not Found' });
+    }
     if (req.method() === 'GET' && pathname === '/api/v1/lender/status') {
       return reply(route, 200, { pool_address: stub.lending, pool_wallet_address: stub.lending, pool_id: stub.lending ? 9 : null, is_pool: false });
     }
