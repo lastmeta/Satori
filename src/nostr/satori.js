@@ -4,8 +4,12 @@
 import { sha1 } from '@noble/hashes/legacy';
 import { bytesToHex, hexToBytes, concatBytes, utf8ToBytes } from '@noble/hashes/utils';
 
-export const KIND = { ANNOUNCE: 34600, OBSERVATION: 34601, SUBSCRIPTION: 34602, PAYMENT: 34603, RELAY_LIST: 10002 }; // models.py:512-515
+export const KIND = { ANNOUNCE: 34600, OBSERVATION: 34601, SUBSCRIPTION: 34602, PAYMENT: 34603, RELAY_LIST: 10002, SIGNAL: 25050 }; // models.py:512-515
 export const PRED = '_pred';
+/** The tag an announcement carries when the app takes direct (WebRTC) links: Lite ignores unknown tags. */
+export const DIRECT_TAG = Object.freeze(['direct', 'webrtc']);
+/** Whether an announcement says its author takes direct links. */
+export const takesDirect = (e) => Array.isArray(e?.tags) && e.tags.some((t) => Array.isArray(t) && t[0] === DIRECT_TAG[0] && t[1] === DIRECT_TAG[1]);
 
 const tag = (e, name) => e.tags.find((t) => t[0] === name)?.[1];
 /** Tags as NIP-01 has them: an array of arrays of strings (a relay may serve anything). */

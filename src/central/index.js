@@ -9,6 +9,7 @@
 //   await c.rewardAddress() / c.setRewardAddress(address | null)   // login → GET / POST /peer/reward-address
 //   await c.lenderStatus(wallet) / c.openPools()   // GET /lender/status, /pool/open: the pool this wallet stakes with, the open ones
 //   await c.stakeWithPool(address) / c.unstakeFromPool()   // login → POST / DELETE /lender/lend (docs/design/central.md#the-pool)
+//   await c.ice()                           // login → GET /peer/ice: { ice_servers (RTCIceServer shape), ttl (s) } for a direct link
 //   await c.baseConfig() / c.merkleProof(address)   // Base (docs/design/base.md); 404 is a CentralError
 // Errors are CentralError: status 0 for a timeout or a network failure. A
 // network error, a timeout or a 5xx is resent once.
@@ -182,6 +183,9 @@ export function createCentral({ url, alias, version, fetch: fetchFn = globalThis
     relays: () => call('GET', '/api/v1/peer/relays'),
     /** { max_streams } (peer.py:166-173). */
     relayConfig: () => call('GET', '/api/v1/peer/relay-config'),
+
+    /** The STUN and TURN servers for a direct link (src/neuron/direct.js): { ice_servers: [{ urls, username?, credential? }], ttl }, signed in. */
+    ice: () => signedIn((token) => call('GET', '/api/v1/peer/ice', bearer(token)), 'read'),
 
     observations: (limit = 100) => call('GET', `/api/v1/observations/batch?limit=${limit}`),
     /**

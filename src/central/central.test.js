@@ -342,3 +342,17 @@ describe('transport', () => {
     expect(calls[0].path).toBe('/api/v1/observations/batch?limit=100');
   });
 });
+
+describe('the ICE servers for a direct link (GET /peer/ice): signed in', () => {
+  test('ice(): the token alone, the answer as central gives it', async () => {
+    const answer = { ice_servers: [{ urls: ['stun:stun.test:3478'] }, { urls: ['turn:turn.test:3478'], username: 'u', credential: 'c' }], ttl: 3600 };
+    const { fetch, calls } = mockFetch({ ...login(), 'GET /api/v1/peer/ice': json(200, answer) });
+    expect(await client(fetch).ice()).toEqual(answer);
+    expect(paths(calls)).toEqual(['GET /api/v1/auth/challenge', 'POST /api/v1/auth/login', 'GET /api/v1/peer/ice']);
+    expect(calls[2].headers).toEqual({ authorization: 'Bearer jwt' });
+  });
+  test('a central without the route answers 404, a CentralError', async () => {
+    const { fetch } = mockFetch({ ...login() });
+    await expect(client(fetch).ice()).rejects.toMatchObject({ status: 404 });
+  });
+});
