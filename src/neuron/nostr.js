@@ -8,13 +8,17 @@
 //   paid streams (src/neuron/market.js, docs/design/market.md): a priced `_pred` is delivered encrypted to its buyers and
 //   its public 34601 is a heartbeat; 34602/34603 addressed to us go to the market; a bought stream's delivery is
 //   decrypted, paid and lands as a watched stream's; the hourly pass settles (at most once a day) and withdraws
+//   direct links (src/neuron/direct.js, docs/plans/market.md): a publisher whose announcement carries ["direct", "webrtc"]
+//   and whose stream we follow is offered a WebRTC link through the relays; it joins `relays` as `webrtc:<pubkey>`, from
+//   'peer', read only, with the same follow REQ, and its events go through the same intake: the relays stay the default
 // Relay streams are apart from central's: own tables, and nothing goes to central.
 // Intake runs one event at a time; sending (which waits for each relay's OK)
 // runs beside it, so a slow or mute relay holds nothing up.
 import { signEvent, verifyEvent, npub, SeenSet } from '../nostr/event.js';
 import { createRelay } from '../nostr/relay.js';
+import { peerSocket } from '../nostr/peer.js';
 import {
-  KIND, PRED, observationEvent, announceEvent, tombstoneEvent, subscriptionEvent, relayListEvent, predMetadata,
+  KIND, PRED, DIRECT_TAG, takesDirect, observationEvent, announceEvent, tombstoneEvent, subscriptionEvent, relayListEvent, predMetadata,
   catalog, tombstoned, parseObservation, deliveryOf, numericValue, predValue, relayUuid, heartbeatEvent,
 } from '../nostr/satori.js';
 import { createMarket, listingOf, amountOf, priceOf } from './market.js';
@@ -31,6 +35,8 @@ export const MAX_STREAMS = 100; // network_db.py:14-36, until central says (rela
 export const RECONCILE_S = 3600; // start.py:292
 export const RELAY_LIST_S = 86_400; // start.py:291
 export const FOLLOW_ID = 'satori-follow'; // client.py:76
+export const DIRECT_ID = 'satori-direct'; // kind 25050 addressed to us: the setup of a direct link (src/neuron/direct.js)
+export const MAX_OUT = 8; // direct links we offer, at most
 export const MARKET_ID = 'satori-market'; // 34602 and 34603 addressed to us (Lite's personal filter, client.py:1716-1733)
 const PAGE = 500; // strfry's maxFilterLimit (client.py:72-75)
 const MAX_FILTERS = 200; // strfry's maxReqFilterSize
@@ -59,7 +65,7 @@ const parseRaw = (raw) => {
  * @param {object} [o.alias] our signer (the market's vouchers, binding, settle, close, withdraw); o.walletAddress the
  * seller's payee; o.wallet() the wallet while unlocked (a Buy); o.chain() the channel client (src/neuron/base.js channels())
  */
-export function createNostr({ db, key, aliasPubkey, central, defaults, makeRelay = createRelay, alias = null, walletAddress = null,
+export function createNostr({ db, key, aliasPubkey, central, defaults, makeRelay = createRelay, direct = null, alias = null, walletAddress = null,
   wallet = () => null, chain = async () => { throw new Error('No Base chain.'); },
   forecast = engineForecast, now = () => Date.now() / 1000, https = globalThis.location?.protocol === 'https:', ws = true,
   onChange = () => {}, onPublished = () => {}, onError = () => {}, onRecords = () => {}, setInterval: si = setInterval,
@@ -69,6 +75,8 @@ export function createNostr({ db, key, aliasPubkey, central, defaults, makeRelay
   let centralWrite = defaults.centralWrite;
   let centralUrls = [];
   const standIns = defaults.wss ?? {};
+  const PeerSocket = direct?.supported ? peerSocket((pubkey) => direct.dial(pubkey)) : null;
+  const directPeers = new Set(); // the pubkeys whose announcements carry the direct tag, verified
   let relays = new Map(); // url → { url, from: Set, for: the ws:// address it stands in for, or null, relay, blocked, chunks }
   let timer = null;
   let lastReconcile = -Infinity; // when the last hourly pass began (s)
@@ -113,11 +121,13 @@ export function createNostr({ db, key, aliasPubkey, central, defaults, makeRelay
   const sign = (template) => signEvent(template, key.secret);
   const t = () => Math.floor(now());
   const writes = (e) => e.from.has('user') || (e.from.has('central') && centralWrite);
-  const open = () => [...relays.values()].filter((e) => e.relay?.state === 'open');
+  const open = () => [...relays.values()].filter((e) => !e.peer && e.relay?.state === 'open'); // a direct link is no relay to scan or write
   const writable = () => open().filter(writes);
+  direct?.use({ publish: (ev) => publish(ev) }); // the setup messages go to the relays we write to
 
   /** Publish to every open relay we write to, at once → how many said OK. */
   async function publish(event, targets = writable()) {
+    direct?.record(event); // what a link may ask us for
     const results = await Promise.all(targets.map((e) => e.relay.publish(event)));
     return results.filter((r) => r.ok).length;
   }
@@ -158,6 +168,82 @@ export function createNostr({ db, key, aliasPubkey, central, defaults, makeRelay
   async function refollow() {
     const list = await filters();
     for (const e of relays.values()) if (e.relay) follow(e, list);
+    background(syncLinks()); // a publisher followed or not any more
+  }
+
+  // ── direct links (src/neuron/direct.js) ──
+  /** The announcements among `events` that take direct links (verified, not tombstones, newest per stream): their authors noted. */
+  function noteDirect(events) {
+    const newest = new Map();
+    for (const e of events) {
+      if (e?.kind !== KIND.ANNOUNCE || typeof e.pubkey !== 'string' || !Array.isArray(e.tags) || !Number.isFinite(e.created_at)) continue;
+      const k = `${e.pubkey}:${e.tags.find((x) => x[0] === 'd')?.[1]}`;
+      if (!newest.has(k) || newest.get(k).created_at < e.created_at) newest.set(k, e);
+    }
+    let changed = false;
+    for (const e of newest.values()) {
+      if (e.pubkey === key.pubkey || e.tags.some((x) => x[0] === 'status' && x[1] === 'deleted') || !takesDirect(e) || directPeers.has(e.pubkey)
+        || !verifyEvent(e, checked)) continue;
+      directPeers.add(e.pubkey);
+      changed = true;
+    }
+    if (changed) background(syncLinks());
+  }
+  /** Who we follow, as [pubkey, stream] (the subscriptions and the watched streams). */
+  const followed = async () => [...(await db.relayStreams({ active: true })).map((s) => [s.provider_pubkey, s.stream_name]), ...watch.pairs()];
+  /** The announcements of the publishers we follow, once from the open relays (the hourly pass): who takes direct links. */
+  async function directPass() {
+    if (!PeerSocket) return;
+    try {
+      const filters = followFilters(await followed()).map((f) => ({ ...f, kinds: [KIND.ANNOUNCE] }));
+      if (filters.length) {
+        const from = (await readable()).slice(0, 2); // a couple of relays answer for the rest
+        for (const r of from) for (let i = 0; i < filters.length; i += MAX_FILTERS) noteDirect(await r.relay.fetch(filters.slice(i, i + MAX_FILTERS)).catch(() => []));
+      }
+    } catch (err) {
+      console.info('[satori] direct links: announcements not read this pass:', err?.message ?? err);
+    }
+    await syncLinks();
+  }
+  /** A link for each followed publisher that takes them (at most MAX_OUT), closed when nothing followed is theirs. One run at a time. */
+  let syncing = null;
+  let again = false;
+  function syncLinks() {
+    if (!PeerSocket) return Promise.resolve();
+    if (syncing) {
+      again = true;
+      return syncing;
+    }
+    syncing = (async () => {
+      do {
+        again = false;
+        const mine = await followed();
+        const want = new Set(mine.map(([p]) => p).filter((p) => p !== key.pubkey && directPeers.has(p)));
+        for (const [url, e] of [...relays]) {
+          if (e.peer && !want.has(e.peer)) {
+            e.relay.close();
+            relays.delete(url);
+          }
+        }
+        const have = [...relays.values()].filter((e) => e.peer).length;
+        const fresh = [...want].filter((p) => !relays.has(`webrtc:${p}`)).slice(0, Math.max(0, MAX_OUT - have));
+        if (fresh.length && (await direct.iceServers())) {
+          const list = await filters();
+          for (const p of fresh) {
+            const url = `webrtc:${p}`;
+            if (relays.has(url)) continue;
+            const e = { url, peer: p, from: new Set(['peer']), for: null, blocked: false, why: null, chunks: 0 };
+            e.relay = makeRelay(url, { WebSocket: PeerSocket, onOpen: (r) => opened(url, r),
+              onEvent: (_id, ev) => { const at = now(); return work(() => intake(ev, at)); }, onState: () => onChange(), onRefused: () => onChange() });
+            relays.set(url, e);
+            follow(e, list);
+            e.relay.connect();
+          }
+        }
+        onChange();
+      } while (again);
+    })().catch(log).finally(() => { syncing = null; });
+    return syncing;
   }
 
   /** A `_pred`'s announcement: priced, with its listing (market.listing: price_per_obs and the channel's market). */
@@ -167,6 +253,9 @@ export function createNostr({ db, key, aliasPubkey, central, defaults, makeRelay
    */
   let stamps;
   async function stamped(template) {
+    if (PeerSocket && template.kind === KIND.ANNOUNCE && !template.tags.some((x) => x[0] === 'status')) {
+      template = { ...template, tags: [...template.tags, [...DIRECT_TAG]] }; // we take direct links
+    }
     stamps ??= db.get('nostr_announced').then((m) => m ?? {});
     const memo = await stamps;
     const d = template.tags.find((x) => x[0] === 'd')?.[1];
@@ -201,6 +290,7 @@ export function createNostr({ db, key, aliasPubkey, central, defaults, makeRelay
   /** Keep events for every relay we write to, then send them where it is open. */
   async function sendKept(events) {
     const targets = [...relays.values()].filter((e) => e.relay && writes(e));
+    for (const ev of events) direct?.record(ev);
     await outbox.keep(events, targets);
     for (const e of targets) background(flushOutbox(e));
   }
@@ -212,6 +302,7 @@ export function createNostr({ db, key, aliasPubkey, central, defaults, makeRelay
   function opened(url, relay) {
     const e = relays.get(url);
     if (e?.relay !== relay) return;
+    if (e.peer) return onChange(); // a direct link: nothing to announce, send or scan
     if (writes(e)) background(announce([e]));
     background(flushOutbox(e));
     background(relayList());
@@ -240,7 +331,7 @@ export function createNostr({ db, key, aliasPubkey, central, defaults, makeRelay
         want.set(url, w);
       }
     }
-    for (const [url, e] of relays) if (!want.has(url)) e.relay?.close();
+    for (const [url, e] of relays) if (!e.peer && !want.has(url)) e.relay?.close();
     const next = new Map();
     for (const [url, w] of want) {
       let e = relays.get(url);
@@ -261,6 +352,7 @@ export function createNostr({ db, key, aliasPubkey, central, defaults, makeRelay
       next.set(url, e);
     }
     const added = [...next.values()].filter((e) => e.relay && !relays.has(e.url));
+    for (const [url, e] of relays) if (e.peer) next.set(url, e); // the direct links stay
     relays = next;
     return added;
   }
@@ -270,6 +362,7 @@ export function createNostr({ db, key, aliasPubkey, central, defaults, makeRelay
     for (const e of added) {
       follow(e, list);
       e.relay.sub(MARKET_ID, [{ kinds: [KIND.SUBSCRIPTION, KIND.PAYMENT], '#p': [key.pubkey] }]);
+      if (PeerSocket) e.relay.sub(DIRECT_ID, direct.filters());
       e.relay.connect();
     }
   }
@@ -293,9 +386,10 @@ export function createNostr({ db, key, aliasPubkey, central, defaults, makeRelay
       console.warn('[satori] relay list from central (the last one is kept)', err?.message ?? err);
     }
     const added = applyRelays();
-    for (const e of relays.values()) if (e.relay?.state === 'closed' && !added.includes(e)) e.relay.connect();
+    for (const e of relays.values()) if (!e.peer && e.relay?.state === 'closed' && !added.includes(e)) e.relay.connect();
     await connectNew(added);
     onChange();
+    background(directPass()); // the publishers that take direct links, and the links
     scanDue(); // not awaited: it waits for relays still connecting, and the pass need not
     await Promise.all([background(relayList()), background(prune()), background(market.pass())]);
   }
@@ -325,6 +419,7 @@ export function createNostr({ db, key, aliasPubkey, central, defaults, makeRelay
     const isPred = (r) => r.active && r.predict !== false;
     const live = new Set(all.filter(isPred).map((r) => r.stream_name)); // one `<name>_pred` per name: another provider's may be live
     const retired = all.filter((r) => !isPred(r) && !live.has(r.stream_name)).map((r) => `${key.pubkey}:${r.stream_name}${PRED}`);
+    noteDirect(list.map((x) => x.event));
     const r = await watch.apply(list, { gone: new Set([...gone, ...retired]), bought: market.bought() });
     watchedAt = now();
     reached = new Set(got);
@@ -370,6 +465,10 @@ export function createNostr({ db, key, aliasPubkey, central, defaults, makeRelay
    * never forecast or published; one that is both, both (docs/design/track-record.md#following).
    */
   async function intake(e, at = now()) {
+    if (e?.kind === KIND.SIGNAL) { // the setup of a direct link: answered beside the intake (it waits for ICE)
+      if (PeerSocket) background(direct.onSignal(e));
+      return;
+    }
     if (e?.kind === KIND.SUBSCRIPTION || e?.kind === KIND.PAYMENT) { // to us, as a seller
       if (verifyEvent(e)) background(marketLine(() => market.onEvent(e)));
       return;
@@ -581,6 +680,16 @@ export function createNostr({ db, key, aliasPubkey, central, defaults, makeRelay
       : { stream: r.stream_name + PRED, seq: r.p_seq, value: r.p_value, model: r.p_model, made_at: r.p_made_at, relays: r.p_relays,
         score: r.p_score ?? null, persist: r.p_persist ?? null, tests: r.p_tests ?? null }, // tests null: no backtest kept yet
   });
+  /** The direct links: who, which way, how it is, and the streams of theirs we follow (stream names). Home shows them. */
+  async function linksView() {
+    if (!PeerSocket) return [];
+    const mine = await followed();
+    const of = (p) => [...new Set(mine.filter(([a]) => a === p).map(([, s]) => s))];
+    const out = [...relays.values()].filter((e) => e.peer).map((e) => ({ with: e.peer, npub: npub(e.peer), direction: 'out',
+      state: e.relay.state, streams: of(e.peer) }));
+    for (const l of direct.incoming()) out.push({ with: l.peer, npub: npub(l.peer), direction: 'in', state: l.state, streams: [] });
+    return out;
+  }
   const viewOf = async (uuid) => view((await db.relayStreams()).find((r) => r.uuid === uuid));
 
   function checkStream(pubkey, stream) {
@@ -620,6 +729,7 @@ export function createNostr({ db, key, aliasPubkey, central, defaults, makeRelay
       ci(timer);
       timer = null;
       for (const e of relays.values()) e.relay?.close();
+      direct?.stop();
       relays = new Map();
     },
     reconcile,
@@ -645,7 +755,7 @@ export function createNostr({ db, key, aliasPubkey, central, defaults, makeRelay
     async status() {
       return {
         pubkey: key.pubkey, npub: npub(key.pubkey), maxStreams, centralWrite, userRelays: [...userRelays],
-        relays: [...relays.values()].map((e) => ({
+        relays: [...relays.values()].filter((e) => !e.peer).map((e) => ({
           url: e.url, from: [...e.from], write: writes(e), state: e.blocked ? 'blocked' : e.relay.state,
           error: e.blocked ? e.why : e.relay.error,
           downSince: e.blocked ? null : e.relay.downSince ?? null, // ms: Home's reconnect grace (docs/design/health.md)
@@ -654,6 +764,7 @@ export function createNostr({ db, key, aliasPubkey, central, defaults, makeRelay
           notice: e.blocked ? null : e.relay.notice ?? null, // its last NOTICE
         })),
         subscriptions: (await db.relayStreams({ active: true })).map(view),
+        links: await linksView(),
         own: { ...ownInfo }, // our other streams (publishOwn): the last run's count and time, how many there are
         // the track record: the watched prediction streams and sources, the last scan's finds (left: past the cap), when it worked
         watching: { ...watch.count(), found: watchInfo.found, left: watchInfo.left, at: Number.isFinite(watchedAt) ? Math.floor(watchedAt) : null,
@@ -669,7 +780,7 @@ export function createNostr({ db, key, aliasPubkey, central, defaults, makeRelay
     discover: () => progress.run('discover', async (step) => {
       const scanned = await scan(step);
       const { list, from } = scanned;
-      background(applyWatch(scanned)); // the watched set, from the same catalog
+      background(applyWatch(scanned)); // the watched set, from the same catalog (it notes who takes direct links)
       const active = new Set((await db.relayStreams({ active: true })).map((r) => r.uuid));
       return list.map(({ event, ...s }) => ({ ...s, relays: from.get(event.id),
         subscribed: active.has(relayUuid(s.pubkey, s.stream_name)) }));
@@ -708,6 +819,7 @@ export function createNostr({ db, key, aliasPubkey, central, defaults, makeRelay
         && Array.isArray(e.tags) && e.tags.some((x) => Array.isArray(x) && x[0] === 'd' && x[1] === s) && verifyEvent(e));
       const [found] = catalog(mine);
       if (!found) throw new Error(`${s} is not announced by ${p.slice(0, 8)}… on the connected relays.`);
+      noteDirect(mine);
       if (found.price_per_obs > 0 || found.encrypted || found.approval_required) {
         throw new Error('Paid, encrypted and approval-gated streams come later; this one is not free and open.');
       }
