@@ -4,6 +4,12 @@ The history of what changed for agents and for people driving the page,
 newest first. The current reference is /llms.txt; read that first. An entry's
 "below" or "above" meant /llms.txt as it was then.
 
+## Changed 2026-12-15 (a SATORI send over the balance, said in a line)
+
+- `quoteSend()` and `send()` of more SATORI than the wallet holds throw "That is more than the wallet's 8 SATORI." (the
+  vote's words) before anything is asked of the chain. They threw viem's paragraph on the token's revert
+  (ContractFunctionExecutionError, ERC20InsufficientBalance), which the Wallet tab's Send showed whole.
+
 ## Changed 2026-12-14 (the stake that waits, said right)
 
 - `base().alias` has a new field `own`: the alias's own SATORI that counts in `predictionPower` (its still balance and

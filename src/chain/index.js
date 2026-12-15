@@ -112,7 +112,7 @@ export class FeeCeilingError extends Error {
  */
 export const VOTE_TEXT = {
   amount: 'Enter how much SATORI to burn: more than 0.',
-  over: (balance) => `That is more than the wallet's ${formatEther(balance)} SATORI.`, // balance: wei
+  over: (balance) => `That is more than the wallet's ${formatEther(balance)} SATORI.`, // balance: wei; a send's too (heldSatori)
   closed: 'Voting is not switched on in the Satori contract right now.',
   CannotVoteDefault: 'The default game gets its own share of each round, and takes no votes.',
   GameNotApproved: 'This game is not open for votes yet.',
@@ -180,6 +180,11 @@ export function createChain({ config, transport, pollingInterval = 1000, settle 
     ...Object.fromEntries(UPGRADEABLE.map((n) => [`uups.${n}`, c(n, uupsAbi)])) };
   const read = (call) => client.readContract(call);
   const many = (contracts) => client.multicall({ contracts, allowFailure: false });
+  /** A SATORI send within `from`'s balance, else said in a line before anything is asked (vote's words), not viem's revert. */
+  async function heldSatori(from, wei) {
+    const balance = await read(token('balanceOf', [from]));
+    if (wei > balance) throw new Error(VOTE_TEXT.over(balance));
+  }
   /** The hub's no to `wallet` staking with `to` this round, its error's name, or null (C/next/SatoriHub.sol:767-781). */
   async function stakeRefusal(wallet, to, current) {
     const round = await read(token('getCurrentRound'));
@@ -689,6 +694,7 @@ export function createChain({ config, transport, pollingInterval = 1000, settle 
      * so does a max fee over the ceiling (FeeCeilingError: the send would be refused).
      */
     async sendFee(from, { asset, to, wei }) {
+      if (asset !== 'ETH') await heldSatori(from, wei);
       const [estimate, block, tip] = await Promise.all([
         asset === 'ETH' ? client.estimateGas({ account: from, to, value: wei }).catch(plainNo)
           : client.estimateContractGas({ ...token('transfer', [to, wei]), account: from }),
@@ -739,8 +745,11 @@ export function createChain({ config, transport, pollingInterval = 1000, settle 
     /** A Safe transaction executed from `key` (anyone may, once enough owners signed): execTransaction(...args). */
     safeExec: (key, safe, args, opts) => write(key, { address: safe, abi: safeAbi, functionName: 'execTransaction', args }, opts),
 
-    /** SATORI from the wallet. */
-    sendSatori: (wallet, to, amount, opts) => write(wallet, token('transfer', [to, amount]), opts),
+    /** SATORI from the wallet: more than it holds throws in a line before anything is sent. */
+    sendSatori: async (wallet, to, amount, opts) => {
+      await heldSatori(toAccount(wallet).address, amount);
+      return write(wallet, token('transfer', [to, amount]), opts);
+    },
     /** ETH from the wallet: estimated first (a failure throws before sending); a plain transfer runs no hook, so no pad. */
     sendEth: (wallet, to, value, { onSent } = {}) => queued(async () => {
       const account = toAccount(wallet);

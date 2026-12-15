@@ -363,6 +363,14 @@ describe('claims and sends (the wallet)', () => {
     await chain.sendSatori(wallet, to, E18);
     expect(s.balance[to]).toBe(E18);
   });
+  test("SATORI: more than the wallet's is said in a line before anything is asked or sent, the review too", async () => {
+    const to = '0x' + '34'.repeat(20);
+    const over = "That is more than the wallet's 100 SATORI."; // the vote's words, not viem's paragraph on ERC20InsufficientBalance
+    await expect(chain.sendFee(V, { asset: 'SATORI', to, wei: 101n * E18 })).rejects.toThrow(over);
+    await expect(chain.sendSatori(wallet, to, 101n * E18)).rejects.toThrow(over);
+    expect(rpc.sent).toHaveLength(0);
+    expect((await chain.sendFee(V, { asset: 'SATORI', to, wei: 100n * E18 })).gas).toBeGreaterThan(0n); // all of it: quoted
+  });
   test('ETH: estimated first; more than the balance throws before sending', async () => {
     const to = '0x' + '44'.repeat(20);
     await expect(chain.sendEth(wallet, to, 10n ** 18n)).rejects.toThrow(NO_FUNDS); // in a line, not viem's paragraph
