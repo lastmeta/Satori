@@ -171,8 +171,7 @@ describe('the relay half: a publisher answers over the link as a relay would', (
     b.record(own(secretB, 's2', 1));
     b.record(announceEventSigned());
     ch.send(JSON.stringify(['REQ', 'f', { kinds: [34601], authors: [B], '#d': ['s1'] }]));
-    await tick(5);
-    expect(got.map((m) => [m[0], m[1], m[2]?.tags?.[0]?.[1]])).toEqual([['EVENT', 'f', 's1'], ['EOSE', 'f', undefined]]);
+    await vi.waitFor(() => expect(got.map((m) => [m[0], m[1], m[2]?.tags?.[0]?.[1]])).toEqual([['EVENT', 'f', 's1'], ['EOSE', 'f', undefined]]));
     b.record(own(secretB, 's1', 2));
     b.record(own(secretB, 's2', 2));
     await tick(5);
@@ -189,12 +188,11 @@ describe('the relay half: a publisher answers over the link as a relay would', (
     ch.send(JSON.stringify(['EVENT', e]));
     ch.send('not json');
     ch.send(JSON.stringify(['EVENT']));
-    await tick(5);
-    expect(got).toEqual([['OK', e.id, false, expect.stringMatching(/^[a-z]+: /)]]);
+    await vi.waitFor(() => expect(got).toEqual([['OK', e.id, false, expect.stringMatching(/^[a-z]+: /)]]));
     b.record(e); // not ours (signed by the other): never served
     b.record({ ...own(secretB, 's1', 1), tags: [['d', 's1'], ['p', A]] }); // addressed to someone: not served
     ch.send(JSON.stringify(['REQ', 'g', {}]));
-    await tick(5);
+    await vi.waitFor(() => expect(got.at(-1)).toEqual(['EOSE', 'g']));
     expect(got.filter((m) => m[0] === 'EVENT')).toHaveLength(0);
   });
   test('what a publisher keeps is bounded; a newer announcement replaces the older one of its stream', () => {
