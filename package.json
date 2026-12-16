@@ -38,6 +38,9 @@
   "overrides": {
     "@metamask/utils": {
       "uuid": "^11.1.1"
+    },
+    "@reown/appkit": {
+      "semver": "^7.8.6"
     }
   }
 }
