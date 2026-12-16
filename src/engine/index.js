@@ -91,8 +91,9 @@ function run(points, { lambda1 = LAMBDA1, weight, step = STEP_S, horizon = HORIZ
   const v = [...buckets.values()];
   const r = b.map((k, i) => (i && k - b[i - 1] === 1 ? finiteOr0(m.change(v[i - 1], v[i])) : null)); // none across a gap
 
-  const pairs = pairsUpTo(r, b.length - 1);
-  if (pairs.length < 1 + MIN_EXTRA_ROWS) return { f: naive, diag: { rows: pairs.length, tests: 0, score: null, persist: null } };
+  const pairs = pairSums();
+  for (let k = 0; k < b.length; k++) addPair(pairs, r, k);
+  if (pairs.N < 1 + MIN_EXTRA_ROWS) return { f: naive, diag: { rows: pairs.N, tests: 0, score: null, persist: null } };
   const phi = fitPhi(pairs, lambda1);
   const cap = m.cap(r);
   // the backtest scores only origins where the transform, as known then, is this one: from the first value ≤ 0 on
@@ -102,32 +103,33 @@ function run(points, { lambda1 = LAMBDA1, weight, step = STEP_S, horizon = HORIZ
   const t = m.path(...steps(phi, firstLag(p, step, m), cap, Math.max(n, HORIZON_STEPS))).map((x) => m.apply(last, x, w));
   const f = { model: m.model, t1: t[0], t2: t[1], value: t[n - 1], horizon: n * step, phi, weight: w };
   const scored = bt?.me.length >= MIN_SAMPLES;
-  return { f, diag: bt && { rows: pairs.length, tests: bt.me.length, score: scored ? median(bt.me) : null, persist: scored ? median(bt.pe) : null } };
+  return { f, diag: bt && { rows: pairs.N, tests: bt.me.length, score: scored ? median(bt.me) : null, persist: scored ? median(bt.pe) : null } };
 }
 
-/** (r[k−1], r[k]) for k ≤ upTo, both present: the lag-1 regression rows. */
-function pairsUpTo(r, upTo) {
-  const out = [];
-  for (let k = 2; k <= upTo; k++) if (r[k - 1] !== null && r[k] !== null) out.push([r[k - 1], r[k]]);
-  return out;
+/** Running sums of the lag-1 regression rows (r[k−1], r[k]): all the fit needs, so the backtest adds each row once. */
+const pairSums = () => ({ N: 0, x: 0, y: 0, xx: 0, xy: 0, yy: 0 });
+/** Adds row k to the sums when r[k−1] and r[k] are both present. */
+function addPair(s, r, k) {
+  if (k < 2 || r[k - 1] === null || r[k] === null) return;
+  const x = r[k - 1];
+  const y = r[k];
+  s.N++;
+  s.x += x;
+  s.y += y;
+  s.xx += x * x;
+  s.xy += x * y;
+  s.yy += y * y;
 }
 
 /**
  * The posterior mean of y = φ·x + e under φ ~ N(0, λ1²), with σ² the variance
- * of the OLS residuals (bvar.py:177-229 with one regressor).
+ * of the OLS residuals (bvar.py:177-229 with one regressor), from the rows' sums
+ * as bvar.js's fitSums: Σ res² = Σ y² − ols·Σ xy at the OLS solution.
  */
-function fitPhi(pairs, lambda1) {
-  let sxx = 0;
-  let sxy = 0;
-  for (const [x, y] of pairs) {
-    sxx += x * x;
-    sxy += x * y;
-  }
-  const ols = sxx > 0 ? sxy / sxx : 0;
-  const res = pairs.map(([x, y]) => y - ols * x);
-  const mean = res.reduce((s, e) => s + e, 0) / res.length;
-  const sigma2 = Math.max(res.reduce((s, e) => s + (e - mean) ** 2, 0) / res.length, SIGMA2_FLOOR);
-  return sxy / (sxx + sigma2 / lambda1 ** 2);
+function fitPhi(s, lambda1) {
+  const ols = s.xx > 0 ? s.xy / s.xx : 0;
+  const sigma2 = Math.max((s.yy - ols * s.xy) / s.N - ((s.y - ols * s.x) / s.N) ** 2, SIGMA2_FLOOR);
+  return s.xy / (s.xx + sigma2 / lambda1 ** 2);
 }
 
 /**
@@ -193,11 +195,14 @@ function backtest(b, v, r, lambda1, m = RETURNS, n = HORIZON_STEPS, since = -Inf
   const me = [];
   const pe = [];
   const L = b.length - 1;
-  for (let o = Math.max(2, L - n + 1 - HOLDOUT); o + n <= L; o++) {
-    if (b[o + n] - b[o] !== n || b[o] < since) continue;
-    const pairs = pairsUpTo(r, o);
-    if (pairs.length < 1 + MIN_EXTRA_ROWS) continue;
-    const x = m.path(...steps(fitPhi(pairs, lambda1), r[o] ?? 0, m.cap(r.slice(0, o + 1)), n))[n - 1];
+  const first = Math.max(2, L - n + 1 - HOLDOUT);
+  const pairs = pairSums(); // the rows up to o
+  let largest = 0; // the largest |change| up to o: a change series' clamp then
+  for (let o = 0; o + n <= L; o++) {
+    addPair(pairs, r, o);
+    if (r[o] !== null) largest = Math.max(largest, Math.abs(r[o]));
+    if (o < first || b[o + n] - b[o] !== n || b[o] < since || pairs.N < 1 + MIN_EXTRA_ROWS) continue;
+    const x = m.path(...steps(fitPhi(pairs, lambda1), r[o] ?? 0, m.cap([largest]), n))[n - 1];
     const a = v[o + n];
     me.push(m.error(m.raw(v[o], x), a));
     pe.push(m.error(v[o], a));

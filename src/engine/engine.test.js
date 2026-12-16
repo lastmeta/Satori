@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
 import {
-  forecast, explainForecast, iterate, blend, weightFromErrors, fadeWeight, horizonSteps,
+  forecast, explainForecast, iterate, blend, weightFromErrors, fadeWeight, horizonSteps, median,
   STEP_S, LAMBDA1, MIN_SAMPLES, DEFAULT_WEIGHT, HOLDOUT,
 } from './index.js';
 
@@ -343,6 +343,34 @@ describe('the backtest uses the transform as known at each origin (a late value 
       pe.push(Math.abs(values[o] - values[o + 2]));
     }
     expect(forecast(pts).weight).toBeCloseTo(fadeWeight(me, pe), 12);
+  });
+});
+
+describe('the backtest fits each origin on the rows up to it alone, as the engine then would', () => {
+  // a return series and a change series, each with gaps of 3 and 5 buckets (no step across one), 1 and 3 steps out
+  const gaps = (pts) => pts.filter((_, k) => !(k >= 60 && k < 63) && !(k >= 100 && k < 105));
+  const series = { returns: arPrices(130, 0.3, 0.02, 53), changes: arPrices(130, 0.3, 0.02, 59).map((x) => x - 100) };
+  test.each([['returns', 1], ['returns', 3], ['changes', 1], ['changes', 3]])('%s, %i steps out', (kind, n) => {
+    const pts = gaps(grid(series[kind]));
+    const bucket = pts.map((p) => Math.floor(p.ts / STEP_S));
+    const o = { horizon: n * STEP_S };
+    const f = explainForecast(pts, o);
+    expect(f.model).toBe(kind === 'returns' ? 'bar1' : 'bar1d');
+    const error = kind === 'returns' ? (x, a) => Math.abs(x - a) / a : (x, a) => Math.abs(x - a);
+    const me = [];
+    const pe = [];
+    const L = pts.length - 1;
+    for (let i = Math.max(2, L - n + 1 - HOLDOUT); i + n <= L; i++) {
+      if (bucket[i + n] - bucket[i] !== n) continue;
+      const g = forecast(pts.slice(0, i + 1), { ...o, weight: 1 }); // the engine as it was at the origin
+      me.push(error(g.value, pts[i + n].value));
+      pe.push(error(pts[i].value, pts[i + n].value));
+    }
+    expect(me.length).toBeGreaterThanOrEqual(MIN_SAMPLES);
+    expect(f.tests).toBe(me.length);
+    expect(f.score).toBeCloseTo(median(me), 12);
+    expect(f.persist).toBe(median(pe));
+    expect(f.weight).toBeCloseTo(fadeWeight(me, pe), 12);
   });
 });
 
