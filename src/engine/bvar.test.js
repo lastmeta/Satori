@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
-import { forecast, fadeWeight, STEP_S, LAMBDA1, HOLDOUT } from './index.js';
+import { forecast, explainForecast, fadeWeight, median, STEP_S, LAMBDA1, HOLDOUT, MIN_SAMPLES } from './index.js';
 import {
   prepare, rowsOf, sums, addRow, fitSums, iterateVar, priorVariances, solveSym, backtestOf, errorsAt, forecastSpec, influence,
 } from './bvar.js';
@@ -179,6 +179,76 @@ describe('the model on series', () => {
     const [q1] = iterateVar(fit.coef, [T.lag, 0], [0.5, 0.5]).map((x) => x[0]);
     expect(b.t1).toBeCloseTo(T.last * (1 + q1 * b.weight), 9);
     expect(a.t1).not.toBe(b.t1);
+  });
+});
+
+describe('a horizon of n steps, as bar1 takes one (Prevu AI\'s path forecasts each series step by step)', () => {
+  test('iterateVar runs n steps; its first two are the two-step run\'s', () => {
+    const coef = [[0.3, 0.6], [-0.2, 0.1]];
+    const two = iterateVar(coef, [0.02, -0.04], [0.5, 0.5]);
+    const five = iterateVar(coef, [0.02, -0.04], [0.5, 0.5], 5);
+    expect(five).toHaveLength(5);
+    expect(five.slice(0, 2)).toEqual(two);
+    five.slice(1).forEach((x, s) => x.forEach((xj, j) => expect(xj).toBeCloseTo(coef[j][0] * five[s][0] + coef[j][1] * five[s][1], 15)));
+  });
+
+  test('with no companions it is bar1 at any horizon: the same origins, fade, score and value', () => {
+    for (const c of bar1Parity.cases.filter((x) => x.expected.model === 'bar1')) {
+      const points = c.points.map(([ts, value]) => ({ ts, value }));
+      const T = prepare(points);
+      const fit = fitSums(sumsOf(rowsOf([T]), 1), LAMBDA1, 1);
+      for (const n of [1, 3, 5]) {
+        const f = explainForecast(points, { horizon: n * STEP_S });
+        const bt = backtestOf(T, HOLDOUT, n);
+        expect(bt.n).toBe(n);
+        expect(bt.origins.length).toBe(f.tests);
+        if (f.tests >= MIN_SAMPLES) {
+          expect(median(bt.base)).toBeCloseTo(f.score, 12);
+          expect(median(bt.persist)).toBeCloseTo(f.persist, 12);
+        } else expect(f.score).toBeNull();
+        const w = fadeWeight(bt.base, bt.persist);
+        expect(w).toBeCloseTo(f.weight, 12);
+        const x = T.m.path(...iterateVar(fit.coef, [T.lag], [T.cap], Math.max(n, 2)).map((s) => s[0]));
+        expect(T.m.apply(T.last, x[n - 1], w)).toBeCloseTo(f.value, 9);
+      }
+    }
+  });
+
+  test('at n steps: origins scored against the value n buckets on, each fit on the rows up to it; value the VAR n steps on, faded by them', () => {
+    const { target, comp } = leader(200, 0.6, 21);
+    const T = prepare(grid(target));
+    const C = prepare(grid(comp));
+    const spec = { lambda1: 0.5, lambda2: 1 };
+    const n = 4;
+    const bt = backtestOf(T, HOLDOUT, n);
+    expect(bt.origins).toHaveLength(HOLDOUT);
+    bt.origins.forEach((o) => expect(o.actual).toBe(target[o.k - T.b[0] + n]));
+    const { errors, acc } = errorsAt([T, C], spec, bt);
+    bt.origins.forEach((o, i) => {
+      const fit = fitSums(sumsOf(rowsOf([T, C]).filter((r) => r.k <= o.k), 2), spec.lambda1, spec.lambda2);
+      const q = iterateVar(fit.coef, [T.r(o.k), C.r(o.k)], [T.capAt(o.k), C.capAt(o.k)], n).map((s) => s[0]);
+      expect(errors[i]).toBeCloseTo(T.m.error(T.m.raw(o.v, T.m.path(...q)[n - 1]), o.actual), 12);
+    });
+    const f = forecastSpec(T, [C], spec, acc, errors, bt.persist, n);
+    const fit = fitSums(acc, spec.lambda1, spec.lambda2);
+    const x = T.m.path(...iterateVar(fit.coef, [T.lag, C.lag], [T.cap, C.cap], n).map((s) => s[0]));
+    const w = fadeWeight(errors, bt.persist);
+    expect(f).toMatchObject({ model: 'bvar', horizon: n * STEP_S, weight: w, rows: acc.N });
+    expect(f.t1).toBeCloseTo(T.m.apply(T.last, x[0], w), 12);
+    expect(f.t2).toBeCloseTo(T.m.apply(T.last, x[1], w), 12);
+    expect(f.value).toBeCloseTo(T.m.apply(T.last, x[n - 1], w), 12);
+    expect(f.value).not.toBeCloseTo(f.t2, 6);
+  });
+
+  test('at two steps, as given or by default, it is today\'s', () => {
+    const { target, comp } = leader(120, 0.5, 22);
+    const T = prepare(grid(target));
+    const C = prepare(grid(comp));
+    const spec = { lambda1: 0.2, lambda2: 0.5 };
+    expect(backtestOf(T, HOLDOUT, 2)).toEqual(backtestOf(T));
+    const bt = backtestOf(T);
+    const { errors, acc } = errorsAt([T, C], spec, bt);
+    expect(forecastSpec(T, [C], spec, acc, errors, bt.persist, 2)).toEqual(forecastSpec(T, [C], spec, acc, errors, bt.persist));
   });
 });
 

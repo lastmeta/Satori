@@ -248,10 +248,12 @@ A Bayesian VAR(1) over [target, companions] on the 12 h UTC buckets
    takes it (the newest value against the newest one ≥ 6 h older, 0 if more
    than 24 h older; `NC/pool.py:869-900`); a companion whose newest
    observation is more than a step older than the target's gets 0. Iterate
-   two steps over all equations (`NC/bvar.py:316-339`): each predicted step
+   two steps over all equations, n for a horizon of n steps
+   ([below](#the-step-and-the-horizon); `NC/bvar.py:316-339`): each predicted step
    is the next lag, non-finite → 0, clamped as `bar1` clamps (±50 % for
-   returns, ± the largest change seen for changes). The target's two steps
-   give t1 (12 h) and t2 (24 h), turned back into values by its transform.
+   returns, ± the largest change seen for changes). The target's steps
+   give t1 (12 h), t2 (24 h) and `value` (n steps on; t2 by default),
+   turned back into values by its transform.
 7. **Fade** toward persistence as `bar1`: the weight from the spec's own
    rolling backtest (below).
 
@@ -263,11 +265,12 @@ to `naive`. The prediction's `model` says which: `bvar`, `bar1`, `bar1d` or
 ### The backtest: score and fade
 
 On the target's own buckets, the same origins as `bar1`'s backtest: of the
-last 28 bucket positions, those whose buckets o, o + 1, o + 2 are back to
-back and which have the 6 target pairs `bar1` needs up to o. At each origin
-the spec is fit on the rows up to bucket o only, iterated from the returns
-at o, each step clamped by the largest step up to o, and its unfaded t2
-scored against the value at o + 2 (24 h later): relative error |x − a|/a,
+last 28 bucket positions, those whose buckets o … o + n (n steps to the
+horizon, 2 by default) are back to back and which have the 6 target pairs
+`bar1` needs up to o. At each origin
+the spec is fit on the rows up to bucket o only, iterated n steps from the returns
+at o, each step clamped by the largest step up to o, and its unfaded forecast
+scored against the value at o + n (24 h later by default): relative error |x − a|/a,
 absolute for a target on changes. Where the spec can't fit at an origin,
 `bar1`'s forecast there is scored instead (what the live neuron would have
 sent).
@@ -280,7 +283,7 @@ model, one error unit (absolute) throughout. A companion whose first value
 ≤ 0 came after an origin was still on returns there, so at that origin the
 spec can't be fit as it is now and `bar1`'s error stands in. `bar1`'s own
 backtest does the same. So each scored forecast uses nothing after its
-origin except the actual at o + 2 (tested: a late zero, a late large change
+origin except the actual at o + n (tested: a late zero, a late large change
 for the clamp, and every series changed after an origin's actual). What a
 late value ≤ 0 does change is which origins are scored. (Before the review,
 the transform was the whole series', so a late zero turned earlier origins'
@@ -378,8 +381,10 @@ polls every ~11 h and predicts two of those steps, about 24 h.
 | Base daily batch | horizon / n, n = max(1, floor(horizon / max(12 h, cadence))) | max(24 h, cadence) | UP/DOWN from `value`: an hourly stream in two 12 h steps, the daily default stream in one 24 h step ([base.md](base.md)) |
 
 With the default horizon the numbers are the ones before the rule (the
-namaste_club parity cases are unchanged). `bvar` is central's, so it keeps
-two 12 h steps.
+namaste_club parity cases are unchanged). `bvar` takes a horizon the same
+way (`explainModel({ ..., horizon })`: its backtest and fade at n steps;
+tested: with no companions it is `bar1` at any horizon); central's poll keeps
+the default, two 12 h steps.
 
 ## What the Models tab reads
 
@@ -412,8 +417,9 @@ poll's numbers again).
   [training pass](models.md#the-training-pass) uses it for every spec whose
   stored fit is missing or stale; the poll stores each spec with the
   `fit_key` of the data it fit (migration 12).
-- `explainModel({ target, spec, histories })` (`evolve.js`): the stored
-  champion refit on its stored history, as the poll fit it (no proposal):
+- `explainModel({ target, spec, histories, horizon })` (`evolve.js`): the stored
+  champion refit on its stored history, as the poll fit it (no proposal), `value`
+  `horizon` ahead (two steps by default):
   bvar with `inputs`, `influence`, `coef` (the target's equation), `rows`,
   `tests`, `score`, `persist`; else `explainForecast` on the stream alone
   (`influence` [1]).

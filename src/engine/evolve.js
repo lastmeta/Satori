@@ -7,12 +7,15 @@
 //   runModelsAsync({ …, onProgress }): the same, with the page's turns between targets (the poll's)
 //   fitter({ histories })(target, spec) → { model, score, persist, influence }: a stored champion scored again on the
 //     stored history as the poll scored it, nothing about the spec changed (the training pass's, src/neuron/train.js)
-//   explainModel({ target, spec, histories }) → the stored spec's forecast with its fit and backtest (the Models tab's)
+//   explainModel({ target, spec, histories, horizon }) → the stored spec's forecast with its fit and backtest (the Models
+//     tab's); horizon: how far ahead `value` is, two steps by default (Prevu AI asks each step of its path)
 // A spec may choose the single-stream AR instead ({ companions: [], algorithm: 'bar1', λ's kept }): a Retrain can pick
 // it (./retrain.js); repair leaves it alone and the poll's only proposal for it is to add a companion back.
 import { sha256 } from '@noble/hashes/sha2';
 import { utf8ToBytes } from '@noble/hashes/utils';
-import { STEP_S, MIN_EXTRA_ROWS, MIN_SAMPLES, HOLDOUT, forecast as bar1, explainForecast, median } from './index.js';
+import {
+  STEP_S, MIN_EXTRA_ROWS, MIN_SAMPLES, HOLDOUT, HORIZON_STEPS, forecast as bar1, explainForecast, median, horizonSteps,
+} from './index.js';
 import { prepare, backtestOf, errorsAt, forecastSpec, fitSums, influence, inPool } from './bvar.js';
 
 export const LAMBDA1_GRID = [0.05, 0.1, 0.2, 0.5]; // namaste_club's tuner (models.py:589)
@@ -239,18 +242,20 @@ export function poolFor(target, T, histories, series) {
  * docs/design/models.md): the forecast (bvar, else bar1 on the stream alone, else naive), with `inputs`
  * ([target, ...companions], or [target]), each one's `influence` (bvar: its share, influence(); else the stream's
  * own 1), `coef` (the target's equation, bvar), `rows`, `tests`, `score` and `persist` (the backtest's medians, as
- * runModels stores them). No proposal: nothing is changed. null without history.
+ * runModels stores them). `horizon`: how far ahead `value` is (n = horizonSteps(step, horizon) steps, as bar1's), its
+ * backtest scored n steps out. No proposal: nothing is changed. null without history.
  */
-export function explainModel({ target, spec, histories, step = STEP_S, window = HOLDOUT }) {
+export function explainModel({ target, spec, histories, step = STEP_S, window = HOLDOUT, horizon = HORIZON_STEPS * step }) {
+  const n = horizonSteps(step, horizon);
   const points = histories.get(target);
   const T = points?.length ? prepare(points, step) : null;
   if (!T) return null;
   const C = (spec?.companions ?? []).map((u) => (histories.get(u)?.length ? prepare(histories.get(u), step) : null));
   if (C.length && C.every(Boolean)) {
-    const bt = backtestOf(T, window);
+    const bt = backtestOf(T, window, n);
     const { errors, acc } = errorsAt([T, ...C], spec, bt);
     const recent = (xs) => xs.filter((_, i) => bt.origins[i].recent);
-    const f = forecastSpec(T, C, spec, acc, recent(errors), recent(bt.persist));
+    const f = forecastSpec(T, C, spec, acc, recent(errors), recent(bt.persist), n);
     if (f) {
       const fit = fitSums(acc, spec.lambda1, spec.lambda2);
       const scored = bt.origins.length >= MIN_SAMPLES;
@@ -258,5 +263,5 @@ export function explainModel({ target, spec, histories, step = STEP_S, window = 
         tests: errors.length, score: scored ? median(errors) : null, persist: scored ? median(bt.persist) : null };
     }
   }
-  return { ...explainForecast(points, { step }), inputs: [target], influence: [1] };
+  return { ...explainForecast(points, { step, horizon }), inputs: [target], influence: [1] };
 }

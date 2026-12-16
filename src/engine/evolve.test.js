@@ -1,10 +1,10 @@
 import { describe, expect, test } from 'vitest';
-import { forecast, explainForecast, STEP_S, MIN_SAMPLES } from './index.js';
+import { forecast, explainForecast, STEP_S, MIN_SAMPLES, HOLDOUT } from './index.js';
 import {
   seeded, drawSpec, mutate, repair, accepts, runModels, runModelsAsync, explainModel, fitter, isAlone, LAMBDA1_GRID, LAMBDA2_GRID,
   MAX_COMPANIONS, MARGIN,
 } from './evolve.js';
-import { prepare, inPool, backtestOf, RECENT_BUCKETS } from './bvar.js';
+import { prepare, inPool, backtestOf, errorsAt, forecastSpec, RECENT_BUCKETS } from './bvar.js';
 
 const T0 = Date.UTC(2026, 8, 1) / 1000;
 const grid = (values, start = 0) => values.map((value, k) => ({ ts: T0 + (start + k + 1) * STEP_S - 1, value }));
@@ -357,6 +357,26 @@ describe('what the Models tab reads: the stored quality and influence, and expla
         inputs: [target, ...row.spec.companions], influence: row.influence, tests: 28 });
       expect(x.coef).toHaveLength(x.inputs.length);
     }
+  });
+
+  test('explainModel at a horizon: bvar\'s value n steps on, faded and scored by the n-step backtest; bar1 alone takes it too', () => {
+    const histories = historiesOf(prices, 200);
+    const spec = { companions: ['lead', 'n1'], lambda1: 0.5, lambda2: 1 };
+    const today = explainModel({ target: 'gold', spec, histories });
+    expect(explainModel({ target: 'gold', spec, histories, horizon: 2 * STEP_S })).toEqual(today);
+    const n = 3;
+    const x = explainModel({ target: 'gold', spec, histories, horizon: n * STEP_S });
+    const T = prepare(histories.get('gold'));
+    const C = spec.companions.map((u) => prepare(histories.get(u)));
+    const bt = backtestOf(T, HOLDOUT, n);
+    const { errors, acc } = errorsAt([T, ...C], spec, bt);
+    expect(x).toEqual({ ...forecastSpec(T, C, spec, acc, errors, bt.persist, n), inputs: ['gold', ...spec.companions],
+      influence: today.influence, coef: today.coef, tests: HOLDOUT, score: median(errors), persist: median(bt.persist) });
+    expect(x).toMatchObject({ model: 'bvar', horizon: n * STEP_S });
+    expect(x.value).not.toBe(today.value);
+    const alone = { companions: [], algorithm: 'bar1', lambda1: 0.2, lambda2: 1 };
+    expect(explainModel({ target: 'n2', spec: alone, histories, horizon: n * STEP_S }))
+      .toEqual({ ...explainForecast(histories.get('n2'), { horizon: n * STEP_S }), inputs: ['n2'], influence: [1] });
   });
 
   test('fitter (the training pass): each stored champion scored on the stored history exactly as the poll scored it; the spec untouched', () => {

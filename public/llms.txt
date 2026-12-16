@@ -1828,7 +1828,7 @@ build step beyond Vite, MIT licensed.
   and fallbacks, `influence()`; `evolve.js`: `runModels({ fresh, histories, specs, seed })`,
   each target's alias-seeded spec, one mutation per poll, the forecasts;
   `explainForecast` and `explainModel`: the same with what the Models tab
-  shows; `retrain.js`: Retrain's search (a hill-climb on the older backtest
+  shows, each at any `horizon` as `forecast()`; `retrain.js`: Retrain's search (a hill-climb on the older backtest
   origins, one look at the last two weeks).
 - `src/nostr/`: NIP-01 events, their verification and the Nostr key over
   `@noble/curves` (`event.js`), Satori's events and parsing (`satori.js`),

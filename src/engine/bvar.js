@@ -3,9 +3,9 @@
 // namaste_club's bvar.py, on 12 h UTC buckets. Pure functions.
 //
 //   const T = prepare(points)                         // a series on the grid
-//   const bt = backtestOf(T)                          // the target's origins, bar1's and persistence's errors
-//   const { errors, acc } = errorsAt([T, ...C], spec, bt)   // the spec's unfaded t2 error at each origin (bar1 where it can't fit)
-//   forecastSpec(T, C, spec, acc, errors, bt.persist) // { model: 'bvar', t1, t2, value, horizon, phi, weight, rows } | null
+//   const bt = backtestOf(T, window, n)               // the target's origins n steps out (2 by default), bar1's and persistence's errors
+//   const { errors, acc } = errorsAt([T, ...C], spec, bt)   // the spec's unfaded n-step error at each origin (bar1 where it can't fit)
+//   forecastSpec(T, C, spec, acc, errors, bt.persist, n) // { model: 'bvar', t1, t2, value (n steps on), horizon, phi, weight, rows } | null
 //   influence(fitSums(acc, λ1, λ2), acc)              // each series' share of the target's forecast (the Models tab's)
 import {
   STEP_S, LAMBDA1, SIGMA2_FLOOR, MIN_EXTRA_ROWS, HORIZON_STEPS, MAX_STEP_RETURN, HOLDOUT,
@@ -211,45 +211,45 @@ export function influence(fit, acc) {
   return total > 0 && Number.isFinite(total) ? effect.map((x) => x / total) : effect.map((_, k) => (k ? 0 : 1));
 }
 
-/** Iterate the VAR two steps from the lags (bvar.py:316-339), each step clamped per series: [step 1, step 2] of every series. */
-export function iterateVar(coef, lag, caps) {
+/** Iterate the VAR n steps from the lags (bvar.py:316-339), each step clamped per series: [step 1, …, step n] of every series. */
+export function iterateVar(coef, lag, caps, n = HORIZON_STEPS) {
   let x = lag;
   const out = [];
-  for (let s = 0; s < HORIZON_STEPS; s++) {
+  for (let s = 0; s < n; s++) {
     x = coef.map((c, j) => clamp(finiteOr0(c.reduce((acc, cjk, k) => acc + cjk * x[k], 0)), -caps[j], caps[j]));
     out.push(x);
   }
   return out;
 }
 
-/** The target's two steps. */
-const targetSteps = (fit, lag, caps) => iterateVar(fit.coef, lag, caps).map((x) => x[0]);
+/** The target's n steps. */
+const targetSteps = (fit, lag, caps, n) => iterateVar(fit.coef, lag, caps, n).map((x) => x[0]);
 
 /**
- * The target's backtest origins, as bar1's (index.js backtestWeight): of the last
- * `window` bucket positions (HOLDOUT, as bar1), those with buckets o..o+2 back to
- * back and bar1's 6 pairs up to o. With bar1's unfaded t2 error (the fallback)
- * and persistence's at each.
+ * The target's backtest origins n steps out, as bar1's (index.js backtest): of the
+ * last `window` bucket positions (HOLDOUT, as bar1), those with buckets o..o+n back
+ * to back and bar1's 6 pairs up to o, each scored against v[o+n]. With bar1's
+ * unfaded n-step error (the fallback) and persistence's at each.
  */
-export function backtestOf(T, window = HOLDOUT) {
+export function backtestOf(T, window = HOLDOUT, n = HORIZON_STEPS) {
   const { b, v, m } = T;
   const L = b.length - 1;
   const origins = [];
-  const first = Math.max(2, L - 1 - window);
+  const first = Math.max(2, L - n + 1 - window);
   let pairs = 0;
-  for (let o = 0; o + 2 <= L; o++) {
+  for (let o = 0; o + n <= L; o++) {
     if (T.pair(b[o])) pairs++;
     // origins from the first value ≤ 0 on, for a change series: before it the stream was on returns
-    if (o < first || b[o + 2] - b[o] !== 2 || pairs < 1 + MIN_EXTRA_ROWS || b[o] < T.since) continue;
-    origins.push({ k: b[o], v: v[o], actual: v[o + 2], recent: o >= L - 1 - HOLDOUT });
+    if (o < first || b[o + n] - b[o] !== n || pairs < 1 + MIN_EXTRA_ROWS || b[o] < T.since) continue;
+    origins.push({ k: b[o], v: v[o], actual: v[o + n], recent: o >= L - n + 1 - HOLDOUT });
   }
-  const bt = { origins, persist: origins.map((o) => m.error(o.v, o.actual)) };
+  const bt = { n, origins, persist: origins.map((o) => m.error(o.v, o.actual)) };
   bt.base = errorsAt([T], { lambda1: LAMBDA1, lambda2: 1 }, bt).errors;
   return bt;
 }
 
 /**
- * The unfaded t2 error at each origin of [T, ...companions] with the spec's λ's,
+ * The unfaded error n steps out (the backtest's n) at each origin of [T, ...companions] with the spec's λ's,
  * fit on the rows up to the origin only (bar1's error where it can't fit), and
  * the sums of all the rows, for the live fit.
  * @returns {{errors: number[], acc: object}}
@@ -265,8 +265,8 @@ export function errorsAt(S, { lambda1, lambda2 }, bt) {
     // a companion still on returns at this origin (its first value ≤ 0 came later) can't be read as it is now
     const fit = S.some((s) => origin.k < s.since) ? null : fitSums(acc, lambda1, lambda2);
     if (!fit) return bt.base[errors.length];
-    const [q1, q2] = targetSteps(fit, S.map((s) => finiteOr0(s.r(origin.k))), S.map((s) => s.capAt(origin.k)));
-    return T.m.error(T.m.raw(origin.v, T.m.path(q1, q2)[1]), origin.actual);
+    const q = targetSteps(fit, S.map((s) => finiteOr0(s.r(origin.k))), S.map((s) => s.capAt(origin.k)), bt.n);
+    return T.m.error(T.m.raw(origin.v, T.m.path(...q)[bt.n - 1]), origin.actual);
   };
   for (const k of T.b) {
     while (o < bt.origins.length && bt.origins[o].k < k) errors.push(score(bt.origins[o++]));
@@ -282,20 +282,20 @@ export function errorsAt(S, { lambda1, lambda2 }, bt) {
 }
 
 /**
- * The live forecast of a spec from the sums of all its rows (errorsAt's),
- * faded by its backtest errors. null when it can't fit (the caller falls back to bar1).
+ * The live forecast of a spec from the sums of all its rows (errorsAt's), `value` n steps
+ * on (t1, t2 one and two), faded by its n-step backtest errors. null when it can't fit
+ * (the caller falls back to bar1).
  */
-export function forecastSpec(T, C, { lambda1, lambda2 }, acc, errors, persist) {
+export function forecastSpec(T, C, { lambda1, lambda2 }, acc, errors, persist, n = HORIZON_STEPS) {
   if (!C.length || C.some((c) => !c) || !acc) return null;
   const S = [T, ...C];
   const fit = fitSums(acc, lambda1, lambda2);
   if (!fit) return null;
   // a companion whose newest observation is more than a step older than the target's: its step is stale
   const lag = S.map((s, i) => (i && s.lastTs < T.lastTs - T.step ? 0 : s.lag));
-  const [x1, x2] = T.m.path(...targetSteps(fit, lag, S.map((s) => s.cap)));
+  const x = T.m.path(...targetSteps(fit, lag, S.map((s) => s.cap), Math.max(n, HORIZON_STEPS)));
   const weight = fadeWeight(errors, persist);
-  const t2 = T.m.apply(T.last, x2, weight);
-  // central's horizon: two 12 h steps, 24 h (docs/design/engine.md#the-step-and-the-horizon)
-  return { model: 'bvar', t1: T.m.apply(T.last, x1, weight), t2, value: t2, horizon: HORIZON_STEPS * T.step,
-    phi: fit.coef[0][0], weight, rows: acc.N };
+  const [t1, t2, value] = [x[0], x[1], x[n - 1]].map((d) => T.m.apply(T.last, d, weight));
+  // central's horizon is the default: two 12 h steps, 24 h (docs/design/engine.md#the-step-and-the-horizon)
+  return { model: 'bvar', t1, t2, value, horizon: n * T.step, phi: fit.coef[0][0], weight, rows: acc.N };
 }
