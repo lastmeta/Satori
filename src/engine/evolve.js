@@ -248,10 +248,11 @@ export function poolFor(target, T, histories, series) {
 export function explainModel({ target, spec, histories, step = STEP_S, window = HOLDOUT, horizon = HORIZON_STEPS * step }) {
   const n = horizonSteps(step, horizon);
   const points = histories.get(target);
-  const T = points?.length ? prepare(points, step) : null;
-  if (!T) return null;
+  if (!points?.length) return null;
   const C = (spec?.companions ?? []).map((u) => (histories.get(u)?.length ? prepare(histories.get(u), step) : null));
-  if (C.length && C.every(Boolean)) {
+  if (C.length && C.every(Boolean)) { // the target on the grid only for bvar: bar1 alone grids it itself
+    const T = prepare(points, step);
+    if (!T) return null;
     const bt = backtestOf(T, window, n);
     const { errors, acc } = errorsAt([T, ...C], spec, bt);
     const recent = (xs) => xs.filter((_, i) => bt.origins[i].recent);
@@ -263,5 +264,6 @@ export function explainModel({ target, spec, histories, step = STEP_S, window = 
         tests: errors.length, score: scored ? median(errors) : null, persist: scored ? median(bt.persist) : null };
     }
   }
-  return { ...explainForecast(points, { step, horizon }), inputs: [target], influence: [1] };
+  const x = explainForecast(points, { step, horizon });
+  return x && { ...x, inputs: [target], influence: [1] }; // null without a finite point, as prepare's
 }

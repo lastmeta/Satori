@@ -402,5 +402,9 @@ describe('what the Models tab reads: the stored quality and influence, and expla
     expect(x).toMatchObject({ ...explainForecast(histories.get('n2')), inputs: ['n2'], influence: [1] });
     expect(explainModel({ target: 'n2', spec: null, histories })).toMatchObject({ model: 'bar1', inputs: ['n2'], influence: [1] });
     expect(explainModel({ target: 'gone', spec: null, histories })).toBeNull();
+    const nan = new Map([['n2', [{ ts: 1, value: NaN }]], ['gold', grid(prices.n2)]]);
+    for (const spec of [null, { companions: ['gold'], lambda1: 0.2, lambda2: 0.5 }]) {
+      expect(explainModel({ target: 'n2', spec, histories: nan })).toBeNull(); // no finite point
+    }
   });
 });
