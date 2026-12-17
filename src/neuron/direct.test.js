@@ -16,19 +16,22 @@ const ICE = { ice_servers: [{ urls: ['stun:stun.test'] }], ttl: 3600 };
 let clock;
 let rtc;
 
-/** Two apps over one fake set of relays: what one publishes the other's onSignal gets (when the bus is on). */
-function pair({ iceB = () => ICE, iceA = () => ICE, limitsB = {} } = {}) {
+/** Two apps over one fake set of relays: what one publishes the other's onSignal gets (when the bus is on). A link that
+ * comes up has 4 s for the answer and the open (on a loaded box the first signing and encryption alone took over 300 ms);
+ * a test that waits for a dial to time out gives `limitsA: SHORT`. */
+const SHORT = { answerMs: 300 };
+function pair({ iceB = () => ICE, iceA = () => ICE, limitsA = {}, limitsB = {} } = {}) {
   const bus = { on: true, sent: [] };
   const mk = (secret, pubkey, ice, other, limits = {}) => {
     const d = createDirect({ key: { secret, pubkey }, central: () => ({ ice: vi.fn(async () => ice()) }), RTCPeerConnection: rtc.RTCPeerConnection,
-      now: () => clock, ...limits, gatherMs: 50, answerMs: 300, openMs: 300, publish: async (ev) => {
+      now: () => clock, gatherMs: 50, answerMs: 4000, openMs: 4000, ...limits, publish: async (ev) => {
         bus.sent.push(ev);
         if (bus.on) setTimeout(() => other().onSignal(ev), 0);
         return 1;
       } });
     return d;
   };
-  const a = mk(secretA, A, iceA, () => b);
+  const a = mk(secretA, A, iceA, () => b, limitsA);
   const b = mk(secretB, B, iceB, () => a, limitsB);
   return { a, b, bus };
 }
@@ -107,16 +110,16 @@ describe('setup through the relays', () => {
     expect(bus.sent).toEqual([]);
   });
   test('an answer that never comes: the dial fails and its connection is closed', async () => {
-    const { a, bus } = pair();
+    const { a, bus } = pair({ limitsA: SHORT });
     bus.on = false;
     await expect(a.dial(B)).rejects.toThrow(/answer/i);
     expect(rtc.made[0].closed).toBe(true);
   });
   test('a bad answer is ignored: another sender\'s with the right session, a wrong session, not for us, not signed, stale', async () => {
-    const { a, bus } = pair();
+    const { a, bus } = pair({ limitsA: { answerMs: 1500 } }); // the bad answers all reach it before it times out
     bus.on = false;
     const p = a.dial(B).catch((e) => e);
-    await tick(80);
+    await vi.waitFor(() => expect(bus.sent).toHaveLength(1));
     const o = JSON.parse(await nip04Decrypt(secretB, A, bus.sent[0].content));
     const other = generateNostrSecret();
     const answer = async (secret, sid, at = clock, to = A, from = B) => signEvent({ created_at: at, kind: KIND.SIGNAL, tags: [['p', to]],
@@ -133,9 +136,9 @@ describe('setup through the relays', () => {
     await p; // times out
   });
   test('an offer is bounded per sender, and incoming links at the cap', async () => {
-    const { a, bus } = pair({ limitsB: { offersPer: 2 } });
+    const { a, bus } = pair({ limitsA: SHORT, limitsB: { offersPer: 2 } });
     for (let i = 0; i < 4; i++) await a.dial(B).catch(() => {});
-    expect(bus.sent.filter((e) => e.pubkey === B)).toHaveLength(2); // two answered, the rest dropped
+    await vi.waitFor(() => expect(bus.sent.filter((e) => e.pubkey === B)).toHaveLength(2)); // two answered, the rest dropped
     const small = pair({ limitsB: { maxIn: 1 } });
     await small.a.dial(B);
     const third = generateNostrSecret();
