@@ -280,7 +280,9 @@ can charge" doesn't work.
    question (owner, 2026-10-25).
 6. **Step 0 now**, while the other relay fixes wait. Done.
 
-## Direct links between neurons (later)
+## Direct links between neurons
+
+Built in the app (`src/neuron/direct.js`; llms.txt, "Direct links"); Lite has none yet.
 
 For the intent's direct layer: browsers can't open raw UDP sockets, so
 plain UDP hole punching would leave browser neurons out. **WebRTC data
@@ -288,8 +290,8 @@ channels** are UDP hole punching, standardized: ICE with STUN, a TURN relay
 for networks that can't be punched through, and encryption built in. They
 run in every browser and in Python (aiortc), Go (pion) and C++
 (libdatachannel). The rendezvous a hole punch needs can be the Satori
-Network themselves: the offer, answer and candidates travel as encrypted
-Nostr events, so no new server is needed beyond STUN and a fallback TURN.
+Network themselves: the offer and the answer, each with its candidates in
+its SDP, travel as encrypted Nostr events, so no new server is needed beyond STUN and a fallback TURN.
 
 ## Sources
 

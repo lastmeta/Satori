@@ -116,7 +116,8 @@ One `aggregate3` call to Multicall3 (`src/chain/index.js`, `status()`), plus
 | `rewards.predictionDelegateInfo(alias)` | the alias's incoming power (BP:243-248) |
 | `rewards.effectivePredictorFee(alias)` | 10 % until set to 0 (`C/SatoriRewards.sol:119-143`) |
 | `hub.allowedDelegator(alias)` | the one wallet that may stake with the alias (`C/next/SatoriHub.sol:813-819,1007`) |
-| `rewards.getPredictionPower(alias)` | what of the alias's power counts this round |
+| `rewards.getPredictionPower(alias)` | what counts this round: the alias's own SATORI and the stake that counts already |
+| `engine.stillBalance(alias)`, `rewards.unclaimedRewards(alias)` | the alias's own SATORI (`alias.own`), so what counts of the stake is the prediction power less it |
 | (the alias's power and `allowedDelegator`, the wallet's SATORI, above) | whether the stake is booked right: `wallet.inSync` ([below](#staking-out-of-sync-the-token-hook-bug)) |
 | `token.getCurrentRound()`, `getCurrentBlockTimestamp()` | the round (`block.timestamp / 86400`, `C/next/SatoriToken.sol:329-331`) and chain time |
 | `lens.getTotalClaimableRewards(wallet)` | on-chain rewards (`C/SatoriRewardsLens.sol:319-324`) |
@@ -132,8 +133,8 @@ and since 2026-12-05 the token's controller is fixed for good to
 `SatoriController` (`C/next/SatoriController.sol`), which can set no lock. A
 staked wallet sends its SATORI at any time and the alias's power follows. A
 wallet's first stake counts from the next round, and so does SATORI a staked
-wallet receives: while less counts this round than is staked, the Staking
-line ends "· counts from the next round".
+wallet receives: while less of the stake counts this round (the prediction power
+less the alias's own SATORI) than is staked, the Staking line ends "· counts from the next round".
 
 ## Stake with this app (Unlock)
 

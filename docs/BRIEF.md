@@ -154,7 +154,6 @@ What the owner asked for: a data-stream marketplace on the Satori Network and th
 - deeper engine work: deep Retrain search, direction modelling, more data and algorithms;
 - central's real-world score shown next to the backtest;
 - bounties;
-- stream roles and pins;
-- direct links between neurons (WebRTC, with the relays as the rendezvous).
+- stream roles and pins.
 
 **5. Open questions:** see `docs/inbox/QUESTIONS.md` (D6 interim rewards upgrade, key derivation for new neurons).
