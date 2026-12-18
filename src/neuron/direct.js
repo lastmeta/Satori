@@ -178,7 +178,9 @@ export function createDirect({ key, central, publish = null, RTCPeerConnection =
   }
 
   const reply = (link, msg) => {
-    if (link.channel?.readyState === 'open') link.channel.send(JSON.stringify(msg));
+    if (link.state === 'closed' || link.channel?.readyState !== 'open') return;
+    if (link.channel.bufferedAmount > MAX_BUFFERED) return gone(link); // a peer that does not read: what we queue for it is ours to hold, REQ after REQ
+    link.channel.send(JSON.stringify(msg));
   };
   const gone = (link) => {
     if (incoming.get(link.peer) === link) incoming.delete(link.peer);
