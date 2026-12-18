@@ -39,6 +39,7 @@ export function createDirect({ key, central, publish = null, RTCPeerConnection =
   const pending = new Map(); // sid → { peer, resolve }
   const offers = new Map(); // sender → [when each offer arrived]
   const incoming = new Map(); // sender → { peer, pc, channel, subs: Map, since }
+  const answering = new Map(); // sender → how many of its offers are being answered: each holds a place of maxIn before its link is in `incoming`
   const kept = new Map(); // event id → event: what we published of our own streams, oldest first
 
   const t = () => Math.floor(now());
@@ -139,7 +140,20 @@ export function createDirect({ key, central, publish = null, RTCPeerConnection =
     if (times.length >= offersPer) return;
     offers.set(peer, [...times, now()]);
     if (offers.size > 500) offers.delete(offers.keys().next().value);
-    if ([...incoming.keys()].filter((k) => k !== peer).length >= maxIn) return;
+    const places = new Set([...incoming.keys(), ...answering.keys()]); // a link is in `incoming` only once its gathering is done
+    places.delete(peer);
+    if (places.size >= maxIn) return;
+    answering.set(peer, (answering.get(peer) ?? 0) + 1); // (no await since the check: offers that come at once are counted one by one)
+    try {
+      await answer(peer, m);
+    } finally {
+      const n = answering.get(peer) - 1;
+      if (n) answering.set(peer, n);
+      else answering.delete(peer);
+    }
+  }
+
+  async function answer(peer, m) {
     const servers = await iceServers();
     if (!servers) return;
     const pc = new RTCPeerConnection({ iceServers: servers });
