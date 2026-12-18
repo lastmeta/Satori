@@ -27,6 +27,7 @@ const HEX64 = /^[0-9a-f]{64}$/;
 // What a stranger's link may cost (an offer is free: any key makes one); Lite's direct.py has the same three, from the same reasons.
 export const MAX_MESSAGE = 128 * 1024; // characters a link may send in one message: strfry takes 128 KB. A link that sends more is ended.
 export const MAX_FILTERS = 20; // a REQ's filters: the follower asks a link for its one publisher's (nostr.js follow); past it, CLOSED
+export const ICE_HOLDOFF_S = 60; // after an ask of Central for ice servers fails, none is made for this long (Lite's too)
 export const MAX_BUFFERED = 1024 * 1024; // bytes a link may have queued, unread by a peer that does not read: past it the link is ended
 
 export function createDirect({ key, central, publish = null, RTCPeerConnection = globalThis.RTCPeerConnection, now = () => Date.now() / 1000,
@@ -34,6 +35,8 @@ export function createDirect({ key, central, publish = null, RTCPeerConnection =
   keepMax = 1000, keepPerStream = 50, subsPerLink = 20 }) {
   let send = publish;
   let ice = null; // { servers, at, ttl }
+  let iceFailedAt = null; // when the last ask of Central failed (its answer had no servers, or it threw): the next is ICE_HOLDOFF_S after
+  let asking = null; // the ask that is out, shared by every link that wants the servers meanwhile
   const started = Math.floor(now());
   const seen = new SeenSet(1000);
   const pending = new Map(); // sid → { peer, resolve }
@@ -45,17 +48,27 @@ export function createDirect({ key, central, publish = null, RTCPeerConnection =
   const t = () => Math.floor(now());
   const fresh = (e) => Math.abs(t() - e.created_at) <= skewS;
 
-  /** Central's servers while the last answer is within half its ttl; fetched again after; the old ones while they still hold. */
-  async function iceServers() {
-    if (ice && now() - ice.at < ice.ttl / 2) return ice.servers;
+  /** One ask of Central. A usable answer is kept; anything else (a throw, no servers, no ttl) ends the ask as a failure, and the
+   * minute of the hold-off runs from there. It never rejects. (`asking` is cleared by the caller, after it holds the promise: a
+   * central() that throws at once would end this function before the caller had assigned it.) */
+  async function ask() {
     try {
       const r = await central().ice();
       const servers = Array.isArray(r?.ice_servers) ? r.ice_servers : null;
       const ttl = Number(r?.ttl);
-      if (servers && Number.isFinite(ttl) && ttl > 0) ice = { servers, at: now(), ttl };
+      if (servers && Number.isFinite(ttl) && ttl > 0) { ice = { servers, at: now(), ttl }; return; }
     } catch (err) {
       console.info('[satori] direct links wait for the ice servers:', err?.message ?? err);
     }
+    iceFailedAt = now();
+  }
+
+  /** Central's servers while the last answer is within half its ttl; fetched again after, but not within ICE_HOLDOFF_S of an ask
+   * that failed (a link redials every few seconds, eight of them, and Central's call waits up to 15 s: a Central that is down is
+   * asked about once a minute); the old ones while they still hold. The links that want them together share one ask. */
+  async function iceServers() {
+    if (ice && now() - ice.at < ice.ttl / 2) return ice.servers;
+    if (iceFailedAt === null || now() - iceFailedAt >= ICE_HOLDOFF_S) { asking ??= ask().finally(() => { asking = null; }); await asking; }
     return ice && now() - ice.at < ice.ttl ? ice.servers : null;
   }
 

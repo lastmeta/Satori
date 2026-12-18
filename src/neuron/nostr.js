@@ -37,6 +37,7 @@ export const RELAY_LIST_S = 86_400; // start.py:291
 export const FOLLOW_ID = 'satori-follow'; // client.py:76
 export const DIRECT_ID = 'satori-direct'; // kind 25050 addressed to us: the setup of a direct link (src/neuron/direct.js)
 export const MAX_OUT = 8; // direct links we offer, at most
+export const ICE_RETRY_MS = 60_000; // a link that waits for Central's ice servers is tried again this long after (and up to a quarter more)
 export const MARKET_ID = 'satori-market'; // 34602 and 34603 addressed to us (Lite's personal filter, client.py:1716-1733)
 const PAGE = 500; // strfry's maxFilterLimit (client.py:72-75)
 const MAX_FILTERS = 200; // strfry's maxReqFilterSize
@@ -69,7 +70,7 @@ export function createNostr({ db, key, aliasPubkey, central, defaults, makeRelay
   wallet = () => null, chain = async () => { throw new Error('No Base chain.'); },
   forecast = engineForecast, now = () => Date.now() / 1000, https = globalThis.location?.protocol === 'https:', ws = true,
   onChange = () => {}, onPublished = () => {}, onError = () => {}, onRecords = () => {}, setInterval: si = setInterval,
-  clearInterval: ci = clearInterval, openWaitMs = 10_000, work: progress = createWork() }) {
+  clearInterval: ci = clearInterval, setTimeout: st = setTimeout, clearTimeout: ct = clearTimeout, openWaitMs = 10_000, work: progress = createWork() }) {
   let maxStreams = MAX_STREAMS;
   let userRelays = defaults.relays;
   let centralWrite = defaults.centralWrite;
@@ -207,9 +208,13 @@ export function createNostr({ db, key, aliasPubkey, central, defaults, makeRelay
     }
     await syncLinks();
   }
-  /** A link for each followed publisher that takes them (at most MAX_OUT), closed when nothing followed is theirs. One run at a time. */
+  /** A link for each followed publisher that takes them (at most MAX_OUT), closed when nothing followed is theirs. One run at a time.
+   * A run that has a link to make and no ice servers (Central is down: direct.iceServers asks it once a minute at most) is run again
+   * in a minute (60 s and up to a quarter more, so that apps do not ask in step): the links wait for the servers, not for the hourly pass. */
   let syncing = null;
   let again = false;
+  let iceTimer = null; // the one retry that is waiting
+  let ended = false; // stop() has come: a run in flight sets no retry
   function syncLinks() {
     if (!PeerSocket) return Promise.resolve();
     if (syncing) {
@@ -217,6 +222,7 @@ export function createNostr({ db, key, aliasPubkey, central, defaults, makeRelay
       return syncing;
     }
     syncing = (async () => {
+      let waiting = false;
       do {
         again = false;
         const mine = await followed();
@@ -229,7 +235,9 @@ export function createNostr({ db, key, aliasPubkey, central, defaults, makeRelay
         }
         const have = [...relays.values()].filter((e) => e.peer).length;
         const fresh = [...want].filter((p) => !relays.has(`webrtc:${p}`)).slice(0, Math.max(0, MAX_OUT - have));
-        if (fresh.length && (await direct.iceServers())) {
+        const servers = fresh.length ? await direct.iceServers() : null;
+        waiting = fresh.length > 0 && !servers;
+        if (servers) {
           const list = await filters();
           for (const p of fresh) {
             const url = `webrtc:${p}`;
@@ -244,6 +252,8 @@ export function createNostr({ db, key, aliasPubkey, central, defaults, makeRelay
         }
         onChange();
       } while (again);
+      ct(iceTimer);
+      iceTimer = waiting && !ended ? st(() => { iceTimer = null; background(syncLinks()); }, ICE_RETRY_MS * (1 + 0.25 * Math.random())) : null;
     })().catch(log).finally(() => { syncing = null; });
     return syncing;
   }
@@ -712,6 +722,7 @@ export function createNostr({ db, key, aliasPubkey, central, defaults, makeRelay
   return {
     /** Central's max_streams once (start.py:236-246), the relay settings, then a reconcile and the hourly timer. */
     async start() {
+      ended = false;
       await watch.load(); // the watched streams are followed from the first REQ
       ownInfo.streams = Object.keys(await ownStreams()).length; // our other streams so far
       await market.load(); // and the streams we buy
@@ -730,6 +741,9 @@ export function createNostr({ db, key, aliasPubkey, central, defaults, makeRelay
     stop() {
       ci(timer);
       timer = null;
+      ended = true;
+      ct(iceTimer);
+      iceTimer = null;
       for (const e of relays.values()) e.relay?.close();
       direct?.stop();
       relays = new Map();

@@ -64,12 +64,129 @@ describe('the ice servers', () => {
     fail = true;
     expect(await d.iceServers()).toBeNull();
     fail = false;
+    clock += 60; // the minute after the failure, in which Central is not asked again
     await d.iceServers();
     fail = true;
     clock += 2000; // past half its ttl, within it
     expect(await d.iceServers()).toEqual(ICE.ice_servers);
     clock += 2000; // past it
     expect(await d.iceServers()).toBeNull();
+  });
+  const central = (ice) => createDirect({ key: { secret: secretA, pubkey: A }, central: () => ({ ice }), RTCPeerConnection: rtc.RTCPeerConnection, now: () => clock });
+  test('a central that stays down is asked once a minute, however often the servers are wanted (a link redials every few seconds, eight of them)', async () => {
+    const ice = vi.fn(async () => { throw new Error('central down'); });
+    const d = central(ice);
+    for (let i = 0; i < 30; i++) { // 5 minutes, one want in 10 s
+      expect(await d.iceServers()).toBeNull();
+      clock += 10;
+    }
+    expect(ice).toHaveBeenCalledTimes(5); // at 0, 60, 120, 180 and 240 s
+  });
+  test('the ask a minute after a failed one is made, and the one before it is not', async () => {
+    const ice = vi.fn(async () => { throw new Error('central down'); });
+    const d = central(ice);
+    await d.iceServers();
+    clock += 59.9;
+    await d.iceServers();
+    expect(ice).toHaveBeenCalledTimes(1);
+    clock += 0.1; // 60 s after the failure
+    await d.iceServers();
+    expect(ice).toHaveBeenCalledTimes(2);
+  });
+  test('the minute runs from the failure, not from when the ask began', async () => {
+    const ice = vi.fn(async () => { clock += 30; throw new Error('timed out'); });
+    const d = central(ice);
+    await d.iceServers();
+    clock += 59;
+    await d.iceServers();
+    expect(ice).toHaveBeenCalledTimes(1);
+    clock += 1;
+    await d.iceServers();
+    expect(ice).toHaveBeenCalledTimes(2);
+  });
+  test('while it is held off the last answer is served while it holds, and null after', async () => {
+    let fail = false;
+    const ice = vi.fn(async () => { if (fail) throw new Error('central down'); return ICE; });
+    const d = central(ice);
+    await d.iceServers();
+    fail = true;
+    clock += 2000; // past half its ttl: asked, fails
+    expect(await d.iceServers()).toEqual(ICE.ice_servers);
+    expect(ice).toHaveBeenCalledTimes(2);
+    clock += 30; // held off: no ask, the servers still hold
+    expect(await d.iceServers()).toEqual(ICE.ice_servers);
+    expect(ice).toHaveBeenCalledTimes(2);
+    clock += 1600; // the servers have run out (3630 s of 3600), and the minute is long past: asked again
+    expect(await d.iceServers()).toBeNull();
+    expect(ice).toHaveBeenCalledTimes(3);
+    clock += 30; // held off, and nothing to serve
+    expect(await d.iceServers()).toBeNull();
+    expect(ice).toHaveBeenCalledTimes(3);
+  });
+  test.each([[null], [{}], [{ ice_servers: [{ urls: 'x' }], ttl: 'soon' }]])('an answer that has no servers holds it off too (%j)', async (reply) => {
+    const ice = vi.fn(async () => reply);
+    const d = central(ice);
+    for (let i = 0; i < 6; i++) {
+      await d.iceServers();
+      clock += 10;
+    }
+    expect(ice).toHaveBeenCalledTimes(1);
+  });
+  test('a failure after good answers is held off from its own time', async () => {
+    let fail = true;
+    const ice = vi.fn(async () => { if (fail) throw new Error('central down'); return ICE; });
+    const d = central(ice);
+    await d.iceServers();
+    fail = false;
+    clock += 60;
+    expect(await d.iceServers()).toEqual(ICE.ice_servers);
+    expect(ice).toHaveBeenCalledTimes(2);
+    clock += 1801; // past half its ttl: asked, and fails
+    fail = true;
+    expect(await d.iceServers()).toEqual(ICE.ice_servers);
+    expect(ice).toHaveBeenCalledTimes(3);
+    clock += 59;
+    await d.iceServers();
+    expect(ice).toHaveBeenCalledTimes(3);
+    clock += 1;
+    await d.iceServers();
+    expect(ice).toHaveBeenCalledTimes(4);
+  });
+  test('links that want the servers together while the ask is out share it (eight links redial in one 10 s while Central hangs)', async () => {
+    let release;
+    const ice = vi.fn(() => new Promise((resolve) => { release = () => resolve(ICE); }));
+    const d = central(ice);
+    const wants = Array.from({ length: 8 }, () => d.iceServers());
+    await tick();
+    expect(ice).toHaveBeenCalledTimes(1);
+    release();
+    expect(await Promise.all(wants)).toEqual(Array(8).fill(ICE.ice_servers));
+    expect(ice).toHaveBeenCalledTimes(1);
+  });
+  test('they share a failed ask too', async () => {
+    let fail;
+    const ice = vi.fn(() => new Promise((resolve, reject) => { fail = () => reject(new Error('timed out')); }));
+    const d = central(ice);
+    const wants = Array.from({ length: 3 }, () => d.iceServers());
+    await tick();
+    fail();
+    expect(await Promise.all(wants)).toEqual([null, null, null]);
+    await d.iceServers();
+    expect(ice).toHaveBeenCalledTimes(1); // held off from the failure
+  });
+  test('a central that throws at once (not logged in: no client yet) is held off and asked again like one that fails later', async () => {
+    let calls = 0;
+    const d = createDirect({ key: { secret: secretA, pubkey: A }, central: () => { calls++; if (calls < 3) throw new Error('not logged in'); return { ice: async () => ICE }; },
+      RTCPeerConnection: rtc.RTCPeerConnection, now: () => clock });
+    expect(await d.iceServers()).toBeNull();
+    clock += 30;
+    expect(await d.iceServers()).toBeNull();
+    expect(calls).toBe(1);
+    clock += 30;
+    expect(await d.iceServers()).toBeNull(); // the second ask: central() throws again
+    expect(calls).toBe(2);
+    clock += 60;
+    expect(await d.iceServers()).toEqual(ICE.ice_servers); // the third: it answers
   });
   test('a browser without WebRTC takes no links', async () => {
     const d = createDirect({ key: { secret: secretA, pubkey: A }, central: () => ({ ice: async () => ICE }), RTCPeerConnection: undefined });

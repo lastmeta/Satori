@@ -20,6 +20,7 @@ let nostr;
 let made;
 let direct;
 let ice;
+let timers; // the retry timers the neuron sets (its setTimeout): { fn, ms, live }, fired by a test
 
 function fakeRelay(url, hooks, opts) {
   const r = { url, hooks, opts, state: 'closed', subs: new Map(), published: [], closed: false, stored: [],
@@ -32,6 +33,13 @@ function fakeRelay(url, hooks, opts) {
   made.set(url, r);
   return r;
 }
+const fakeTimers = () => {
+  const list = [];
+  return { list, live: () => list.filter((t) => t.live),
+    setTimeout: (fn, ms) => { const t = { fn, ms, live: true }; list.push(t); return t; },
+    clearTimeout: (t) => { if (t) t.live = false; },
+    async fire(t) { t.live = false; await t.fn(); await nostr.idle(); } };
+};
 const fakeDirect = () => ({ supported: true, iceServers: vi.fn(async () => ice), filters: () => [{ kinds: [25050], '#p': [ME_PUB], since: clock }],
   onSignal: vi.fn(async () => {}), record: vi.fn(), use: vi.fn(), incoming: vi.fn(() => []), stop: vi.fn(), dial: vi.fn() });
 
@@ -45,10 +53,11 @@ const observe = (stream, value, seq, secret = PROV) => signEvent(observationEven
 async function boot({ withDirect = true } = {}) {
   db = await openDb(await memoryConn());
   made = new Map();
+  timers = fakeTimers();
   direct = fakeDirect();
   nostr = createNostr({ db, key: { secret: ME, pubkey: ME_PUB }, aliasPubkey: '02' + 'ab'.repeat(32), central: () => ({
     relays: async () => [], relayConfig: async () => ({ max_streams: 60 }) }), makeRelay: fakeRelay, now, direct: withDirect ? direct : null,
-  defaults: { relays: [USER_RELAY], centralWrite: false }, setInterval: () => 0, clearInterval: () => {}, openWaitMs: 0 });
+  defaults: { relays: [USER_RELAY], centralWrite: false }, setInterval: () => 0, clearInterval: () => {}, setTimeout: timers.setTimeout, clearTimeout: timers.clearTimeout, openWaitMs: 0 });
   await nostr.start();
   made.get(USER_RELAY).open();
   await nostr.idle();
@@ -59,6 +68,7 @@ async function follow(s, o = {}) {
   await nostr.subscribe(PROV_PUB, s);
   await nostr.idle();
 }
+const tick = (ms = 0) => new Promise((r) => setTimeout(r, ms));
 const link = () => made.get(`webrtc:${PROV_PUB}`);
 
 beforeEach(() => {
@@ -135,6 +145,138 @@ describe('a link joins as one more relay', () => {
     await nostr.idle();
     expect(made.get(`webrtc:${nostrPubkey(other)}`)).toBeUndefined();
     expect(direct.iceServers).toHaveBeenCalled();
+  });
+  describe('while Central gives no ice servers', () => {
+    const down = () => { ice = null; direct.iceServers.mockImplementation(async () => null); };
+    const up = () => { ice = [{ urls: ['stun:stun.test'] }]; direct.iceServers.mockImplementation(async () => ice); };
+    const PROV2 = '4'.repeat(63) + '1';
+    const followTwo = async () => {
+      made.get(USER_RELAY).stored = [announce('s1'), announce('s2', { secret: PROV2 })];
+      await nostr.subscribe(PROV_PUB, 's1');
+      await nostr.idle();
+      down();
+      await nostr.subscribe(nostrPubkey(PROV2), 's2');
+      await nostr.idle();
+    };
+    test('a publisher waits for its link: one retry, a minute on (60 to 75 s), not a link and not every pass', async () => {
+      await boot();
+      down();
+      await follow('s1');
+      expect(link()).toBeUndefined();
+      expect(timers.live()).toHaveLength(1);
+      expect(timers.live()[0].ms).toBeGreaterThanOrEqual(60_000);
+      expect(timers.live()[0].ms).toBeLessThanOrEqual(75_000);
+    });
+    test.each([[0, 60_000], [0.5, 67_500], [0.999, 74_985]])('the delay is 60 s and up to a quarter more (random %d: %d ms)', async (r, ms) => {
+      const rand = vi.spyOn(Math, 'random').mockReturnValue(r);
+      try {
+        await boot();
+        down();
+        await follow('s1');
+        expect(timers.live().map((t) => t.ms)).toEqual([ms]);
+      } finally { rand.mockRestore(); }
+    });
+    test('the retry that still finds none sets another, each its own delay', async () => {
+      await boot();
+      down();
+      await follow('s1');
+      const delays = [timers.live()[0].ms];
+      for (let i = 0; i < 6; i++) {
+        await timers.fire(timers.live()[0]);
+        expect(link()).toBeUndefined();
+        expect(timers.live()).toHaveLength(1);
+        delays.push(timers.live()[0].ms);
+      }
+      expect(new Set(delays).size).toBeGreaterThan(1);
+      expect(direct.iceServers.mock.calls.length).toBeGreaterThanOrEqual(7);
+    });
+    test('the retry that finds them opens the link and leaves no timer', async () => {
+      await boot();
+      down();
+      await follow('s1');
+      up();
+      await timers.fire(timers.live()[0]);
+      expect(link()).toBeDefined();
+      expect(link().state).toBe('connecting');
+      expect(timers.live()).toEqual([]);
+    });
+    test('a run that has nothing to open sets no timer (no publisher takes links, or every link is made)', async () => {
+      await boot();
+      down();
+      await follow('s1', { direct: false });
+      expect(timers.live()).toEqual([]);
+      up();
+      await follow('s2');
+      expect(link()).toBeDefined();
+      expect(timers.live()).toEqual([]);
+    });
+    test('two runs without servers leave one timer, the first cleared', async () => {
+      await boot();
+      down();
+      await follow('s1');
+      const first = timers.live()[0];
+      made.get(USER_RELAY).stored = [announce('s1'), announce('s2', { secret: PROV2 })];
+      await nostr.subscribe(nostrPubkey(PROV2), 's2');
+      await nostr.idle();
+      expect(timers.live()).toHaveLength(1);
+      expect(timers.live()[0]).not.toBe(first);
+      expect(first.live).toBe(false);
+    });
+    test('a publisher unfollowed while waiting: its link-less turn ends the wait, an unwanted link is closed as always', async () => {
+      await boot();
+      await followTwo(); // PROV1 has its link, PROV2 waits
+      const l = link();
+      expect(l).toBeDefined();
+      expect(timers.live()).toHaveLength(1);
+      await nostr.unsubscribe(PROV_PUB, 's1');
+      await nostr.idle();
+      expect(l.closed).toBe(true); // the unwanted link goes with the run, ahead of the retry
+      expect(timers.live()).toHaveLength(1); // PROV2 still waits
+      const stale = timers.live()[0];
+      await nostr.unsubscribe(nostrPubkey(PROV2), 's2');
+      await nostr.idle();
+      expect(timers.live()).toEqual([]);
+      await timers.fire(stale); // a retry that fires all the same finds nothing to open
+      expect(timers.live()).toEqual([]);
+    });
+    test('a run asked again while it waits for the servers is decided by its last turn: the publisher gone, no retry', async () => {
+      await boot();
+      let release;
+      direct.iceServers.mockImplementation(() => new Promise((resolve) => { release = () => resolve(null); }));
+      made.get(USER_RELAY).stored = [announce('s1')];
+      await nostr.subscribe(PROV_PUB, 's1');
+      await tick();
+      await nostr.unsubscribe(PROV_PUB, 's1'); // the run in flight is to go round again
+      release();
+      await nostr.idle();
+      expect(timers.live()).toEqual([]);
+    });
+    test('stop() clears the retry', async () => {
+      await boot();
+      down();
+      await follow('s1');
+      const t = timers.live()[0];
+      nostr.stop();
+      expect(t.live).toBe(false);
+      expect(timers.live()).toEqual([]);
+    });
+    test('a run in flight when stop() comes sets none; start() again takes retries as before', async () => {
+      await boot();
+      let release;
+      direct.iceServers.mockImplementation(() => new Promise((resolve) => { release = () => resolve(null); }));
+      made.get(USER_RELAY).stored = [announce('s1')];
+      await nostr.subscribe(PROV_PUB, 's1');
+      await tick();
+      nostr.stop();
+      release();
+      await nostr.idle();
+      expect(timers.live()).toEqual([]);
+      down();
+      await nostr.start();
+      made.get(USER_RELAY)?.open?.();
+      await nostr.idle();
+      expect(timers.live()).toHaveLength(1);
+    });
   });
   test('the same observation over the link and over the relay is stored once and forecast once', async () => {
     await boot();
