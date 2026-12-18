@@ -111,6 +111,18 @@ describe('a link joins as one more relay', () => {
     expect(l.published).toEqual([]); // nothing is announced or sent over it
     expect((await nostr.status()).links[0].state).toBe('open');
   });
+  test('a link is asked about its publisher only: 25 followed authors are 25 filters for a relay, one for the link (a link takes 20 at most)', async () => {
+    await boot();
+    const secrets = Array.from({ length: 24 }, (_, i) => (i + 5).toString(16).padStart(2, '0').repeat(31) + '01');
+    made.get(USER_RELAY).stored = [announce('s1'), ...secrets.map((sec) => announce('s', { secret: sec }))];
+    await nostr.subscribe(PROV_PUB, 's1');
+    for (const sec of secrets) await nostr.subscribe(nostrPubkey(sec), 's');
+    await nostr.idle();
+    const mine = made.get(USER_RELAY).subs.get(FOLLOW_ID).filter((f) => f.authors[0] === PROV_PUB);
+    expect(made.get(USER_RELAY).subs.get(FOLLOW_ID)).toHaveLength(25);
+    expect(mine).toHaveLength(1);
+    expect(link().subs.get(FOLLOW_ID)).toEqual(mine);
+  });
   test('an announcement without the tag, a publisher we do not follow, ourselves, or no ice servers: no link', async () => {
     await boot();
     await follow('s1', { direct: false });

@@ -1,12 +1,13 @@
 // A fake RTCPeerConnection world for node (no WebRTC there): offers and answers carry the id of the connection that made
-// them, setting the answer joins the two, and their data channels pass strings to each other on the next tick.
+// them, setting the answer joins the two, and their data channels pass strings to each other on the next tick (a test sets a
+// channel's bufferedAmount, the bytes it has queued that the other end has not read).
 // const rtc = fakeRTC(); rtc.RTCPeerConnection; rtc.made (every connection); rtc.hold = true: gathering never completes.
 export function fakeRTC() {
   const world = { made: [], hold: false, gatherDelay: 0 };
   const byId = new Map();
   class Channel {
     constructor(label) {
-      Object.assign(this, { label, readyState: 'connecting', sent: [], onopen: null, onmessage: null, onclose: null });
+      Object.assign(this, { label, readyState: 'connecting', bufferedAmount: 0, sent: [], onopen: null, onmessage: null, onclose: null });
     }
 
     send(data) {

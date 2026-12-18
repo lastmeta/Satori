@@ -160,14 +160,16 @@ describe('setup through the relays', () => {
   });
 });
 
+/** A link up from a to b: `ch` is a's end (what it sends, b serves), `got` what b answers. */
+const up = async (o) => {
+  const p = pair(o);
+  const ch = await p.a.dial(B);
+  const got = [];
+  ch.onmessage = ({ data }) => got.push(JSON.parse(data));
+  return { ...p, ch, got };
+};
+
 describe('the relay half: a publisher answers over the link as a relay would', () => {
-  const up = async (o) => {
-    const p = pair(o);
-    const ch = await p.a.dial(B);
-    const got = [];
-    ch.onmessage = ({ data }) => got.push(JSON.parse(data));
-    return { ...p, ch, got };
-  };
   test('REQ → the matching events kept of its own streams, then EOSE; a later one is pushed live; CLOSE stops it', async () => {
     const { b, ch, got } = await up();
     b.record(own(secretB, 's1', 1));
@@ -212,6 +214,96 @@ describe('the relay half: a publisher answers over the link as a relay would', (
     ch.close();
     await tick(5);
     expect(b.incoming()).toEqual([]);
+  });
+});
+
+describe('what a stranger\'s link may cost (an offer is free: any key makes one)', () => {
+  const REQ = (...filters) => JSON.stringify(['REQ', 'f', ...filters]);
+  /** An offer for b from a key of its own, naming connection `from` (the fake's sdp). */
+  const offerFrom = async (secret, from, sid = 'sid') => signEvent({ created_at: clock, kind: KIND.SIGNAL, tags: [['p', B]],
+    content: await nip04Encrypt(secret, B, JSON.stringify({ v: 1, type: 'offer', sid, sdp: `v=0 offer ${from}` })) }, secret);
+
+  test('a message over 128 KiB ends the link; one under it is served', async () => {
+    const { b, ch, got } = await up();
+    ch.send(REQ({ authors: [B], '#d': ['x'.repeat(120 * 1024)] }));
+    await vi.waitFor(() => expect(got.at(-1)).toEqual(['EOSE', 'f']));
+    expect(b.incoming()).toHaveLength(1);
+    ch.send(REQ({ '#d': ['x'.repeat(129 * 1024)] }));
+    await vi.waitFor(() => expect(b.incoming()).toEqual([]));
+    expect(rtc.made[1].closed).toBe(true); // b's end of the link
+  });
+  test('a REQ of more than 20 filters is answered CLOSED, and an earlier subscription of that id ends with it', async () => {
+    const { b, ch, got } = await up();
+    b.record(own(secretB, 's1', 1));
+    ch.send(REQ(...Array.from({ length: 20 }, () => ({}))));
+    await vi.waitFor(() => expect(got.at(-1)).toEqual(['EOSE', 'f']));
+    expect(got.filter((m) => m[0] === 'EVENT')).toHaveLength(1);
+    ch.send(REQ(...Array.from({ length: 21 }, () => ({}))));
+    await vi.waitFor(() => expect(got.at(-1)).toEqual(['CLOSED', 'f', 'error: too many filters']));
+    got.length = 0;
+    b.record(own(secretB, 's1', 2)); // was pushed to the subscription f; CLOSED ended it
+    await tick(5);
+    expect(got).toEqual([]);
+    expect(b.incoming()).toHaveLength(1); // the link itself stays
+  });
+  test('offers that come at once are counted before their links are up: maxIn holds', async () => {
+    rtc.gatherDelay = 400; // each answer waits for its gathering: none of the links is in `incoming` while the offers come
+    const { b, bus } = pair({ limitsB: { maxIn: 3, gatherMs: 2000 } });
+    const from = new rtc.RTCPeerConnection({});
+    const offers = await Promise.all(Array.from({ length: 9 }, () => offerFrom(generateNostrSecret(), from.id)));
+    await Promise.all(offers.map((o) => b.onSignal(o)));
+    await tick(700);
+    expect(rtc.made.length - 1).toBe(3); // connections b made
+    expect(bus.sent.filter((e) => e.pubkey === B)).toHaveLength(3); // answers
+  }, 30_000);
+  test('the places of offers that fail are free again, and one sender\'s offers are one place', async () => {
+    rtc.gatherDelay = 300;
+    const { b, bus } = pair({ limitsB: { maxIn: 2, gatherMs: 2000 } });
+    const from = new rtc.RTCPeerConnection({});
+    const bad = await Promise.all(Array.from({ length: 4 }, () => offerFrom(generateNostrSecret(), 'nonesuch'))); // setRemoteDescription throws
+    await Promise.all(bad.map((o) => b.onSignal(o)));
+    await tick(50);
+    expect(bus.sent).toEqual([]);
+    const x = generateNostrSecret();
+    const mine = [await offerFrom(x, from.id, 's1'), await offerFrom(x, from.id, 's2'), await offerFrom(x, from.id, 's3')]; // x offers three times at once
+    const other = await offerFrom(generateNostrSecret(), from.id);
+    await Promise.all([...mine, other].map((o) => b.onSignal(o)));
+    await tick(600);
+    const answered = new Set();
+    for (const e of bus.sent.filter((e) => e.pubkey === B)) answered.add(e.tags[0][1]);
+    expect(answered).toEqual(new Set([nostrPubkey(x), other.pubkey])); // the second place went to the other key
+  }, 30_000);
+  test('a link that does not read is ended once over 1 MiB is queued for it; a little queued is served', async () => {
+    const { b, ch, got } = await up();
+    const theirs = rtc.made[1].channel; // b's end
+    theirs.bufferedAmount = 1000;
+    ch.send(REQ({}));
+    await vi.waitFor(() => expect(got.at(-1)).toEqual(['EOSE', 'f']));
+    theirs.bufferedAmount = 4 * 1024 * 1024;
+    got.length = 0;
+    b.record(own(secretB, 's1', 1)); // pushed live to f: a send to a link that does not read
+    expect(b.incoming()).toEqual([]);
+    expect(rtc.made[1].closed).toBe(true);
+    expect(got).toEqual([]); // nothing more was queued for it
+  });
+  test('a REQ answered to a link that does not read ends it, whatever it asked', async () => {
+    const { b, ch, got } = await up();
+    b.record(own(secretB, 's1', 1));
+    rtc.made[1].channel.bufferedAmount = 4 * 1024 * 1024;
+    ch.send(REQ({}));
+    await vi.waitFor(() => expect(b.incoming()).toEqual([]));
+    expect(got).toEqual([]);
+  });
+  test('a second data channel on a link is closed, the first goes on; one of another label too', async () => {
+    const { b, ch, got } = await up();
+    const again = { label: 'nostr', close: vi.fn() };
+    const other = { label: 'other', close: vi.fn() };
+    rtc.made[1].ondatachannel({ channel: again });
+    rtc.made[1].ondatachannel({ channel: other });
+    expect([again.close.mock.calls.length, other.close.mock.calls.length]).toEqual([1, 1]);
+    ch.send(REQ({}));
+    await vi.waitFor(() => expect(got.at(-1)).toEqual(['EOSE', 'f']));
+    expect(b.incoming().map((l) => l.state)).toEqual(['open']);
   });
 });
 
