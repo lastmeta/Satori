@@ -157,8 +157,10 @@ export function createNostr({ db, key, aliasPubkey, central, defaults, makeRelay
     return followFilters([...subs, ...watch.pairs(), ...market.pairs()]);
   }
 
-  /** The follow REQ: one #d filter per provider, ≤ 200 filters per REQ (client.py:944-983). */
-  function follow(e, list) {
+  /** The follow REQ: one #d filter per provider, ≤ 200 filters per REQ (client.py:944-983). A link is asked about its publisher only: it
+   * carries that publisher's own streams, and takes 20 filters a REQ (direct.js MAX_FILTERS), a Lite's and ours alike. */
+  function follow(e, all) {
+    const list = e.peer ? all.filter((f) => f.authors[0] === e.peer) : all;
     const id = (i) => (i ? `${FOLLOW_ID}-${i + 1}` : FOLLOW_ID);
     let i = 0;
     for (; i * MAX_FILTERS < list.length; i++) e.relay.sub(id(i), list.slice(i * MAX_FILTERS, (i + 1) * MAX_FILTERS));
