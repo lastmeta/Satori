@@ -6,7 +6,7 @@ import { bytesToHex, hexToBytes, concatBytes, utf8ToBytes } from '@noble/hashes/
 
 export const KIND = { ANNOUNCE: 34600, OBSERVATION: 34601, SUBSCRIPTION: 34602, PAYMENT: 34603, RELAY_LIST: 10002, SIGNAL: 25050 }; // models.py:512-515
 export const PRED = '_pred';
-/** The tag an announcement carries when the app takes direct (WebRTC) links: Lite ignores unknown tags. */
+/** The tag an announcement carries when its author takes direct (WebRTC) links: a Lite with direct links dials an author that carries it, and an older Lite ignores it. */
 export const DIRECT_TAG = Object.freeze(['direct', 'webrtc']);
 /** Whether an announcement says its author takes direct links. */
 export const takesDirect = (e) => Array.isArray(e?.tags) && e.tags.some((t) => Array.isArray(t) && t[0] === DIRECT_TAG[0] && t[1] === DIRECT_TAG[1]);
