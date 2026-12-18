@@ -12,6 +12,10 @@
 // sid, sdp }, tagged ["p", recipient]; the session id pairs them. Vanilla ICE: the whole sdp goes once gathering is
 // complete (gatherMs at most), no trickle. The relay half answers REQ and CLOSE as a relay would from what the app
 // published of its own streams, and refuses an EVENT: a link carries the publisher's own streams (this slice).
+// What a stranger's link may cost: a message of up to MAX_MESSAGE characters (past it the link is ended), a REQ of up to MAX_FILTERS
+// filters (past it, CLOSED 'error: too many filters'), `subsPerLink` subscriptions, no more than MAX_BUFFERED bytes queued for it
+// (past it the link is ended), one data channel, and a link past maxIn is refused where its offer comes, counting the offers still
+// being answered; a filter's lists are sets while it is applied (src/nostr/filter.js).
 import { verifyEvent, SeenSet, signEvent } from '../nostr/event.js';
 import { nip04Decrypt, nip04Encrypt } from '../nostr/nip04.js';
 import { KIND } from '../nostr/satori.js';
@@ -20,6 +24,10 @@ import { select } from '../nostr/filter.js';
 export const CHANNEL = 'nostr';
 const SERVED = [KIND.ANNOUNCE, KIND.OBSERVATION];
 const HEX64 = /^[0-9a-f]{64}$/;
+// What a stranger's link may cost (an offer is free: any key makes one); Lite's direct.py has the same three, from the same reasons.
+export const MAX_MESSAGE = 128 * 1024; // characters a link may send in one message: strfry takes 128 KB. A link that sends more is ended.
+export const MAX_FILTERS = 20; // a REQ's filters: the follower asks a link for its one publisher's (nostr.js follow); past it, CLOSED
+export const MAX_BUFFERED = 1024 * 1024; // bytes a link may have queued, unread by a peer that does not read: past it the link is ended
 
 export function createDirect({ key, central, publish = null, RTCPeerConnection = globalThis.RTCPeerConnection, now = () => Date.now() / 1000,
   onChange = () => {}, gatherMs = 5000, answerMs = 20_000, openMs = 15_000, maxIn = 16, offersPer = 6, offerWindowS = 600, skewS = 120,
@@ -173,11 +181,17 @@ export function createDirect({ key, central, publish = null, RTCPeerConnection =
     else ch.onopen = open;
     ch.onclose = () => gone(link);
     ch.onmessage = ({ data }) => {
+      if (link.state === 'closed' || typeof data !== 'string') return;
+      if (data.length > MAX_MESSAGE) return gone(link); // the work a message costs is its length: a peer that sends more than a relay takes is not served
       let m;
       try { m = JSON.parse(data); } catch { return; }
       if (!Array.isArray(m)) return;
       const [type, id, ...filters] = m;
       if (type === 'REQ' && typeof id === 'string' && id.length <= 64) {
+        if (filters.length > MAX_FILTERS) {
+          link.subs.delete(id); // CLOSED ends a subscription of that id, an earlier one too
+          return reply(link, ['CLOSED', id, 'error: too many filters']);
+        }
         if (!link.subs.has(id) && link.subs.size >= subsPerLink) return reply(link, ['CLOSED', id, 'error: too many subscriptions']);
         link.subs.set(id, filters);
         for (const e of select(filters, [...kept.values()]).reverse()) reply(link, ['EVENT', id, e]);
