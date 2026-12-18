@@ -159,8 +159,13 @@ export function createDirect({ key, central, publish = null, RTCPeerConnection =
     const pc = new RTCPeerConnection({ iceServers: servers });
     const link = { peer, pc, channel: null, subs: new Map(), since: t(), state: 'connecting' };
     try {
+      let taken = false;
       const adopted = new Promise((resolve) => {
-        pc.ondatachannel = (ev) => (ev.channel.label === CHANNEL ? resolve(ev.channel) : ev.channel.close());
+        pc.ondatachannel = (ev) => { // one channel is the link: another, of any label, is closed
+          if (ev.channel.label !== CHANNEL || taken) return ev.channel.close();
+          taken = true;
+          resolve(ev.channel);
+        };
       });
       await pc.setRemoteDescription({ type: 'offer', sdp: m.sdp });
       await pc.setLocalDescription(await pc.createAnswer());
