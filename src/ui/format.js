@@ -166,6 +166,16 @@ export const boughtText = (b) => (b.status === 'open' ? `${b.left} of ${b.deposi
 /** A buyer of ours (nostr().market.selling's buyers): what it paid, and where its payments go. */
 export const buyerText = (x) => `${x.paid} SATORI paid · into ${x.toWallet ? 'the wallet' : shortHash(x.payout)}`;
 
+/**
+ * A relay stream's row (Network Streams): its title, its name, or its plain words when the name is only its code name
+ * (the human owner 2026-12-19: temp_bogota twice read as a list of file names, its words cut off on a phone), and the
+ * words under it, when the title is not them. The code name is the row's meta line's.
+ */
+export function catalogTitle(s) {
+  const named = !!s.name && s.name !== s.stream_name;
+  return named || !s.description ? { title: s.name || s.stream_name, desc: s.description ?? '' } : { title: s.description, desc: '' };
+}
+
 /** A Nostr pubkey, shortened: the first 8 and last 4 hex. */
 export const shortKey = (k) => (k ? `${k.slice(0, 8)}…${k.slice(-4)}` : '');
 

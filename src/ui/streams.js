@@ -10,7 +10,7 @@ import { state } from './state.js';
 import { fact, form, sparkPath, unlockPrompt } from './parts.js';
 import {
   fmtNum, fmtWhen, networkLine, registrationText, mismatchText, pollText, submitText, modelTitle, modelText, historyText,
-  fmtCadence, shortKey, obsText, rawText, catalogMatch, predText, figure, valueText, unitText, votesText,
+  fmtCadence, shortKey, catalogTitle, obsText, rawText, catalogMatch, predText, figure, valueText, unitText, votesText,
 } from './format.js';
 import { listingOf } from '../neuron/market.js';
 import { watchText, recordGroups, firstRows, recordDetail, SHOWN } from './record.js';
@@ -129,7 +129,8 @@ function catRow(s, a) {
   const l = listingOf(s);
   const paid = !l && (s.price_per_obs > 0 || s.encrypted || s.approval_required);
   const predicting = !!subOf(s)?.predict;
-  return html`<div class="crow catrow" data-test="catalog-row"><div class="cmain"><span class="sname">${s.name || s.stream_name}</span> <span class="muted small">${s.stream_name} · ${fmtCadence(s.cadence_seconds)} · <span class="nowrap" title="${s.pubkey}">${shortKey(s.pubkey)}</span>${paid ? ' · paid or gated (later)' : ''}${l ? html` · <b data-test="catalog-price">${`${formatEther(l.price)} SATORI each`}</b>` : ''}</span><div class="muted small desc">${s.description}</div></div>${l ? html`<button class="small-btn" data-test="catalog-market" @click="${() => { state.forSaleOpen = true; a.go('market'); }}">On the Market</button>` : html`<button class="small-btn" data-test="catalog-action" aria-pressed="${String(predicting)}" title="${predicting ? 'Stop predicting it, and stop following it' : 'Follow it and predict it: each new value is forecast and the prediction published to the relays'}" disabled="${() => paid || !!state.subscribing}" @click="${() => a.predictStream(s.pubkey, s.stream_name, !predicting)}">${() => (state.subscribing === key ? '…' : predicting ? 'Stop predicting' : 'Predict')}</button>`}</div>`;
+  const { title, desc } = catalogTitle(s);
+  return html`<div class="crow catrow" data-test="catalog-row"><div class="cmain"><span class="sname" data-test="catalog-title">${title}</span> <span class="muted small">${s.stream_name} · ${fmtCadence(s.cadence_seconds)} · <span class="nowrap" title="${s.pubkey}">${shortKey(s.pubkey)}</span>${paid ? ' · paid or gated (later)' : ''}${l ? html` · <b data-test="catalog-price">${`${formatEther(l.price)} SATORI each`}</b>` : ''}</span><div class="muted small desc" hidden="${!desc}">${desc}</div></div>${l ? html`<button class="small-btn" data-test="catalog-market" @click="${() => { state.forSaleOpen = true; a.go('market'); }}">On the Market</button>` : html`<button class="small-btn" data-test="catalog-action" aria-pressed="${String(predicting)}" title="${predicting ? 'Stop predicting it, and stop following it' : 'Follow it and predict it: each new value is forecast and the prediction published to the relays'}" disabled="${() => paid || !!state.subscribing}" @click="${() => a.predictStream(s.pubkey, s.stream_name, !predicting)}">${() => (state.subscribing === key ? '…' : predicting ? 'Stop predicting' : 'Predict')}</button>`}</div>`;
 }
 
 /** Shown: the streams to subscribe to, and the ones sold on the Satori contract (prediction streams too); the rest of the prediction streams hidden. */

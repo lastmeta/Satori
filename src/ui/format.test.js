@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import {
   fmtNum, fmtWhen, pickIndexes, registrationText, networkLine, mismatchText, pollText, submitText, modelTitle,
-  fmtCadence, shortKey, relayText, relaysText, BLOCKED_NOTE, obsText, catalogMatch, predText,
+  fmtCadence, shortKey, catalogTitle, relayText, relaysText, BLOCKED_NOTE, obsText, catalogMatch, predText,
   shortHash, amountText, delegationText, claimableText, gasText, batchText, checkText, claimLine, rpcText, rpcTitle, stepText, referralText, referralNote,
   storageText, playNote, modelText, historyText, daysText, lockInText, ethFeeText, engineText, openingText,
   saleText, boughtText, graceText, buyerText, valueText, unitText, shareText, votesText,
@@ -356,4 +356,12 @@ test('the last batch: a game on an inverted price stream shows the way its price
   rememberOrientation(72, SATORI_USDC);
   rememberOrientation(73, WETH_USDC);
   expect(batchText({ round: 20741, at, games })).toBe('Round 20741 · Oct 15, 09:00 · game 1 ↓, game 12 ↑, game 13 ↓');
+});
+
+test('catalogTitle: a relay stream reads by its name, or by its plain words when its name is its code name (the human owner 12-19)', () => {
+  const words = 'Air temperature in Bogota, Colombia, at El Dorado airport (SKBO), degrees Fahrenheit, its newest report each hour.';
+  expect(catalogTitle({ name: 'temp_bogota', stream_name: 'temp_bogota', description: words })).toEqual({ title: words, desc: '' });
+  expect(catalogTitle({ name: '', stream_name: 'temp_bogota', description: words })).toEqual({ title: words, desc: '' });
+  expect(catalogTitle({ name: 'Bogota temperature', stream_name: 'temp_bogota', description: words })).toEqual({ title: 'Bogota temperature', desc: words });
+  expect(catalogTitle({ name: 'temp_bogota', stream_name: 'temp_bogota', description: '' })).toEqual({ title: 'temp_bogota', desc: '' });
 });
