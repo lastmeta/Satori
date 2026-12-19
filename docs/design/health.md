@@ -588,9 +588,9 @@ A revisit waits seconds for DuckDB and the neuron (11 s on Slow 4G with a
 phone's CPU, [storage.md](storage.md#the-first-visit)). Meanwhile Home
 shows the **last visit's** at once: a small snapshot of the last health
 (`snapshotOf`, `src/ui/prefs.js`: the title, the status and tone, the line,
-the day strip, the chips' words, the feed, and the claimable rewards, the
-wallet and the gas; never the card, whose buttons need the neuron, the work,
-or keys), kept in `localStorage` (`satori-home`, read and written in
+the day strip, the chips' words, the feed, the card with its level, and the
+claimable rewards, the wallet and the gas; never the work or keys), kept in
+`localStorage` (`satori-home`, read and written in
 try/catch; storage blocked: no snapshot) at most every 10 s while Home's
 health changes, and when the page is hidden or left.
 
@@ -598,10 +598,16 @@ health changes, and when the page is hidden or left.
 - **Marked**: the hero says "From your last visit, 2 h ago", the rest of
   Home is faded, the ring turns and the line says the step ("Opening…
   downloading the engine, 1.2 of 5.1 MB", "starting the engine…", "opening
-  the database…", "starting the app…"). No tab bar and no card yet; the
-  chips and Claim do nothing.
+  the database…", "starting the app…"). No tab bar yet; the chips, Claim
+  and the card's buttons do nothing.
 - The neuron's own Home replaces it as soon as it starts; for agents
-  `<body data-screen>` stays `loading` until then.
+  `<body data-screen>` stays `loading` until then. The card stays the last
+  visit's, its buttons still waiting, until Base answers (the balance read
+  or its read failed: the card under 1 SATORI needs the balance), unless the
+  live card is a warning: so its space is there from the first paint and
+  Home does not jump under a thumb seconds in (`held`, `src/ui/home.js`; the
+  human owner, 2026-12-19, whose tap on Network hit a card that landed
+  240 px above it).
 
 <img src="../screenshots/revisit-last-visit.png" alt="A revisit: the last visit's Home, marked, while the engine loads" width="240">
 

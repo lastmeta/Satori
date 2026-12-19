@@ -124,9 +124,20 @@ function streamsSummary() {
 
 const feedRow = (f) => html`<div class="feed-row" data-test="feed-item" data-level="${f.level}">${mark(f.level)}<span>${f.text}</span><time title="${new Date(f.at * 1000).toLocaleString()}">${fmtAgo(state.now - f.at)}</time></div>`;
 
+/** The live card's level (bad, warn, advice). */
+const liveLevel = () => h().reasons.find((r) => r.id === h().action?.id)?.status;
+/** Base has answered: the balance is read, or its read failed (the card under 1 SATORI needs the balance). */
+const baseAnswered = () => state.base.round != null || !!state.base.error;
+/**
+ * The card is the last visit's (docs/design/health.md#the-last-visit), its buttons waiting: on the last visit's Home, and
+ * on the live one till Base has answers for its own, unless that one is a warning. So its space is there from the first
+ * paint and Home does not jump under a thumb seconds in (the human owner, 2026-12-19: a tap aimed at Network hit the card).
+ */
+const held = () => state.lastCard !== undefined && (cachedNow() || !(baseAnswered() || ['bad', 'warn'].includes(liveLevel())));
+const card = () => (held() ? state.lastCard : h().action);
 /** The action card's tone: its own reason's level (warn, bad; advice, nothing wrong: sky). */
 const actionTone = () => {
-  const s = h().reasons.find((r) => r.id === h().action?.id)?.status ?? h().status;
+  const s = (held() ? state.lastCard?.level : liveLevel()) ?? h().status;
   return s === 'warn' || s === 'bad' ? s : 'idle';
 };
 
@@ -142,11 +153,11 @@ export function home(a) {
         @click="${a.pollNow}">Check in now</button>
     </section>
 
-    <div class="action" data-test="action" data-action="${() => h().action?.id ?? false}" data-tone="${actionTone}" hidden="${() => !h().action}">
-      <p data-test="action-text">${() => h().action?.text ?? ''}</p>
-      <button class="primary" data-test="action-button" hidden="${() => !h().action?.button}" disabled="${() => !!state.baseBusy}" @click="${() => a.act(h().action)}">${() => (h().action?.do === 'stake' && state.baseBusy === 'stake' ? 'Staking…' : h().action?.do === 'relink' && state.baseBusy === 'link' ? 'Linking…' : h().action?.button ?? '')}</button>
-      <button data-test="action-dismiss" hidden="${() => !h().action?.dismiss}" @click="${() => a.dismissAdvice(h().action?.id)}">${() => h().action?.dismiss ?? ''}</button>
-      ${unlockPrompt(a, 'card', () => (h().action?.do === 'relink' ? 'link' : 'stake'))}
+    <div class="action" data-test="action" data-action="${() => card()?.id ?? false}" data-tone="${actionTone}" data-held="${() => String(held())}" hidden="${() => !card()}">
+      <p data-test="action-text">${() => card()?.text ?? ''}</p>
+      <button class="primary" data-test="action-button" hidden="${() => !card()?.button}" disabled="${() => !!state.baseBusy || held()}" @click="${() => a.act(card())}">${() => (card()?.do === 'stake' && state.baseBusy === 'stake' ? 'Staking…' : card()?.do === 'relink' && state.baseBusy === 'link' ? 'Linking…' : card()?.button ?? '')}</button>
+      <button data-test="action-dismiss" hidden="${() => !card()?.dismiss}" disabled="${held}" @click="${() => a.dismissAdvice(card()?.id)}">${() => card()?.dismiss ?? ''}</button>
+      ${unlockPrompt(a, 'card', () => (card()?.do === 'relink' ? 'link' : 'stake'))}
       <p class="error small" role="alert" hidden="${() => !(['stake', 'link'].includes(state.baseDid) && state.baseError)}">${() => state.baseError}</p>
       ${preloadNow(a)}
     </div>

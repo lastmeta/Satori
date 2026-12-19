@@ -43,7 +43,7 @@ describe('menuKey: the sort menu by keyboard', () => {
 describe('the last visit\'s Home (docs/design/health.md#the-last-visit): painted at once on a revisit until live data arrives', () => {
   const health = {
     status: 'ok', tone: 'idle', title: 'Predicting', line: 'Sent 82 predictions 2 h ago · next in 9 h',
-    action: { id: 'backup', text: 'Back up', button: 'Back up', do: 'backup' }, reasons: [{ id: 'backup' }], work: null,
+    action: { id: 'backup', text: 'Back up', button: 'Back up', do: 'backup' }, reasons: [{ id: 'backup', status: 'advice' }], work: null,
     days: [{ date: '2026-10-19', code: 'full', ran: true, today: true }],
     channels: { network: { state: 'ok', tone: 'idle', text: '82 sent 2 h ago', lastTraffic: 1 }, contract: { state: 'idle', tone: 'off', text: 'Not staked' },
       relays: { state: 'idle', tone: 'off', text: 'No streams' } },
@@ -51,10 +51,11 @@ describe('the last visit\'s Home (docs/design/health.md#the-last-visit): painted
   };
   const base = { claimable: { rewards: '0', drop: '3.6', airdrop: '0', total: '3.6' }, wallet: { satori: '100', staked: 'none', eth: '0.1' },
     alias: { batchesLeft: 40, eth: '0.1' }, lastBatch: { round: 1 } };
-  test('small: what Home draws, without the card (its buttons need the neuron), the work or the traffic', () => {
+  test('small: what Home draws, its card with its level (so the next visit opens with its space), without the work or the traffic', () => {
     const snap = snapshotOf({ health, base, at: 1_800_000_000_000 });
     expect(snap).toEqual({ v: 1, at: 1_800_000_000_000,
       health: { status: 'ok', tone: 'idle', title: 'Predicting', line: health.line, days: health.days, feed: health.feed,
+        action: { id: 'backup', text: 'Back up', button: 'Back up', do: 'backup', level: 'advice' },
         channels: { network: { state: 'ok', tone: 'idle', text: '82 sent 2 h ago' }, contract: { state: 'idle', tone: 'off', text: 'Not staked' },
           relays: { state: 'idle', tone: 'off', text: 'No streams' } } },
       base: { claimable: base.claimable, wallet: { satori: '100', staked: 'none' }, alias: { batchesLeft: 40 } } });
@@ -76,5 +77,8 @@ describe('the last visit\'s Home (docs/design/health.md#the-last-visit): painted
   });
   test('no base read yet: its part is left out', () => {
     expect(snapshotOf({ health, base: null, at: 1 }).base).toBe(null);
+  });
+  test('no card: none kept', () => {
+    expect(snapshotOf({ health: { ...health, action: null }, base, at: 1 }).health.action).toBe(null);
   });
 });

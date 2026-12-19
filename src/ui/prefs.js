@@ -63,12 +63,14 @@ export const SNAPSHOT_KEY = 'satori-home';
 const chipOf = ({ state, tone, text }) => ({ state, tone, text });
 
 /**
- * What Home draws, small, to paint at once on the next visit until live data arrives: the health without its card (its
- * buttons need the running neuron), its work or the chips' traffic; the claimable rewards, the wallet and the gas.
+ * What Home draws, small, to paint at once on the next visit until live data arrives: the health with its card (its
+ * level beside it, its buttons waiting for the neuron), without its work or the chips' traffic; the claimable rewards,
+ * the wallet and the gas.
  */
 export function snapshotOf({ health, base, at }) {
-  const { status, tone, title, line, days, feed, channels } = health;
-  return { v: 1, at, health: { status, tone, title, line, days, feed,
+  const { status, tone, title, line, days, feed, channels, action } = health;
+  const card = action ? { ...action, level: health.reasons?.find((r) => r.id === action.id)?.status ?? null } : null;
+  return { v: 1, at, health: { status, tone, title, line, days, feed, action: card,
     channels: { network: chipOf(channels.network), contract: chipOf(channels.contract), relays: chipOf(channels.relays) } },
   base: base ? { claimable: base.claimable, wallet: { satori: base.wallet.satori, staked: base.wallet.staked },
     alias: { batchesLeft: base.alias.batchesLeft } } : null };

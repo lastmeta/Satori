@@ -1382,7 +1382,10 @@ async function boot() {
   dbOpening = openOpfsDb(dbPath, { onStep: (e) => { state.engine = e; } });
   dbOpening.catch(() => {}); // boot's own await reports it
   if (fresh) state.screen = 'setup';
-  else if (state.tab === 'home') state.cached = readSnapshot();
+  else if (state.tab === 'home') {
+    state.cached = readSnapshot();
+    if (state.cached) state.lastCard = state.cached.health.action ?? null;
+  }
   try {
     db = await dbOpening;
     state.engine = { step: 'ready' };

@@ -117,12 +117,22 @@ test('a revisit: the last visit\'s Home at once, marked, with the engine\'s step
   await expect(page.locator('[data-test=chip][data-channel=network] [data-test=chip-text]')).toHaveText(live.channels.network.text);
   await expect(page.locator('[data-test=day]')).toHaveCount(30);
   await expect(page.locator('[data-test=opening]')).toBeHidden();
-  await expect(page.locator('[data-test=action]')).toBeHidden(); // no card: its button needs the neuron
+  // the last visit's card, its space kept from the first paint (the human owner 12-19: Home jumped under a thumb), its
+  // buttons waiting for the neuron
+  expect(live.action).toBeTruthy();
+  const card = page.locator('[data-test=action]');
+  await expect(card).toHaveAttribute('data-action', live.action.id);
+  await expect(card).toHaveAttribute('data-held', 'true');
+  await expect(page.locator('[data-test=action-text]')).toHaveText(live.action.text);
+  await expect(page.locator('[data-test=action-button]')).toBeDisabled();
   await expect(page.locator('nav.tabbar')).toBeHidden();
   engine.release();
   await expect.poll(() => screen(page), { timeout: LOAD_TIMEOUT }).toBe('home');
   await expect(page.locator('[data-test=health-stale]')).toBeHidden();
   await expect(page.locator('[data-test=health-title]')).toHaveText(/^Predict(ed|ing)$/);
+  await expect(card).toHaveAttribute('data-held', 'false', { timeout: LOAD_TIMEOUT }); // Base answered: the live card, its buttons live
+  await expect(card).toHaveAttribute('data-action', live.action.id);
+  await expect(page.locator('[data-test=action-button]')).toBeEnabled();
 
   // another tab's route (not Home): "Opening…" with the engine's step instead
   await page.evaluate(() => window.satori.go('settings'));
