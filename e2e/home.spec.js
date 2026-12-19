@@ -138,6 +138,14 @@ test('ok, then the Stake card (advice; the inline Unlock), then ok on Base too, 
   // (bvar), sent. Predicting.
   expect((await polled(page)).lastSubmit).toMatchObject({ successful: 8 });
   let h = await health(page);
+  // Under 1 SATORI, from the first day: no rewards yet, and Get SATORI (the Wallet tab's Receive); Not now puts it away
+  expect(h.action).toMatchObject({ id: 'next-step', button: 'Get SATORI', do: 'receive', dismiss: 'Not now',
+    text: expect.stringMatching(/^Your wallet holds under 1 SATORI, so its predictions earn no rewards yet: .* 250 or more\.$/) });
+  await page.locator('[data-test=action-button]').click();
+  await expect(page.locator('body')).toHaveAttribute('data-tab', 'wallet');
+  await page.evaluate(() => window.satori.go('home'));
+  await page.locator('[data-test=action-dismiss]').click();
+  h = await health(page);
   expect(h).toMatchObject({ status: 'ok', title: expect.stringMatching(/^Predict(ed|ing)$/), action: null, reasons: [] });
   expect(h.days).toHaveLength(30);
   expect(h.days.slice(-8).map((d) => d.code)).toEqual(['closed', 'closed', 'full', 'full', 'part', 'full', 'full', 'full']); // days 7 and 6 ago closed, 3 ago Base failed
@@ -252,7 +260,7 @@ test('idle: was asleep two days, catches up, and shows it until the next normal 
   const release = central.hold(); // the catch-up poll runs at once; held here to see it
   await start(page);
   let h = await health(page);
-  expect(h).toMatchObject({ status: 'idle', title: 'Was asleep', action: null, checkIn: false, line: 'Catching up now…' });
+  expect(h).toMatchObject({ status: 'idle', title: 'Was asleep', action: { id: 'next-step', button: 'Get SATORI' }, checkIn: false, line: 'Catching up now…' }); // under 1 SATORI: Get SATORI
   await expect(page.locator('[data-test=health-check-in]')).toBeHidden(); // catching up now: nothing to press
   await expect(page.locator('[data-test=health-title]')).toHaveText('Was asleep');
   expect(h.channels.network.text).toBe('Catching up now…');
@@ -287,7 +295,7 @@ test('was asleep, the next poll still ahead: Check in now on the hero\'s right p
   await expect(page.locator('[data-test=health-line]')).toHaveText(/^Catching up in 3[67] min\.$/);
   const button = page.locator('[data-test=health-check-in]');
   await expect(button).toBeVisible();
-  expect(await health(page)).toMatchObject({ title: 'Was asleep', checkIn: true, action: null });
+  expect(await health(page)).toMatchObject({ title: 'Was asleep', checkIn: true, action: { id: 'next-step', button: 'Get SATORI' } });
   const [b, line] = await Promise.all([button.boundingBox(), page.locator('[data-test=health-line]').boundingBox()]);
   expect(b.x).toBeGreaterThan(line.x + line.width); // on the right of the words
   await shots(page, 'asleep-waiting');
@@ -389,7 +397,7 @@ test('starting: a new neuron polls at once, calm while it gets its first predict
   await openApp(page);
   await page.evaluate(([p, w]) => window.satori.setup({ passphrase: p, walletWords: w }), [PASS, v.words]);
   const h = await health(page);
-  expect(h).toMatchObject({ status: 'idle', title: 'Starting', line: 'Getting its first predictions…', action: null });
+  expect(h).toMatchObject({ status: 'idle', title: 'Starting', line: 'Getting its first predictions…', action: { id: 'next-step', button: 'Get SATORI' } }); // from the first day
   expect(h.channels.network.text).toBe('First poll now…');
   expect(h.work).toMatchObject({ task: 'central', step: 'observations', text: "Fetching today's observations…" });
   await expect(page.locator('[data-test=health-line]')).toHaveText("Fetching today's observations…"); // the step it is on
@@ -431,7 +439,7 @@ test('starting with a wallet mismatch: the title says Starting; the mismatch lea
   let h = await health(page);
   expect(h).toMatchObject({ status: 'warn', title: 'Starting', line: "The Satori Service pays this wallet's rewards to another address.",
     action: { id: 'wallet-mismatch', button: 'Link this wallet', do: 'relink' } });
-  expect(h.reasons.map((r) => r.id)).toEqual(['wallet-mismatch', 'starting']);
+  expect(h.reasons.map((r) => r.id)).toEqual(['wallet-mismatch', 'starting', 'next-step']);
   await expect(page.locator('[data-test=health-title]')).toHaveText('Starting');
   await expect(page.locator('[data-test=health-line]')).toHaveText("Fetching today's observations…"); // the poll, held: its step
   await expect(page.locator('[data-test=action]')).toHaveAttribute('data-action', 'wallet-mismatch');
@@ -502,7 +510,10 @@ test('an iPhone: Setup and Settings say how Satori runs; the hero says Keep Sato
   release();
   await expect(page.locator('[data-test=health-title]')).toHaveText(/^Predict(ed|ing)$/, { timeout: LOAD_TIMEOUT });
 
-  // Home: Add to Home Screen as advice (the words given are the backup: no Back up card before it); Got it puts it away, for good
+  // Home: under 1 SATORI, Get SATORI first (as Stake is with SATORI); Not now puts it away
+  await expect(page.locator('[data-test=action]')).toHaveAttribute('data-action', 'next-step');
+  await page.locator('[data-test=action-dismiss]').click();
+  // then Add to Home Screen as advice (the words given are the backup: no Back up card before it); Got it puts it away, for good
   await expect(page.locator('[data-test=action]')).toHaveAttribute('data-action', 'install');
   await expect(page.locator('[data-test=action-text]')).toHaveText(`Satori works while it's open. ${ADD}`);
   await expect(hero(page)).toHaveAttribute('data-s', 'ok'); // advice: the hero stays green

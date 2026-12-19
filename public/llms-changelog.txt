@@ -4,6 +4,12 @@ The history of what changed for agents and for people driving the page,
 newest first. The current reference is /llms.txt; read that first. An entry's
 "below" or "above" meant /llms.txt as it was then.
 
+## Changed 2026-12-19 (under 1 SATORI, Home says so)
+
+- `health()`: a wallet holding under 1 SATORI (its balance read) gets `next-step` from the first day, "Your wallet holds
+  under 1 SATORI, so its predictions earn no rewards yet: ...", `button: 'Get SATORI'`, `do: 'receive'`, Not now as the
+  other steps. `stake` now needs 1 SATORI or more in the wallet (it was any above 0), as the contract does.
+
 ## Changed 2026-12-16 (bvar at any horizon)
 
 - `explainModel({ target, spec, histories, horizon })` in `src/engine/evolve.js` takes a `horizon`, as `forecast()`

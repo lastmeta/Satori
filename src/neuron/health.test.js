@@ -266,6 +266,8 @@ describe('bad: predictions are failing', () => {
 });
 
 const STAKE_TEXT = 'Stake with this app to earn on the Satori contract.';
+const SATORI_TEXT = 'Your wallet holds under 1 SATORI, so its predictions earn no rewards yet: the Satori contract rewards a wallet '
+  + 'holding 1 SATORI or more, the Satori Service one holding 250 or more.';
 const STAKED_ELSEWHERE_TEXT = "Your wallet is staked with another address, so this app doesn't send its predictions to the Satori contract. "
   + 'Stake with this app to move the stake here.';
 
@@ -841,5 +843,17 @@ describe('the next step (the owner, 2026-10-27): a nudge toward predicting on th
     const rows = [...days(4), good(NOW - 2 * H)];
     expect(ids(health({ rows, base: manual, nextStepDismissed: NOW - 2 * D }))).toEqual([]);
     expect(ids(health({ rows, base: manual, nextStepDismissed: NOW - 3 * D }))).toEqual(['next-step']);
+  });
+  test('under 1 SATORI, from the first day: no rewards yet and what each pays from, with Get SATORI (Receive, Buy SATORI)', () => {
+    const none = base({ play: 'auto', wallet: { satori: '0', eth: '0', lowEth: true, staked: 'none' } });
+    const h = health({ base: none }); // opened today only
+    expect(h.reasons).toEqual([{ id: 'next-step', status: 'advice', channel: 'contract', text: SATORI_TEXT }]);
+    expect(h.action).toEqual({ id: 'next-step', text: SATORI_TEXT, button: 'Get SATORI', do: 'receive', dismiss: 'Not now' });
+    expect(h.status).toBe('ok'); // advice: never the status
+    // a little, not staked: the contract takes 1 SATORI, so no Stake card for less
+    expect(ids(health({ base: base({ play: 'auto', wallet: { satori: '0.5', eth: '0.1', staked: 'none' } }) }))).toEqual(['next-step']);
+    expect(ids(health({ base: none, nextStepDismissed: NOW - 2 * D }))).toEqual([]);
+    expect(ids(health({ base: none, nextStepDismissed: NOW - 3 * D }))).toEqual(['next-step']);
+    expect(ids(health({ base: base({ play: 'auto', wallet: { satori: null, staked: null } }) }))).toEqual([]); // not read: nothing said
   });
 });

@@ -5,6 +5,7 @@ import { FIXABLE_SKIPS } from './skip.js';
 import { POLL_EVERY_S } from './index.js';
 import { leading, workText, HERO } from './work.js';
 import { nextStep } from './play.js';
+import { SERVICE_STAKE } from '../central/index.js';
 
 export const CADENCE_S = POLL_EVERY_S; // 11 h, Lite's
 export const GRACE_S = 3600;
@@ -245,7 +246,7 @@ function baseReasons({ rows, base }) {
   }
   if (base.error || !base.config) return out;
   // advice: the card offers it; the chip keeps the plain "Not staked" (off)
-  if (d === 'none' && Number(base.wallet.satori) > 0) {
+  if (d === 'none' && Number(base.wallet.satori) >= 1) { // the contract takes 1 SATORI (contractflow.js): under it, next-step
     out.push(reason('stake', 'contract', { text: 'Stake with this app to earn on the Satori contract.', button: 'Stake', act: { do: 'stake' } }));
   }
   // staked with another address (another app's alias: a new phone, a restore): Stake moves it here in one step
@@ -305,6 +306,8 @@ function networkReasons({ nostr, now }) {
 // ── the next step (the owner, 2026-10-27) ──
 export const NEXT_STEP_DAYS = 3; // shown from the third day the app was opened; Not now puts it away this long
 const NEXT_STEP = {
+  satori: ['Your wallet holds under 1 SATORI, so its predictions earn no rewards yet: the Satori contract rewards a wallet holding '
+    + `1 SATORI or more, the Satori Service one holding ${SERVICE_STAKE} or more.`, 'Get SATORI', 'receive'],
   eth: ['To earn more, let this app predict for you each day. The first step: add a little Base ETH to your wallet.', 'Open Wallet', 'receive'],
   gas: ['To earn more, preload a little gas: this app spends it to stake and to send your predictions each day.', 'Preload gas', 'preload'],
   auto: ["To earn more without playing every day, turn on Automatic: this app sends your predictions each day on its own.", 'Turn on Automatic', 'auto'],
@@ -312,12 +315,14 @@ const NEXT_STEP = {
 /**
  * A helpful nudge, as advice: someone who keeps opening the app but whose contract predictions aren't automatic yet
  * may not know what's missing. The first step (nextStep, src/ui/contractflow.js), its button, and Not now (away
- * NEXT_STEP_DAYS, then back while the step is still missing). Not Stake: the Stake card says it from the first day.
+ * NEXT_STEP_DAYS, then back while the step is still missing). Under 1 SATORI it says so from the first day, as the
+ * Stake card does Stake.
  */
 function nextStepReason({ base, days, dismissed, now }) {
-  if (days.filter((d) => d.ran).length < NEXT_STEP_DAYS || (dismissed != null && now - dismissed < NEXT_STEP_DAYS * 86400)) return [];
-  const step = NEXT_STEP[nextStep(base)];
-  if (!step) return [];
+  const id = nextStep(base);
+  const step = NEXT_STEP[id];
+  if (!step || (id !== 'satori' && days.filter((d) => d.ran).length < NEXT_STEP_DAYS)
+    || (dismissed != null && now - dismissed < NEXT_STEP_DAYS * 86400)) return [];
   const [text, button, act] = step;
   return [reason('next-step', 'contract', { text, button, act: { do: act }, dismiss: 'Not now' })];
 }

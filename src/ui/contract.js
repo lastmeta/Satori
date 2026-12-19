@@ -8,6 +8,7 @@ import qrcode from 'qrcode-generator';
 import { state } from './state.js';
 import { servicePause, unlockPrompt } from './parts.js';
 import { contractChecks, predictedToday, networkChecks, networkSent, relayChecks, relaysOn } from './contractflow.js';
+import { SERVICE_STAKE } from '../central/index.js';
 
 const b = () => state.base;
 const today = () => predictedToday(b());
@@ -65,7 +66,7 @@ const nowS = () => Date.now() / 1000;
 
 const network = (a) => html`<div class="card contract-card" data-test="network-card">
   ${flow('network', () => networkSent(state.central, nowS()), 'This app', () => (state.central.paused ? 'Paused' : networkSent(state.central, nowS()) ? 'Sent today' : 'Nothing sent lately'), SERVER, 'Satori Service')}
-  <p class="muted small">The app reads each data stream's latest values from the network, predicts the next ones with its own models, and sends the predictions back. Doing so costs no gas, those predictions are scored off-chain and rewards are provided on-chain.</p>
+  <p class="muted small">The app reads each data stream's latest values from the network, predicts the next ones with its own models, and sends the predictions back. Doing so costs no gas: those predictions are scored off-chain, and a wallet holding ${SERVICE_STAKE} SATORI or more on Base is rewarded on-chain for them. With less, stake with a pool (Service › Pool) to share its rewards.</p>
   ${checkList(a, () => networkChecks(state.central, nowS()))}
   ${servicePause(a, 'network-pause')}
 </div>`;

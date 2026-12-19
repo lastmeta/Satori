@@ -24,6 +24,8 @@ export const ALIAS_REPORT = Object.freeze({ 'alias-scoring': 'offchain,onchain',
 /** With an alias for the Satori Service (docs/design/wallets.md#an-alias-for-each-job): each its own job. */
 export const OFFCHAIN = 'offchain';
 export const ONCHAIN = 'onchain';
+/** The SATORI a wallet holds on Base for the Satori Service to reward it (central src/scripts/mint.py stake_requirement). */
+export const SERVICE_STAKE = 250;
 export const TIMEOUT_MS = 15_000; // satorilib: 10 s register, 15 s login and calls (server.py:106,207,405)
 
 /**

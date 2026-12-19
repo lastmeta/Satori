@@ -679,12 +679,15 @@ the page's JS context:
     shown to the person), `install` (`install()`), `dismiss` (the person
     puts the card away; `action.dismiss`, when present, names a second
     button that does the same), `go` (`go(tab)`; the fix is
-    at `#<tab>-<section>`), `receive` (the wallet needs Base ETH: the Wallet
-    tab's Receive, the address and its QR code; the person sends it),
+    at `#<tab>-<section>`), `receive` (the wallet needs SATORI or Base ETH:
+    the Wallet tab's Receive, the address and its QR code, Buy SATORI on
+    Uniswap; the person sends it),
     `preload` (`preloadGas()`, the person's request), `auto`
-    (`setPlay('auto')`). `next-step` (from the third day the app was opened:
-    the first of these missing for the app to predict on the Satori contract
-    by itself) has Not now: `dismiss('next-step')`, back after 3 days.
+    (`setPlay('auto')`). `next-step` (the first of these missing for the app
+    to predict on the Satori contract by itself: under 1 SATORI in the wallet
+    "Get SATORI" from the first day, as neither the contract nor the Satori
+    Service, which wants 250, rewards it; the rest from the third day the app
+    was opened) has Not now: `dismiss('next-step')`, back after 3 days.
   - `reasons`: every reason, highest first: `[{ id, status, channel, text }]`,
     `status` the reason's level: `'bad'`, `'warn'` (something is wrong for
     predicting or earning), `'idle'` (a calm state) or `'advice'` (nothing
@@ -696,7 +699,7 @@ the page's JS context:
     `wallet-mismatch`, `not-registered`, `gas-low`, `base-skipped`,
     `base-stuck` (a batch not mined for 10 min), `base-unreachable` (while
     the contract is in use); idle `asleep`, `starting`; advice `backup` (storage
-    not kept, no backup confirmed), `stake` (the wallet holds SATORI, not
+    not kept, no backup confirmed), `stake` (the wallet holds 1 SATORI or more, not
     staked: "Stake with this app to earn on the Satori contract."), `staked-elsewhere` (staked with another address, often another
     app's alias: "Stake here" moves it), `install` (the browser can add Satori, not installed, not put away),
     `relay-down` (some relay down, not all); note `base-unused-unreachable`

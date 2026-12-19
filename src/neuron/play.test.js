@@ -26,6 +26,11 @@ test('nextStep: the first thing missing for the app to predict on the contract b
   expect(nextStep(base({ play: 'manual' }))).toBe('auto');
   expect(nextStep(base({ play: 'manual', wallet: w({ staked: 'alias', eth: '0', lowEth: true }) }))).toBe('auto'); // its gas is in the alias
   expect(nextStep(base())).toBe(null); // automatic, staked, gas: nothing to do
-  expect(nextStep(base({ wallet: w({ satori: '0.5', eth: '0' }) }))).toBe(null); // under 1 SATORI: nothing to earn with yet
+  // under 1 SATORI: no rewards yet, SATORI first (before ETH: nothing to stake or send without it)
+  expect(nextStep(base({ wallet: w({ satori: '0.5', eth: '0', lowEth: true }) }))).toBe('satori');
+  expect(nextStep(base({ wallet: w({ satori: '0' }), alias: noGas }))).toBe('satori');
+  expect(nextStep(base({ play: 'manual', wallet: w({ satori: '0.999' }) }))).toBe('satori');
+  expect(nextStep(base({ wallet: w({ satori: '1' }) }))).toBe('stake'); // 1 is enough
+  expect(nextStep(base({ wallet: w({ satori: null }) }))).toBe(null); // the balance not read yet: nothing said
   expect(nextStep(base({ play: null }))).toBe(null);
 });
