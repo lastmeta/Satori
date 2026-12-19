@@ -572,6 +572,19 @@ test('import: the wallet by its private key; its alias and Nostr key derived fro
   await expect(page.locator('[data-test=nostr-pubkey]')).toHaveText(nostrPubkey(d.nostr));
 });
 
+test("setup: an Evrmore holder's line, its link the video guide, till 12-31-2026 ends (UTC); none after", async ({ context, page }) => {
+  await stubCentral(context);
+  await page.clock.setFixedTime(new Date('2026-12-31T23:59:59Z'));
+  await openApp(page);
+  const note = page.locator('.setup [data-test=evrmore-note]');
+  await expect(note).toHaveText('Held SATORI on Evrmore? Import that wallet by Dec 31 to claim it on Base. Watch how');
+  await expect(note.getByRole('link', { name: 'Watch how' })).toHaveAttribute('href', 'https://youtu.be/-q1Mh7W6AZY');
+  await page.clock.setFixedTime(new Date('2027-01-01T00:00:00Z'));
+  await reloadApp(page);
+  await expect(page.getByRole('button', { name: 'Import', exact: true })).toBeVisible();
+  await expect(note).toHaveCount(0);
+});
+
 test("import: a standard wallet's 12 words open the address MetaMask shows; Backup's 24 words reopen it", async ({ context, page }) => {
   await stubCentral(context);
   await openApp(page);
