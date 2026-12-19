@@ -442,7 +442,7 @@ export function createAgent(app) {
     /** Nostr: the key, the relays and their state, the subscribed streams with the latest observation and our `_pred`. */
     async nostr() { ready(); return nostrStatus(); },
     /** The relays' stream catalog (newest per provider and stream, no tombstones); `pred` and `subscribed` marked. */
-    async discover() { ready(); const list = await app.nostr.discover(); state.catalog = list; return list; },
+    async discover(opts) { ready(); const list = await app.nostr.discover(opts); state.catalog = list; state.catalogCounts = null; return list; },
     /**
      * The Market tab (docs/design/market.md#the-market-tab): `forSale`, every stream the relays announce with a price
      * (discover()'s entries, with its listing's `price` in SATORI and the track record's `record` when watched); and
@@ -450,7 +450,7 @@ export function createAgent(app) {
      */
     async market() {
       ready();
-      const list = state.catalog.length ? state.catalog : await window.satori.discover();
+      const list = state.saleRead ? state.sale : (await app.nostr.browse({ filter: (s) => !!listingOf(s) })).list;
       const records = await app.nostr.records();
       const forSale = list.filter((s) => listingOf(s) && watchable(s)).map((s) => ({ pubkey: s.pubkey, stream: s.stream_name, name: s.name,
         description: s.description, cadence_seconds: s.cadence_seconds, price: formatEther(listingOf(s).price),

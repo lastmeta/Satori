@@ -19,7 +19,7 @@ import { createRelay } from '../nostr/relay.js';
 import { peerSocket } from '../nostr/peer.js';
 import {
   KIND, PRED, DIRECT_TAG, takesDirect, observationEvent, announceEvent, tombstoneEvent, subscriptionEvent, relayListEvent, predMetadata,
-  catalog, tombstoned, parseObservation, deliveryOf, numericValue, predValue, relayUuid, heartbeatEvent,
+  catalog, tombstoned, candidates, catalogMatch, parseObservation, deliveryOf, numericValue, predValue, relayUuid, heartbeatEvent,
 } from '../nostr/satori.js';
 import { createMarket, listingOf, amountOf, priceOf } from './market.js';
 import { AHEAD_S } from '../db/index.js';
@@ -42,6 +42,7 @@ export const MARKET_ID = 'satori-market'; // 34602 and 34603 addressed to us (Li
 const PAGE = 500; // strfry's maxFilterLimit (client.py:72-75)
 const MAX_FILTERS = 200; // strfry's maxReqFilterSize
 const MAX_PAGES = 100;
+const SCAN_REUSE_S = 600; // a catalog read is taken again by a search for this long (browse's reuse)
 const VERIFY_SLICE = 20; // catalog events checked between yields (~4 ms each): the page stays responsive
 
 const HEX64 = /^[0-9a-f]{64}$/;
@@ -581,14 +582,17 @@ export function createNostr({ db, key, aliasPubkey, central, defaults, makeRelay
   }
 
   /**
-   * The relays' catalog, for discover() and the scan for prediction streams: one run at a time, shared by whoever asks
-   * while it runs (each one's step(step, done, total) told as it goes). → { list: catalog() entries with their events,
-   * gone: the streams tombstoned (`pubkey:d`), from: event id → the relays that sent it, reached: the relays whose
+   * The relays' catalog, as the relays sent it, for discover() and browse(): one run at a time, shared by whoever asks
+   * while it runs (each one's step(step, done, total) told as it goes). Nothing is checked here (genuine() and lazy()
+   * do that, for what is kept or shown). `reuse`: the last read, if it is under 10 minutes old (a search box's
+   * next word asks no relay again). → { events, from: event id → the relays that sent it, reached: the relays whose
    * catalog came back }
    */
   let scanning = null;
+  let lastScan = null;
   const scanSteps = new Set();
-  function scan(step) {
+  function scan(step, reuse = false) {
+    if (reuse && lastScan && now() - lastScan.at < SCAN_REUSE_S) return Promise.resolve(lastScan);
     scanSteps.add(step);
     scanning ??= (async () => {
       const tell = (...a) => { for (const f of scanSteps) f(...a); };
@@ -603,8 +607,8 @@ export function createNostr({ db, key, aliasPubkey, central, defaults, makeRelay
         tell('ask', ++answered, asked.length);
         return list;
       }))).flat();
-      const signed = await genuine(events, (done, total) => tell('verify', done, total));
-      return { list: catalog(signed), gone: tombstoned(signed), from, reached: got };
+      lastScan = { events, from, reached: got, at: now() };
+      return lastScan;
     })().finally(() => {
       scanning = null;
       scanSteps.clear();
@@ -613,11 +617,48 @@ export function createNostr({ db, key, aliasPubkey, central, defaults, makeRelay
   }
 
   /**
+   * The catalog's first `limit` entries matching `query` (and `filter`, a test of an entry), each announcement's signature
+   * checked only when it is a candidate to show: the pairs newest first by their newest claim, each pair's claims newest
+   * first, the first whose id and signature check is the stream's announcement (a forged newer one is passed over, so
+   * it hides nothing and replaces nothing; a tombstone hides the stream only if it checks). A pair is looked at only if
+   * some claim of it matches, and its checked announcement must match too. Checks are shared with every other
+   * (`checked`), a signature once per page load. step('verify', found, wanted) as it goes.
+   * → { list: entries, announced: streams claimed and passing `filter`, hidden: those `filter` drops, matching: streams
+   * some claim of which matches (not checked) }
+   */
+  async function lazy(events, { query = '', limit = Infinity, filter }, step) {
+    const pairs = candidates(events);
+    const ok = (x) => !!x && catalogMatch(x, query) && (!filter || !!filter(x));
+    const live = pairs.filter((p) => p.cands[0].entry);
+    const announced = live.filter((p) => !filter || filter(p.cands[0].entry)).length;
+    const possible = pairs.filter((p) => p.cands.some((c) => ok(c.entry)));
+    const wanted = Math.min(limit, possible.length);
+    const list = [];
+    let looked = 0;
+    step(0, wanted);
+    for (const p of possible) {
+      if (list.length >= limit) break;
+      let win = null;
+      for (const c of p.cands) {
+        const good = verifyEvent(c.event, checked);
+        if (++looked % VERIFY_SLICE === 0) await new Promise((r) => setTimeout(r, 0));
+        if (good) { win = c; break; }
+      }
+      if (win && ok(win.entry)) {
+        list.push(win.entry);
+        step(list.length, wanted);
+      }
+    }
+    list.sort((a, b) => b.created_at - a.created_at);
+    return { list, announced, hidden: live.length - announced, matching: possible.length };
+  }
+
+  /**
    * The scan for prediction streams (the watch's), bounded whatever the network's size (the owner, 2026-10-28: scale;
    * scan() reads the whole catalog, up to MAX_PAGES × PAGE per relay). The selection takes newcomers most recently
    * announced first, at most WATCH_CAP (selectWatched), so each relay is read newest first only until WATCH_CAP
    * prediction streams we don't know are among its pages; then the current announcements of those we know (watched,
-   * bought, ours, and every one's source) by author and #d. → as scan()
+   * bought, ours, and every one's source) by author and #d. → { list: catalog() entries, gone: tombstoned(), from, reached }
    */
   function watchScan(step) {
     return (async () => {
@@ -653,6 +694,15 @@ export function createNostr({ db, key, aliasPubkey, central, defaults, makeRelay
       return { list: catalog(signed), gone: tombstoned(signed), from, reached: got };
     })();
   }
+
+  const activeUuids = async () => new Set((await db.relayStreams({ active: true })).map((r) => r.uuid));
+  const marked = (list, from, active) => list.map(({ event, ...s }) => ({ ...s, relays: from.get(event.id),
+    subscribed: active.has(relayUuid(s.pubkey, s.stream_name)) }));
+  const browse = ({ query = '', limit, filter, reuse = false } = {}) => progress.run('discover', async (step) => {
+    const scanned = await scan(step, reuse);
+    const r = await lazy(scanned.events, { query: String(query ?? ''), limit: limit ?? Infinity, filter }, (done, total) => step('verify', done, total));
+    return { ...r, list: marked(r.list, scanned.from, await activeUuids()) };
+  });
 
   /**
    * The events whose id and signature check (verifyEvent), each id once, in slices with a yield between them (a
@@ -791,16 +841,28 @@ export function createNostr({ db, key, aliasPubkey, central, defaults, makeRelay
 
     /**
      * The relays' catalog: only announcements whose signature checks, newest per (provider, stream), no tombstones;
-     * `pred` and `subscribed` marked, and `relays`: the ones that sent it.
+     * `pred` and `subscribed` marked, and `relays`: the ones that sent it. With a `query` (words, all of them in the
+     * name, stream, description or tags) or a `limit` (at most so many, newest first) only what is asked is checked, so
+     * it is quick; with neither, every announcement is (seconds per thousand) and the watched set is kept from it.
      */
-    discover: () => progress.run('discover', async (step) => {
-      const scanned = await scan(step);
-      const { list, from } = scanned;
-      background(applyWatch(scanned)); // the watched set, from the same catalog (it notes who takes direct links)
-      const active = new Set((await db.relayStreams({ active: true })).map((r) => r.uuid));
-      return list.map(({ event, ...s }) => ({ ...s, relays: from.get(event.id),
-        subscribed: active.has(relayUuid(s.pubkey, s.stream_name)) }));
-    }),
+    discover: ({ query, limit } = {}) => {
+      if (query != null && typeof query !== 'string') throw new Error('discover: query is a string.');
+      if (limit != null && !(Number.isSafeInteger(limit) && limit > 0)) throw new Error('discover: limit is a positive integer.');
+      if (query || limit) return browse({ query, limit }).then((r) => r.list);
+      return progress.run('discover', async (step) => {
+        const scanned = await scan(step);
+        const signed = await genuine(scanned.events, (done, total) => step('verify', done, total));
+        const all = { list: catalog(signed), gone: tombstoned(signed), from: scanned.from, reached: scanned.reached };
+        background(applyWatch(all)); // the watched set, from the same catalog (it notes who takes direct links)
+        return marked(all.list, all.from, await activeUuids());
+      });
+    },
+    /**
+     * The page's catalog: discover({ query, limit }) with a `filter` (a test of an entry), `reuse` (the last read of the
+     * relays, if recent), and the counts before any check: { list, announced, hidden, matching }. The watched set is not
+     * kept from it (it checks little; the scan for prediction streams does that).
+     */
+    browse,
 
     /** The track record: every watched prediction stream's record, best first (docs/design/track-record.md#api-windowsatori-llmstxt). */
     records: () => watch.list(),

@@ -170,24 +170,57 @@ function newestAnnouncements(events) {
 /** The streams whose newest announcement is a tombstone, as `pubkey:d` (the track record drops a watched one at once). */
 export const tombstoned = (events) => new Set([...newestAnnouncements(events)].filter(([, e]) => tag(e, 'd') && isDeleted(e)).map(([k]) => k));
 
+/** An announcement's catalog entry, or null: no `d`, a tombstone, or content that is not a JSON object. */
+function entryOf(e) {
+  const d = tag(e, 'd');
+  if (!d || isDeleted(e)) return null;
+  let m;
+  try { m = JSON.parse(e.content); } catch { return null; }
+  if (!m || typeof m !== 'object') return null;
+  return {
+    pubkey: e.pubkey, stream_name: d, name: String(m.name ?? ''), description: String(m.description ?? ''),
+    cadence_seconds: Number.isFinite(m.cadence_seconds) ? m.cadence_seconds : null,
+    price_per_obs: Number(m.price_per_obs) || 0, encrypted: !!m.encrypted, approval_required: !!m.approval_required,
+    tags: Array.isArray(m.tags) ? m.tags.map(String) : [], metadata: m.metadata ?? null,
+    created_at: e.created_at, pred: d.endsWith(PRED), event: e,
+  };
+}
+
 export function catalog(events) {
-  const newest = newestAnnouncements(events);
   const out = [];
-  for (const e of newest.values()) {
-    const d = tag(e, 'd');
-    if (!d || isDeleted(e)) continue;
-    let m;
-    try { m = JSON.parse(e.content); } catch { continue; }
-    if (!m || typeof m !== 'object') continue;
-    out.push({
-      pubkey: e.pubkey, stream_name: d, name: String(m.name ?? ''), description: String(m.description ?? ''),
-      cadence_seconds: Number.isFinite(m.cadence_seconds) ? m.cadence_seconds : null,
-      price_per_obs: Number(m.price_per_obs) || 0, encrypted: !!m.encrypted, approval_required: !!m.approval_required,
-      tags: Array.isArray(m.tags) ? m.tags.map(String) : [], metadata: m.metadata ?? null,
-      created_at: e.created_at, pred: d.endsWith(PRED), event: e,
-    });
+  for (const e of newestAnnouncements(events).values()) {
+    const x = entryOf(e);
+    if (x) out.push(x);
   }
   return out.sort((a, b) => b.created_at - a.created_at);
+}
+
+/** Whether a catalog entry matches the search words (all of them, any case). */
+export function catalogMatch(s, q) {
+  const text = `${s.stream_name} ${s.name} ${s.description} ${s.tags.join(' ')}`.toLowerCase();
+  return q.toLowerCase().split(/\s+/).filter(Boolean).every((w) => text.includes(w));
+}
+
+/**
+ * The announcements as they are claimed, none of their signatures checked: one `{ key, cands }` per `pubkey:d`, its
+ * well-formed events newest first (each `{ event, entry }`, entry null for a tombstone), the pairs newest first by their
+ * newest claim. For a lazy catalog (docs/design/nostr.md): the caller checks a pair's candidates in order and takes the
+ * first that checks, so a forged newer event hides nothing and replaces nothing, as catalog() over checked events.
+ */
+export function candidates(events) {
+  const by = new Map();
+  const seen = new Set();
+  for (const e of events) {
+    if (e?.kind !== KIND.ANNOUNCE || !wellTagged(e) || typeof e.pubkey !== 'string' || !Number.isFinite(e.created_at) || !tag(e, 'd')) continue;
+    const id = `${e.id}:${e.sig}`;
+    if (seen.has(id)) continue;
+    seen.add(id);
+    const key = `${e.pubkey}:${tag(e, 'd')}`;
+    if (!by.has(key)) by.set(key, []);
+    by.get(key).push({ event: e, entry: entryOf(e) });
+  }
+  return [...by].map(([key, cands]) => ({ key, cands: cands.sort((a, b) => b.event.created_at - a.event.created_at) }))
+    .sort((a, b) => b.cands[0].event.created_at - a.cands[0].event.created_at);
 }
 
 /**

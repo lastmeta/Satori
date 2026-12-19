@@ -4,6 +4,14 @@ The history of what changed for agents and for people driving the page,
 newest first. The current reference is /llms.txt; read that first. An entry's
 "below" or "above" meant /llms.txt as it was then.
 
+## Changed 2026-12-19 (Network Streams in seconds on a phone)
+
+- `discover({ query, limit })` takes words (all in the name, stream name, description or tags) and a count, and checks
+  the signatures of only the announcements it returns (the newest per stream whose signature checks, as before: a forged
+  newer one hides nothing, a tombstone hides a stream only if it checks). With neither it checks every announcement, as
+  before. The Network Streams card reads the first 50 matches this way as you type, and the Streams folds say what is
+  inside ("Service Streams · 12", "Contract Streams · 6 games").
+
 ## Changed 2026-12-19 (SATORI's price)
 
 - `base()` has `price`: SATORI's price in USDC, read with the status from its

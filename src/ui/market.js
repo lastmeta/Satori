@@ -15,7 +15,7 @@ import { shortKey, saleText, boughtText, buyerText, graceText } from './format.j
 export const DEFAULT_PRICE = '0.00001';
 
 const m = () => state.nostr.market ?? { selling: [], bought: [], error: null };
-const forSale = () => state.catalog.filter((s) => listingOf(s) && watchable(s)); // what this app can buy (nostr buy)
+const forSale = () => state.sale.filter((s) => listingOf(s) && watchable(s)); // what this app can buy (nostr buy)
 const predicted = () => state.nostr.subscriptions.filter((s) => s.predict);
 const sum = (xs) => xs.reduce((n, x) => n + Number(x || 0), 0);
 const fmt = (n) => (Math.round(n * 1e8) / 1e8).toString();
@@ -99,9 +99,9 @@ export function marketTab(a) {
       <h2>Buying</h2>
       <p class="muted small" hidden="${() => m().bought.length > 0}">Nothing bought yet.</p>
       <div class="crows">${() => m().bought.map((b) => buyingRow(b, a).key(`${b.channel}:${b.status}:${b.left}:${b.refundable}:${b.closeAt}:${b.grace}`))}</div>
-      <div class="mfind"><button class="${() => (state.forSaleOpen ? 'small-btn' : 'small-btn primary')}" data-test="market-find" aria-expanded="${() => String(state.forSaleOpen)}" @click="${() => { state.forSaleOpen = !state.forSaleOpen; if (state.forSaleOpen && !state.catalog.length && !state.discovering) a.discover(); }}">${() => (state.forSaleOpen ? 'Hide streams for sale' : 'Find streams for sale')}</button></div>
+      <div class="mfind"><button class="${() => (state.forSaleOpen ? 'small-btn' : 'small-btn primary')}" data-test="market-find" aria-expanded="${() => String(state.forSaleOpen)}" @click="${() => { state.forSaleOpen = !state.forSaleOpen; if (state.forSaleOpen && !state.saleRead && !state.discovering) a.discoverSale(); }}">${() => (state.forSaleOpen ? 'Hide streams for sale' : 'Find streams for sale')}</button></div>
       <div data-test="market-for-sale" hidden="${() => !state.forSaleOpen}">
-        <div class="card-head"><p class="muted small">${() => (state.discovering ? 'Asking the relays…' : forSale().length ? `${forSale().length} for sale on the relays` : state.catalog.length ? 'Nothing is for sale on the relays right now.' : 'Refresh to see what the relays offer.')}</p><button class="small-btn" data-test="market-refresh" disabled="${() => state.discovering}" @click="${a.discover}">${() => (state.discovering ? 'Looking…' : 'Refresh')}</button></div>
+        <div class="card-head"><p class="muted small">${() => (state.discovering ? 'Asking the relays…' : forSale().length ? `${forSale().length} for sale on the relays` : state.saleRead ? 'Nothing is for sale on the relays right now.' : 'Refresh to see what the relays offer.')}</p><button class="small-btn" data-test="market-refresh" disabled="${() => state.discovering}" @click="${a.discoverSale}">${() => (state.discovering ? 'Looking…' : 'Refresh')}</button></div>
         ${unlockPrompt(a, 'buy', 'buy')}
         <div class="crows">${() => forSale().map((s) => saleRow(s, a).key(`${s.pubkey}:${s.stream_name}:${recordOf(s)?.markText ?? ''}`))}</div>
       </div>

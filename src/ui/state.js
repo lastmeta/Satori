@@ -151,6 +151,9 @@ export const state = reactive({
   recordError: '',
   recordsAll: false,
   catalogQuery: '',
+  catalogCounts: null, // the Network Streams card's: { announced, hidden, matching } as the relays announce them, before any check
+  sale: [], // Market › Find streams for sale: the announcements with a listing, checked
+  saleRead: false,
   forSaleOpen: false, // Market › Buying › Find streams for sale: the streams for sale shown
   discovering: false,
   subscribing: '', // `${pubkey}:${stream}` in flight

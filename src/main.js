@@ -1249,7 +1249,7 @@ watch(() => {
 });
 /** The Market tab: what the relays offer, asked for when it opens and nothing is known yet. */
 watch(() => state.tab === 'market' && state.screen === 'home', (open) => {
-  if (open && !state.catalog.length && !state.discovering) void actions.discover();
+  if (open && !state.saleRead && !state.discovering) void actions.discoverSale();
 });
 watch(lineOf(['reward'], createHold({ show: (v) => { state.rewardLine = v.line; } }))); // Service › Reward address
 /** The Models tab's status: the poll's, the Base batch's, the training pass's or a Retrain's step, in Home's hero's words at its pace (no ring). */

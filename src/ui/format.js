@@ -201,11 +201,7 @@ export function predText(v) {
   return Number.isFinite(n) ? fmtNum(n) : v;
 }
 
-/** Whether a catalog entry matches the search words (all of them, any case). */
-export function catalogMatch(s, q) {
-  const text = `${s.stream_name} ${s.name} ${s.description} ${s.tags.join(' ')}`.toLowerCase();
-  return q.toLowerCase().split(/\s+/).filter(Boolean).every((w) => text.includes(w));
-}
+export { catalogMatch } from '../nostr/satori.js';
 
 // ── Base (docs/design/base.md) ──
 

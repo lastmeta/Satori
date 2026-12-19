@@ -65,8 +65,13 @@ test('discover, subscribe, observations in, `_pred` out on the relay we write to
 
   // Network Streams (on Streams): discover, search, subscribe from the UI.
   await page.evaluate(() => window.satori.go('streams'));
-  await page.getByText('Network Streams', { exact: true }).click();
+  // The folds say what is inside before they are opened.
+  await expect(page.locator('[data-test=network] > summary')).toHaveText("Network Streams · search the relays' streams");
+  await expect(page.locator('[data-test=records] > summary')).toHaveText(/^Prediction Streams · (none yet|\d+)$/);
+  await expect(page.locator('[data-test=contract-streams] > summary')).toHaveText(/^Contract Streams · (open to read|\d+ games?)$/);
+  await page.locator('[data-test=network] > summary').click();
   await page.getByLabel('Search streams').fill(stream);
+  await expect(page.locator('[data-test=catalog-summary]')).toContainText('announced, not checked');
   const row = page.locator('[data-test=catalog-row]').filter({ hasText: stream });
   await expect(row).toHaveCount(1);
   await expect(row).toContainText('E2E walk');
@@ -155,7 +160,7 @@ test('discover, subscribe, observations in, `_pred` out on the relay we write to
   expect(await centralRelay.fetch([{ authors: [me] }])).toEqual([]);
 
   // Network Streams' one button: Predict follows and predicts at once; Stop predicting unfollows.
-  await page.getByText('Network Streams', { exact: true }).click(); // folded again after the reload
+  await page.locator('[data-test=network] > summary').click(); // folded again after the reload
   await page.getByLabel('Search streams').fill(stream);
   await row.locator('[data-test=catalog-action]').click();
   await expect(row.locator('[data-test=catalog-action]')).toHaveText('Stop predicting');

@@ -37,7 +37,7 @@ export function streamsCard(a) {
   const failing = () => (c().registration && !c().registration.ok) || !!c().lastSubmit?.error || c().lastSubmit?.successful === 0;
   return html`
   <details class="card records central" id="service-streams" data-test="streams">
-    <summary>Service Streams</summary>
+    <summary>${() => `Service Streams · ${state.streams.length || 'none yet'}`}</summary>
     <div class="nhead">
       <p data-test="network-line" class="${() => (failing() ? 'error' : '')}">${() => networkLine(c())}</p>
       <button class="small-btn" data-test="poll-now" @click="${a.pollNow}" disabled="${() => state.central.polling || state.central.paused}">${() => (state.central.polling ? 'Refreshing…' : 'Refresh')}</button>
@@ -76,7 +76,7 @@ function nostrCard(a) {
   const n = () => state.nostr;
   return html`
   <details class="card nostr" data-test="relay-streams">
-    <summary>Published Network Streams</summary>
+    <summary>${() => `Published Network Streams · ${state.nostr.subscriptions.length || 'none yet'}`}</summary>
     <p class="muted" hidden="${() => n().subscriptions.length > 0}">Not yet publishing any streams to the relays.</p>
     <div class="srows" hidden="${() => !n().subscriptions.length}">
       <div class="row nrow head" aria-hidden="true"><span>Stream</span><span class="num">Latest</span><span>Observed</span><span class="num">Our _pred</span><span class="num">Seq</span><span>Relays</span><span></span></div>
@@ -111,7 +111,7 @@ function recordsCard(a) {
   const shown = () => (state.recordsAll ? groups() : firstRows(groups(), SHOWN));
   return html`
   <details class="card records" data-test="records">
-    <summary>Prediction Streams</summary>
+    <summary>${() => `Prediction Streams · ${state.records.length || 'none yet'}`}</summary>
     <p class="muted small rstatus" data-test="records-status"><i class="spin" aria-hidden="true" hidden="${() => !state.watchLine}"></i><span>${() => state.watchLine || watchText(state.nostr.watching, state.records)}</span></p>
     <div class="rrows" hidden="${() => !state.records.length}">
       <div class="rrow head" aria-hidden="true"><span>Source, then its predictors</span><span>Against no change</span><span class="rfrom">Scored</span><span>Cadence</span></div>
@@ -136,9 +136,22 @@ function catRow(s, a) {
 const listed = (s) => !s.pred || !!listingOf(s);
 const shownCatalog = () => state.catalog.filter((s) => listed(s) && catalogMatch(s, state.catalogQuery));
 
+/** The Network Streams fold's word: what to expect inside, from the last read (the relays are asked when it opens). */
+const networkWord = () => (state.catalogCounts ? `Network Streams · ${state.catalogCounts.announced}` : state.catalog.length ? `Network Streams · ${state.catalog.length}` : "Network Streams · search the relays' streams");
+/** The Contract Streams fold's word: the games the Satori contract's streams are in, once read. */
+const contractWord = (v) => {
+  const games = new Set(v.streams.map((s) => s.gameId)).size;
+  return `Contract Streams · ${v.loaded ? `${games} game${games === 1 ? '' : 's'}` : 'open to read'}`;
+};
+
 function network(a) {
   const total = () => state.catalog.filter(listed).length;
   const summary = () => {
+    const k = state.catalogCounts;
+    if (k && !state.discovering) {
+      return `${k.announced} announced, not checked (${k.hidden} prediction streams hidden) · ${k.matching} match`
+        + (k.matching > CATALOG_SHOWN ? `, the first ${CATALOG_SHOWN} checked and shown` : ', checked and shown');
+    }
     if (!state.catalog.length) return state.discovering ? 'Asking the relays…' : 'Discover the streams the relays announce.';
     const hits = shownCatalog().length;
     return `${total()} streams (${state.catalog.length - total()} prediction streams hidden) · ${hits} match`
@@ -146,10 +159,10 @@ function network(a) {
   };
   return html`
   <details class="card" data-test="network" @toggle="${(e) => e.target.open && !state.catalog.length && !state.discovering && a.discover()}">
-    <summary>Network Streams</summary>
+    <summary>${() => networkWord()}</summary>
     <form class="search" @submit="${(e) => { e.preventDefault(); a.discover(); }}">
       <input name="q" type="search" aria-label="Search streams" placeholder="Search: bitcoin, weather, …" autocomplete="off"
-        @input="${(e) => (state.catalogQuery = e.target.value)}">
+        @input="${(e) => { state.catalogQuery = e.target.value; a.search(); }}">
       <button type="submit" disabled="${() => state.discovering}">${() => (state.discovering ? 'Discovering…' : state.catalog.length ? 'Refresh' : 'Discover')}</button>
     </form>
     <p class="muted small" data-test="catalog-summary">${() => state.networkLine || summary()}</p>
@@ -195,7 +208,7 @@ function votesCard(a) {
   const v = votes;
   return html`
   <details class="card" data-test="contract-streams" @toggle="${(e) => e.target.open && a.loadVotes()}">
-    <summary>Contract Streams</summary>
+    <summary>${() => contractWord(votes())}</summary>
     <p class="muted small vhead" data-test="votes-status"><i class="spin" aria-hidden="true" hidden="${() => !v().loading}"></i><span>${() => votesHead(v())}</span></p>
     <p class="error small" role="alert" data-test="votes-error" hidden="${() => !v().error}"><span>${() => `The chain did not answer: ${v().error}`}</span> <button class="small-btn" data-test="votes-again" disabled="${() => v().loading}" @click="${a.loadVotes}">Try again</button></p>
     <div class="crows">${() => v().streams.map((s) => voteRow(s, a).key(`${s.streamId}:${s.gameId}:${s.approved}:${s.isDefault}:${s.name}`))}</div>

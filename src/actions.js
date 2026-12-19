@@ -14,6 +14,8 @@ import { shareLink, sharedLink } from './neuron/referral.js';
 import { queueOf, stepOf, favoritesIn, played, opensAgain, callOf } from './ui/gameflow.js';
 import { playerOf } from './neuron/play.js';
 import { DEFAULT_PRICE } from './ui/market.js';
+import { CATALOG_SHOWN } from './ui/streams.js';
+import { listingOf } from './neuron/market.js';
 import { formatEther, getAddress, isAddress, parseEther } from 'viem';
 import { setTheme } from './ui/theme.js';
 import { writePref, readFavorites, writeFavorites, SORT_KEY, INSTALL_KEY, NEXT_STEP_KEY } from './ui/prefs.js';
@@ -47,6 +49,18 @@ export function createActions(app) {
     state.step = step;
   }
 
+  const SEARCH_PAUSE_MS = 300;
+  let searchTimer = 0;
+  let browsing = 0; // the newest Network Streams read: an older answer arriving later is dropped
+  /** The card's list: its search's first matches, not prediction streams unless sold on the Market. */
+  async function browseCard(reuse) {
+    const n = ++browsing;
+    const { list, announced, hidden, matching } = await app.nostr.browse({ query: state.catalogQuery, limit: CATALOG_SHOWN,
+      filter: (s) => !s.pred || !!listingOf(s), reuse });
+    if (n !== browsing) return;
+    state.catalog = list;
+    state.catalogCounts = { announced, hidden, matching };
+  }
   /** A UI action whose error is shown at state[key], cleared when it starts. */
   const shownAt = (key, fn) => async (...args) => {
     state[key] = '';
@@ -323,10 +337,29 @@ export function createActions(app) {
     update: applyUpdate,
     dismissNotice() { state.noticeDismissed = true; },
     setAside: () => setAsideDb().catch((err) => console.error('[satori] set aside', err)),
+    /**
+     * Streams › Network Streams: the relays read again, and the first CATALOG_SHOWN streams for the search (prediction
+     * streams not for sale hidden) checked: only those signatures, so a phone shows them in seconds.
+     */
     discover: shownAt('networkError', async () => {
       state.discovering = true;
       try {
-        state.catalog = await app.nostr.discover();
+        await browseCard(false);
+      } finally {
+        state.discovering = false;
+      }
+    }),
+    /** The search box changed: the first matches checked from the last read of the relays (after a pause in typing). */
+    search() {
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(() => void shownAt('networkError', () => browseCard(true))(), SEARCH_PAUSE_MS);
+    },
+    /** Market › Find streams for sale: the streams announced with a listing on this chain's contract, checked. */
+    discoverSale: shownAt('networkError', async () => {
+      state.discovering = true;
+      try {
+        state.sale = (await app.nostr.browse({ filter: (s) => !!listingOf(s) })).list;
+        state.saleRead = true;
       } finally {
         state.discovering = false;
       }

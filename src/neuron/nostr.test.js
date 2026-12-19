@@ -4,6 +4,7 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { memoryDb, memoryConn } from '../../test/memory-db.js';
 import { openDb } from '../db/index.js';
+import { schnorr } from '@noble/curves/secp256k1';
 import { signEvent, verifyEvent, nostrPubkey } from '../nostr/event.js';
 import { announceEvent, observationEvent, tombstoneEvent, relayUuid } from '../nostr/satori.js';
 import { forecast, explainForecast } from '../engine/index.js';
@@ -328,6 +329,73 @@ describe('discover', () => {
     expect(list.map((s) => [s.stream_name, s.name]).sort()).toEqual([['ada', 'ADA'], ['btc', 'Bitcoin']]);
     // a second discover checks only what it has not seen: the same answer
     expect((await nostr.discover()).map((s) => s.stream_name).sort()).toEqual(['ada', 'btc']);
+  });
+  describe('lazily: only what is asked is checked (a phone, 21,000 announcements)', () => {
+        async function ready(extra = []) {
+      await boot();
+      openAll();
+      await settle();
+      const c = relays.get(CENTRAL_RELAY);
+      for (let i = 0; i < 40; i++) c.stored.push(announce(`s${i}`, { name: i % 2 ? `odd ${i}` : `even ${i}` }, clock - 1000 + i));
+      c.stored.push(...extra);
+      return c;
+    }
+    test('discover({ limit }) returns the newest announcements and checks about that many, not all', async () => {
+      await ready();
+      const list = await nostr.discover({ limit: 5 });
+      expect(list.map((s) => s.stream_name)).toEqual(['s39', 's38', 's37', 's36', 's35']);
+      expect(list[0]).toMatchObject({ pubkey: PROV_PUB, subscribed: false, pred: false, relays: [CENTRAL_RELAY] });
+      expect(list[0].event).toBeUndefined();
+    });
+    test('the checks are counted: limit 5 of 40 is 5 schnorr verifies, a search for odd ones checks only the odd, the same again none', async () => {
+      await ready();
+      const spy = vi.spyOn(schnorr, 'verify');
+      await nostr.discover({ limit: 5 });
+      expect(spy).toHaveBeenCalledTimes(5);
+      spy.mockClear();
+      const odd = await nostr.discover({ query: 'odd', limit: 3 });
+      expect(odd.map((s) => s.stream_name)).toEqual(['s39', 's37', 's35']);
+      expect(spy).not.toHaveBeenCalled(); // s39, s37 and s35 were checked by the first call: each signature once
+      spy.mockClear();
+      expect((await nostr.discover({ query: 'EVEN 2' })).map((s) => s.stream_name).sort()).toEqual(['s12', 's2', 's20', 's22', 's24', 's26', 's28', 's32']);
+      expect(spy).toHaveBeenCalledTimes(8);
+      spy.mockRestore();
+    });
+    test('a forged newer announcement is passed over for the genuine older one, a forged tombstone hides nothing, a genuine one does', async () => {
+      const real = announce('btc', { name: 'Bitcoin' }, clock - 100);
+      const newer = announce('btc', { name: 'Evil' }, clock);
+      const forged = { ...newer, sig: real.sig };
+      const eth = announce('eth', {}, clock - 100);
+      const fakeStone = { ...signEvent(tombstoneEvent('eth', PROV_PUB, clock), ME), pubkey: PROV_PUB };
+      const gone = announce('gone', {}, clock - 100);
+      await ready([real, forged, eth, fakeStone, gone, signEvent(tombstoneEvent('gone', PROV_PUB, clock), PROV)]);
+      const list = await nostr.discover({ limit: 100 });
+      expect(list.find((s) => s.stream_name === 'btc').name).toBe('Bitcoin');
+      expect(list.find((s) => s.stream_name === 'eth')).toBeTruthy();
+      expect(list.find((s) => s.stream_name === 'gone')).toBeUndefined();
+      expect(list).toHaveLength(42);
+      expect((await nostr.discover({ query: 'evil' }))).toEqual([]); // the claim's words, no checked announcement says them
+    });
+    test('browse: the counts before any check, a filter, reuse reads no relay again', async () => {
+      const c = await ready([announce('s1_pred', {})]);
+      const first = await nostr.browse({ limit: 4, filter: (s) => !s.pred });
+      expect(first).toMatchObject({ announced: 40, hidden: 1, matching: 40 });
+      expect(first.list).toHaveLength(4);
+      const asked = vi.spyOn(c, 'fetch');
+      const spy = vi.spyOn(schnorr, 'verify');
+      const again = await nostr.browse({ query: 'even', limit: 4, filter: (s) => !s.pred, reuse: true });
+      expect(asked).not.toHaveBeenCalled();
+      expect(again.matching).toBe(20);
+      expect(again.list.map((s) => s.stream_name)).toEqual(['s38', 's36', 's34', 's32']);
+      expect(spy).toHaveBeenCalledTimes(2); // s38 and s36 were checked by the first call: s34 and s32 are new
+      spy.mockRestore();
+    });
+    test('discover() with neither checks everything and keeps the watched set, as before; bad arguments are errors', async () => {
+      await ready();
+      expect(await nostr.discover()).toHaveLength(40);
+      expect(() => nostr.discover({ limit: 0 })).toThrow(/limit/);
+      expect(() => nostr.discover({ query: 3 })).toThrow(/query/);
+    });
   });
   test('work: discover asks the relays (0 of n, then each that answered); subscribe finds the stream first (src/neuron/work.js)', async () => {
     db = await memoryDb();
