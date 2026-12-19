@@ -66,6 +66,12 @@ test('the Game tab: greyed out while automatic; by hand, pick, skip, back, submi
   await expect(name(page)).toHaveText('bitcoin', { timeout: 30_000 }); // read meanwhile, behind the switch
   await expect(t(page, 'game-board')).toHaveAttribute('inert', 'true');
   await shot(page, 'game-auto.png');
+  // Keep automatic: back to Home, still automatic; the Game tab shows the switch again
+  await t(page, 'play-keep').click();
+  await expect(page.locator('body')).toHaveAttribute('data-tab', 'home');
+  await expect(t(page, 'game-tab')).toHaveAttribute('data-play', 'auto');
+  await page.evaluate(() => window.satori.go('game'));
+  await expect(t(page, 'play-switch')).toBeVisible();
 
   // by hand: the most rewarding stream first; its line and latest value; the board fills the screen above the bar
   await t(page, 'play-manual').click();

@@ -347,7 +347,10 @@ export function gameTab(a) {
         <h2>The app plays for you</h2>
         <p class="muted">Each day it sends predictions to the Satori contract. Would you like to turn off automatic predictions
           and play the game yourself?</p>
-        <button class="primary" data-test="play-manual" disabled="${() => !state.base.play}" @click="${() => a.setPlay('manual')}">Play by hand</button>
+        <div class="actions">
+          <button class="primary" data-test="play-manual" disabled="${() => !state.base.play}" @click="${() => a.setPlay('manual')}">Play by hand</button>
+          <button data-test="play-keep" @click="${() => a.go('home')}">Keep automatic</button>
+        </div>
       </div>
     </div>
   </section>`;
