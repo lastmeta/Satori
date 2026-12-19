@@ -52,14 +52,14 @@ export function createActions(app) {
   const SEARCH_PAUSE_MS = 300;
   let searchTimer = 0;
   let browsing = 0; // the newest Network Streams read: an older answer arriving later is dropped
-  /** The card's list: its search's first matches, not prediction streams unless sold on the Market. */
+  /** The card's list: its search's first matches, not prediction streams unless sold on the Market; no search, the newest. */
   async function browseCard(reuse) {
     const n = ++browsing;
-    const { list, announced, hidden, matching } = await app.nostr.browse({ query: state.catalogQuery, limit: CATALOG_SHOWN,
-      filter: (s) => !s.pred || !!listingOf(s), reuse });
+    const { list, announced, hidden, matching, whole } = await app.nostr.browse({ query: state.catalogQuery, limit: CATALOG_SHOWN,
+      filter: (s) => !s.pred || !!listingOf(s), reuse, newest: true });
     if (n !== browsing) return;
     state.catalog = list;
-    state.catalogCounts = { announced, hidden, matching };
+    state.catalogCounts = { announced, hidden, matching, whole };
   }
   /** A UI action whose error is shown at state[key], cleared when it starts. */
   const shownAt = (key, fn) => async (...args) => {

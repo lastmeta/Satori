@@ -591,23 +591,28 @@ export function createNostr({ db, key, aliasPubkey, central, defaults, makeRelay
   let scanning = null;
   let lastScan = null;
   const scanSteps = new Set();
+  /** Every readable relay's pages(relay, enough), merged: → { events, from, reached, whole: every relay read to its end } */
+  async function read(tell, enough) {
+    const from = new Map(); // event id → the relays that sent it
+    const asked = await readable();
+    const got = []; // the relays whose catalog came back
+    let answered = 0;
+    let whole = true;
+    tell('ask', 0, asked.length);
+    const events = (await Promise.all(asked.map(async (e) => {
+      const list = await pages(e.relay, enough).then((x) => (got.push(e.url), x), () => []);
+      if (enough?.(list)) whole = false;
+      for (const ev of list) from.set(ev.id, [...(from.get(ev.id) ?? []), e.url]);
+      tell('ask', ++answered, asked.length);
+      return list;
+    }))).flat();
+    return { events, from, reached: got, whole };
+  }
   function scan(step, reuse = false) {
     if (reuse && lastScan && now() - lastScan.at < SCAN_REUSE_S) return Promise.resolve(lastScan);
     scanSteps.add(step);
     scanning ??= (async () => {
-      const tell = (...a) => { for (const f of scanSteps) f(...a); };
-      const from = new Map(); // event id → the relays that sent it
-      const asked = await readable();
-      const got = []; // the relays whose catalog came back whole
-      let answered = 0;
-      tell('ask', 0, asked.length);
-      const events = (await Promise.all(asked.map(async (e) => {
-        const list = await pages(e.relay).then((x) => (got.push(e.url), x), () => []);
-        for (const ev of list) from.set(ev.id, [...(from.get(ev.id) ?? []), e.url]);
-        tell('ask', ++answered, asked.length);
-        return list;
-      }))).flat();
-      lastScan = { events, from, reached: got, at: now() };
+      lastScan = { ...await read((...a) => { for (const f of scanSteps) f(...a); }), at: now() };
       return lastScan;
     })().finally(() => {
       scanning = null;
@@ -698,10 +703,20 @@ export function createNostr({ db, key, aliasPubkey, central, defaults, makeRelay
   const activeUuids = async () => new Set((await db.relayStreams({ active: true })).map((r) => r.uuid));
   const marked = (list, from, active) => list.map(({ event, ...s }) => ({ ...s, relays: from.get(event.id),
     subscribed: active.has(relayUuid(s.pubkey, s.stream_name)) }));
-  const browse = ({ query = '', limit, filter, reuse = false } = {}) => progress.run('discover', async (step) => {
-    const scanned = await scan(step, reuse);
-    const r = await lazy(scanned.events, { query: String(query ?? ''), limit: limit ?? Infinity, filter }, (done, total) => step('verify', done, total));
-    return { ...r, list: marked(r.list, scanned.from, await activeUuids()) };
+  /**
+   * The catalog's first `limit` for `query` (lazy()), marked. `newest` with no query and no whole read kept: each relay
+   * read newest first only until `limit` streams passing `filter` are among its pages (a phone's first look: a page, not
+   * the network's 20k), and kept for no search, which reads the catalog whole. → lazy()'s, and whole: every relay read
+   * to its end, so the counts are the network's
+   */
+  const browse = ({ query = '', limit, filter, reuse = false, newest = false } = {}) => progress.run('discover', async (step) => {
+    const q = String(query ?? '');
+    const kept = reuse && lastScan && now() - lastScan.at < SCAN_REUSE_S;
+    const pass = (x) => !!x && (!filter || !!filter(x));
+    const enough = (out) => candidates(out).filter((p) => pass(p.cands[0].entry)).length >= limit;
+    const scanned = newest && !q && Number.isFinite(limit) && !kept ? await read(step, enough) : await scan(step, reuse);
+    const r = await lazy(scanned.events, { query: q, limit: limit ?? Infinity, filter }, (done, total) => step('verify', done, total));
+    return { ...r, whole: scanned.whole, list: marked(r.list, scanned.from, await activeUuids()) };
   });
 
   /**

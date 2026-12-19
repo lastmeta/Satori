@@ -137,7 +137,7 @@ const listed = (s) => !s.pred || !!listingOf(s);
 const shownCatalog = () => state.catalog.filter((s) => listed(s) && catalogMatch(s, state.catalogQuery));
 
 /** The Network Streams fold's word: what to expect inside, from the last read (the relays are asked when it opens). */
-const networkWord = () => (state.catalogCounts ? `Network Streams · ${state.catalogCounts.announced}` : state.catalog.length ? `Network Streams · ${state.catalog.length}` : "Network Streams · search the relays' streams");
+const networkWord = () => (state.catalogCounts?.whole ? `Network Streams · ${state.catalogCounts.announced}` : state.catalog.length ? `Network Streams · ${state.catalogCounts ? 'the newest ' : ''}${state.catalog.length}` : "Network Streams · search the relays' streams");
 /** The Contract Streams fold's word: the games the Satori contract's streams are in, once read. */
 const contractWord = (v) => {
   const games = new Set(v.streams.map((s) => s.gameId)).size;
@@ -148,6 +148,7 @@ function network(a) {
   const total = () => state.catalog.filter(listed).length;
   const summary = () => {
     const k = state.catalogCounts;
+    if (k && !k.whole && !state.discovering) return `The newest ${state.catalog.length} streams announced, checked and shown · a search reads them all`;
     if (k && !state.discovering) {
       return `${k.announced} announced, not checked (${k.hidden} prediction streams hidden) · ${k.matching} match`
         + (k.matching > CATALOG_SHOWN ? `, the first ${CATALOG_SHOWN} checked and shown` : ', checked and shown');

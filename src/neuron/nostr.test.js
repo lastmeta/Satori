@@ -390,6 +390,27 @@ describe('discover', () => {
       expect(spy).toHaveBeenCalledTimes(2); // s38 and s36 were checked by the first call: s34 and s32 are new
       spy.mockRestore();
     });
+    test('browse({ newest }) with no query reads each relay only until `limit` pass, keeps none of it; a search reads them all', async () => {
+      // older than the 40: a page of 500 newest holds them all, the rest of the catalog behind it (the network's 20k)
+      const old = Array.from({ length: 600 }, (_, i) => ({ id: `o${i}`, sig: 'x', pubkey: 'f'.repeat(64), kind: 34600,
+        created_at: clock - 5000 + i, content: '{}', tags: [['d', `o${i}_pred`]] }));
+      const c = await ready(old);
+      const fetch = vi.spyOn(c, 'fetch');
+      const paged = () => fetch.mock.calls.filter(([[f]]) => f.kinds?.includes(34600) && !f.authors).length;
+      const first = await nostr.browse({ limit: 4, filter: (s) => !s.pred, newest: true });
+      expect(paged()).toBe(1);
+      expect(first.whole).toBe(false);
+      expect(first.list.map((s) => s.stream_name)).toEqual(['s39', 's38', 's37', 's36']);
+      const found = await nostr.browse({ query: 'even', limit: 4, filter: (s) => !s.pred, reuse: true, newest: true });
+      expect(paged()).toBeGreaterThan(2); // the whole catalog: the first read was not kept for it
+      expect(found).toMatchObject({ whole: true, matching: 20 });
+      const cleared = await nostr.browse({ limit: 4, filter: (s) => !s.pred, reuse: true, newest: true });
+      expect(cleared).toMatchObject({ whole: true, announced: 40, hidden: 600 }); // the whole read, kept 10 min, serves it
+    });
+    test('browse({ newest }) that reads every relay to its end is whole: fewer pass than the limit', async () => {
+      await ready();
+      expect(await nostr.browse({ limit: 50, filter: (s) => !s.pred, newest: true })).toMatchObject({ whole: true, announced: 40 });
+    });
     test('discover() with neither checks everything and keeps the watched set, as before; bad arguments are errors', async () => {
       await ready();
       expect(await nostr.discover()).toHaveLength(40);
