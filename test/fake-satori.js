@@ -43,7 +43,7 @@ const SPLITTERS = { [SPLIT_A]: [SPLIT_C, SPLIT_B], [SPLIT_C]: [`0x${'c1'.repeat(
 const lc = (a) => a.toLowerCase();
 const ADAPTER = `0x${'ad'.repeat(20)}`;
 // a Uniswap V3 pool and its two tokens: the provider of a stream with `pool` (a price stream, whose value is a tick)
-const POOL = `0x${'b0'.repeat(20)}`;
+export const POOL = `0x${'b0'.repeat(20)}`;
 const TOKENS = [`0x${'c0'.repeat(20)}`, `0x${'c1'.repeat(20)}`];
 export const ADMIN = `0x${'a0'.repeat(20)}`;
 const CONTROLLER = `0x${'c7'.repeat(20)}`; // SatoriController: the token's controller and hook
@@ -64,6 +64,7 @@ export function fakeSatori({ round = 20741, hour = 9, eth = {} } = {}) {
     },
     deadGames: {}, // gameId → error name ('' = none): a game that always reverts (a stale bridge, say)
     pair: [{ symbol: 'USDC', decimals: 6 }, { symbol: 'SATORI', decimals: 18 }], // the pool's token0 and token1; null: it (or the token) does not answer
+    tick: 293290, // the pool's tick now (slot0): 0.1833 USDC per SATORI; null: it does not answer
     predicted: {}, // `${addr}:${round}` → games in the batch
     left: {}, // wallet → [the alias it staked with last, the round it unstaked, 0 while staked] (hub lastPredictionDelegation)
     streak: {}, // `${addr}:${gameId}` → the player's streak
@@ -291,7 +292,8 @@ export function fakeSatori({ round = 20741, hour = 9, eth = {} } = {}) {
     [ADAPTER]: fns(abi.adapterUiAbi, {
       valueDisplay: ([, config]) => { const d = s.streams[Number(BigInt(config))].display; return [d.decimals, d.unit, d.label]; },
     }),
-    [POOL]: fns(abi.pairAbi, { token0: () => (s.pair ? TOKENS[0] : revert()), token1: () => (s.pair ? TOKENS[1] : revert()) }),
+    [POOL]: fns(abi.pairAbi, { token0: () => (s.pair ? TOKENS[0] : revert()), token1: () => (s.pair ? TOKENS[1] : revert()),
+      slot0: () => (s.tick == null ? revert() : [0n, s.tick, 0, 0, 0, 0, true]) }),
     ...Object.fromEntries(TOKENS.map((a, i) => [a, fns(abi.pairAbi, { symbol: () => (s.pair[i] ?? revert()).symbol, decimals: () => (s.pair[i] ?? revert()).decimals })])),
     [DEFAULTS.hub]: fns(abi.hubAbi, {
       delegatePredictionPower: delegate,

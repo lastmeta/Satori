@@ -13,6 +13,13 @@ const hourly = (n, f) => Array.from({ length: n }, (_, i) => ({ hour: ROUND * 24
 const t = (page, id) => page.locator(`[data-test=${id}]`);
 const name = (page) => t(page, 'game-name');
 /** The submit screen's list: each call as name + arrow. */
+/** A button whole above the phone's tab bar, its transition done (the human owner, 2026-12-19: SUBMIT under the bar). */
+async function aboveBar(page, id) {
+  await page.waitForTimeout(400);
+  const [b, bar] = [await t(page, id).boundingBox(), await page.locator('nav.tabbar').boundingBox()];
+  expect(b.height).toBeGreaterThan(40);
+  expect(b.y + b.height).toBeLessThanOrEqual(bar.y);
+}
 const calls = (page) => t(page, 'game-calls').locator('li').evaluateAll((li) => li.map((x) => `${x.textContent} ${x.querySelector('svg').getAttribute('aria-label')}`));
 
 /** A swipe across the stream, on its name's row (a finger on the chart reads its values): left (skip) or right (back). */
@@ -160,6 +167,7 @@ test('the Game tab: greyed out while automatic; by hand, pick, skip, back, submi
   await t(page, 'game-up').click(); // satori up: the last eligible, so the submit screen
   await expect(t(page, 'game-submit-screen')).toBeVisible();
   await expect.poll(() => calls(page)).toEqual(['bitcoin up', 'ether down', 'Satori Sentiment up']);
+  await aboveBar(page, 'game-send');
   await expect(t(page, 'game-daily')).toHaveAttribute('href', 'https://test-games.satorinet.io');
   await expect(t(page, 'game-daily')).toHaveAttribute('target', '_blank');
   await shot(page, 'game-submit.png');
@@ -173,6 +181,8 @@ test('the Game tab: greyed out while automatic; by hand, pick, skip, back, submi
   await expect(name(page)).toHaveText('dogecoin');
   await expect(t(page, 'game-play')).toBeVisible();
   await expect(t(page, 'game-submit-early')).toHaveAttribute('data-open', 'true'); // past the submit screen: Submit shows
+  await aboveBar(page, 'game-submit');
+  await aboveBar(page, 'game-down');
   await t(page, 'game-down').click();
   await expect(t(page, 'game-submit-screen')).toBeVisible();
   await expect.poll(() => calls(page)).toEqual(['bitcoin up', 'ether down', 'Satori Sentiment up', 'dogecoin down']);

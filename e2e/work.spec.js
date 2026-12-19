@@ -123,7 +123,7 @@ test('a new neuron: one turning ring, each step in order and readable, then Pred
   // done: Predicting, sky green (fading in over 1 s), nothing moving
   send();
   await expect(page.locator('[data-test=health-title]')).toHaveText(/^Predict(ed|ing)$/, { timeout: LOAD_TIMEOUT });
-  await expect(line(page)).toHaveText('Sent 8 predictions just now · next in 11 h');
+  await expect(line(page)).toHaveText('Sent 8 predictions just now · earning nothing yet · next in 11 h');
   await expect(hero(page)).toHaveAttribute('data-tone', 'idle');
   await expect(hero(page)).toHaveAttribute('data-from', 'critical');
   await expect(hero(page)).not.toHaveAttribute('data-work');
@@ -236,7 +236,7 @@ test('the backup reminder is advice: a new neuron with random keys and storage n
   expect(await page.evaluate(() => window.satori.health())).toMatchObject({ status: 'idle', tone: 'critical', title: 'Starting', action: { id: 'backup' } });
   send();
   await expect(page.locator('[data-test=health-title]')).toHaveText(/^Predict(ed|ing)$/, { timeout: LOAD_TIMEOUT });
-  await expect(line(page)).toHaveText('Sent 8 predictions just now · next in 11 h');
+  await expect(line(page)).toHaveText('Sent 8 predictions just now · earning nothing yet · next in 11 h');
   await expect(hero(page)).toHaveAttribute('data-tone', 'idle');
   await expect(hero(page)).toHaveAttribute('data-s', 'ok');
   const action = page.locator('[data-test=action]');

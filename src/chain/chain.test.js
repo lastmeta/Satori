@@ -5,12 +5,12 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { ContractFunctionExecutionError, ContractFunctionRevertedError, custom, encodeErrorResult, zeroAddress } from 'viem';
 import { tokenAbi } from './abi.js';
 import { publicKey, evmAddress, signDigest } from '../keys/keys.js';
-import { DEFAULTS } from './config.js';
-import { fakeSatori, E18 } from '../../test/fake-satori.js';
+import { DEFAULTS, SATORI_POOL } from './config.js';
+import { fakeSatori, E18, POOL } from '../../test/fake-satori.js';
 import { fakeWallet } from '../../test/fake-wallet.js';
 import { connectedWallet } from '../keys/connect.js';
 
-import { createChain, payload, revertName, errorText, panicOf, UP, DOWN, HOOK_GAS, NO_FUNDS, VOTE_TEXT } from './index.js';
+import { createChain, payload, revertName, errorText, panicOf, satoriPrice, UP, DOWN, HOOK_GAS, NO_FUNDS, VOTE_TEXT } from './index.js';
 
 const signerOf = (hex) => {
   const secret = Uint8Array.from(hex.match(/../g), (b) => parseInt(b, 16));
@@ -42,8 +42,22 @@ describe('status: one multicall', () => {
       alias: { eth: 10n ** 16n, delegate: zeroAddress, power: 0n, predictionPower: 0n, own: 0n, fee: 1000, allowedDelegator: zeroAddress },
       wallet: { eth: 10n ** 16n, satori: 100n * E18, delegate: zeroAddress, referral: zeroAddress },
       claimable: { rewards: 3n * E18, rewardsComplete: true, airdrop: 7n * E18 },
+      price: null, // no pool off mainnet
       errors: [],
     });
+  });
+  test("on mainnet SATORI's price, from its pool's tick in the same multicall; a pool that fails leaves the rest", async () => {
+    const priced = createChain({ config: { ...DEFAULTS, satoriPool: { ...SATORI_POOL, address: POOL } }, transport: rpc.transport, pollingInterval: 1 });
+    const before = rpc.log.length;
+    const st = await priced.status({ alias: alias.evmAddress, wallet: wallet.evmAddress });
+    expect(rpc.log.slice(before).filter((m) => m === 'eth_call')).toHaveLength(1);
+    expect(st.price).toBeCloseTo(0.1833, 4); // tick 293290: 5.455 SATORI per USDC (token1 per token0), so 0.1833 USDC per SATORI
+    expect(satoriPrice(293290, SATORI_POOL)).toBe(st.price);
+    expect(satoriPrice(-293290, { ...SATORI_POOL, decimals0: 18, decimals1: 6, symbol0: 'SATORI', symbol1: 'USDC' })).toBeCloseTo(0.1833, 4); // the other order
+    s.tick = null;
+    const down = await priced.status({ alias: alias.evmAddress, wallet: wallet.evmAddress });
+    expect(down).toMatchObject({ price: null, wallet: { satori: 100n * E18 } });
+    expect(down.errors).toEqual([expect.stringMatching(/^pool: /)]);
   });
 });
 

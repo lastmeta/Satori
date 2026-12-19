@@ -140,7 +140,7 @@ test('ok, then the Stake card (advice; the inline Unlock), then ok on Base too, 
   let h = await health(page);
   // Under 1 SATORI, from the first day: no rewards yet, and Get SATORI (the Wallet tab's Receive); Not now puts it away
   expect(h.action).toMatchObject({ id: 'next-step', button: 'Get SATORI', do: 'receive', dismiss: 'Not now',
-    text: expect.stringMatching(/^Your wallet holds under 1 SATORI, so its predictions earn no rewards yet: .* 250 or more\.$/) });
+    text: expect.stringMatching(/^Your wallet holds under 1 SATORI, so its predictions earn no rewards yet\. .* to earn on the Satori Service too\.$/) });
   await page.locator('[data-test=action-button]').click();
   await expect(page.locator('body')).toHaveAttribute('data-tab', 'wallet');
   await page.evaluate(() => window.satori.go('home'));
@@ -151,7 +151,7 @@ test('ok, then the Stake card (advice; the inline Unlock), then ok on Base too, 
   expect(h.days.slice(-8).map((d) => d.code)).toEqual(['closed', 'closed', 'full', 'full', 'part', 'full', 'full', 'full']); // days 7 and 6 ago closed, 3 ago Base failed
   await expect(hero(page)).toHaveAttribute('data-s', 'ok');
   await expect(page.locator('[data-test=health-title]')).toHaveText(/^Predict(ed|ing)$/);
-  await expect(page.locator('[data-test=health-line]')).toHaveText(/^Sent 8 predictions just now · next in 11 h$/);
+  await expect(page.locator('[data-test=health-line]')).toHaveText(/^Sent 8 predictions just now · earning nothing yet · next in 11 h$/);
   await expect(page.locator('[data-test=action]')).toBeHidden();
   const chip = (c) => page.locator(`[data-test=chip][data-channel=${c}]`);
   await expect(chip('network')).toHaveAttribute('data-state', 'ok');
@@ -410,7 +410,7 @@ test('starting: a new neuron polls at once, calm while it gets its first predict
   await expect(page.locator('[data-test=days-summary]')).toHaveText('0 full days');
   release();
   await expect(hero(page)).toHaveAttribute('data-s', 'ok', { timeout: LOAD_TIMEOUT }); // history, bvar
-  await expect(page.locator('[data-test=health-line]')).toHaveText('Sent 8 predictions just now · next in 11 h');
+  await expect(page.locator('[data-test=health-line]')).toHaveText('Sent 8 predictions just now · earning nothing yet · next in 11 h');
   await expect(page.locator('[data-test=day]').last()).toHaveAttribute('data-code', 'full');
   await expect(page.locator('[data-test=days-summary]')).toHaveText('1 full day');
   await shots(page, 'new');

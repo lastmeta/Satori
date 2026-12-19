@@ -4,6 +4,14 @@ The history of what changed for agents and for people driving the page,
 newest first. The current reference is /llms.txt; read that first. An entry's
 "below" or "above" meant /llms.txt as it was then.
 
+## Changed 2026-12-19 (SATORI's price)
+
+- `base()` has `price`: SATORI's price in USDC, read with the status from its
+  Uniswap V3 pool on Base (null off mainnet or while unread). Home's card under
+  1 SATORI says each amount in dollars beside it, and that the contract's
+  rewards need the SATORI staked with this app (it stays in the wallet) or the
+  game played by hand; health().line adds "· earning nothing yet".
+
 ## Changed 2026-12-19 (under 1 SATORI, Home says so)
 
 - `health()`: a wallet holding under 1 SATORI (its balance read) gets `next-step` from the first day, "Your wallet holds

@@ -266,8 +266,8 @@ describe('bad: predictions are failing', () => {
 });
 
 const STAKE_TEXT = 'Stake with this app to earn on the Satori contract.';
-const SATORI_TEXT = 'Your wallet holds under 1 SATORI, so its predictions earn no rewards yet: the Satori contract rewards a wallet '
-  + 'holding 1 SATORI or more, the Satori Service one holding 250 or more.';
+const SATORI_TEXT = 'Your wallet holds under 1 SATORI, so its predictions earn no rewards yet. Hold 1 SATORI or more and stake it with '
+  + 'this app to earn on the Satori contract: staked, it stays in your wallet. Hold 250 or more to earn on the Satori Service too.';
 const STAKED_ELSEWHERE_TEXT = "Your wallet is staked with another address, so this app doesn't send its predictions to the Satori contract. "
   + 'Stake with this app to move the stake here.';
 
@@ -855,5 +855,21 @@ describe('the next step (the owner, 2026-10-27): a nudge toward predicting on th
     expect(ids(health({ base: none, nextStepDismissed: NOW - 2 * D }))).toEqual([]);
     expect(ids(health({ base: none, nextStepDismissed: NOW - 3 * D }))).toEqual(['next-step']);
     expect(ids(health({ base: base({ play: 'auto', wallet: { satori: null, staked: null } }) }))).toEqual([]); // not read: nothing said
+  });
+  test('under 1 SATORI: its price beside each amount when read (the pool), the game by hand needs no stake', () => {
+    const priced = (o) => health({ base: base({ play: 'auto', price: 0.1833, wallet: { satori: '0', eth: '0', staked: 'none' }, ...o }) }).action.text;
+    expect(priced()).toBe('Your wallet holds under 1 SATORI, so its predictions earn no rewards yet. Hold 1 SATORI or more (about $0.18 today) '
+      + 'and stake it with this app to earn on the Satori contract: staked, it stays in your wallet. Hold 250 or more (about $46) to earn on the '
+      + 'Satori Service too.');
+    expect(priced({ price: 12.5 })).toMatch(/1 SATORI or more \(about \$13 today\).* 250 or more \(about \$3,125\)/);
+    expect(priced({ play: 'manual' })).toMatch(/\(about \$0\.18 today\) and play the game to earn on the Satori contract\. Hold 250/);
+    expect(priced({ price: null })).toBe(SATORI_TEXT);
+  });
+  test('under 1 SATORI the hero\'s green line says it earns nothing yet; with 1 SATORI it does not', () => {
+    const line = (satori) => health({ base: base({ play: 'auto', wallet: { satori, eth: '0.1', staked: 'none' } }) }).line;
+    expect(line('0')).toBe('Sent 83 predictions 2 h ago · earning nothing yet · next in 9 h');
+    expect(line('0.5')).toBe('Sent 83 predictions 2 h ago · earning nothing yet · next in 9 h');
+    expect(line('1')).toBe('Sent 83 predictions 2 h ago · next in 9 h');
+    expect(line(null)).toBe('Sent 83 predictions 2 h ago · next in 9 h'); // not read: nothing said
   });
 });

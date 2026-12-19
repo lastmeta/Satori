@@ -531,6 +531,7 @@ export function createBase({ db, alias, walletAddress, wallet, central, defaultR
       // the drop: the Satori Service's reward drop not claimed yet (null: this central does not say)
       claimable: { rewards: plainAmount(c?.rewards), drop: plainAmount(drop), airdrop: plainAmount(c?.airdrop),
         total: parts.length ? formatEther(parts.reduce((a, b) => a + b, 0n)) : null },
+      price: s?.price ?? null, // SATORI's price in USDC (its Uniswap pool, mainnet only; null: not read)
       lastCheck, nextCheck: schedule.next, checking: schedule.running, play,
     };
   }

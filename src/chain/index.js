@@ -42,6 +42,16 @@ export const HOOK_GAS = 500_000n;
 /** The contracts behind upgradeable proxies (SatoriUUPS), as config names. */
 export const UPGRADEABLE = ['rewards', 'engine', 'hub', 'voting', 'registry', 'games', 'merkle'];
 
+/**
+ * SATORI's price in USDC at a tick of its pool ({ decimals0, decimals1, symbol0, symbol1 }), or null: the pool's own
+ * price is token1 per token0, the decimals' gap applied (streamOrientation.js displayValueOf, which this module cannot
+ * import: it imports UP and DOWN from here).
+ */
+export function satoriPrice(tick, pool) {
+  const native = 1.0001 ** tick * 10 ** (pool.decimals0 - pool.decimals1);
+  const price = pool.symbol1 === 'SATORI' ? 1 / native : native;
+  return Number.isFinite(price) && price > 0 ? price : null;
+}
 export const same = (a, b) => !!a && !!b && a.toLowerCase() === b.toLowerCase();
 
 /** The one-byte payload: solidityPacked(['uint8'], [direction]) (base_predict.py:237). */
@@ -363,7 +373,7 @@ export function createChain({ config, transport, pollingInterval = 1000, settle 
 
     /**
      * Everything the Base card shows, in one multicall (each read may fail on
-     * its own) plus the gas price.
+     * its own) plus the gas price; on mainnet SATORI's price too (config.satoriPool).
      */
     async status({ alias, wallet }) {
       const calls = [
@@ -376,6 +386,7 @@ export function createChain({ config, transport, pollingInterval = 1000, settle 
         ['walletInfo', rewards('predictionDelegateInfo', [wallet])], ['referral', rewards('referral', [wallet])],
         ['rewards', lens('getTotalClaimableRewards', [wallet])], ['airdrop', airdrop('claimableAirdrop', [wallet])],
         ['minted', merkle('alreadyMintedTo', [wallet])], // the reward drop paid so far: central's proof says the entitlement
+        ...(config.satoriPool ? [['pool', { address: config.satoriPool.address, abi: pairAbi, functionName: 'slot0' }]] : []),
       ];
       const [results, gasPrice] = await Promise.all([
         client.multicall({ contracts: calls.map(([, call]) => call), allowFailure: true }),
@@ -404,6 +415,7 @@ export function createChain({ config, transport, pollingInterval = 1000, settle 
         },
         claimable: { rewards: r.rewards?.[0] ?? null, rewardsComplete: r.rewards?.[1] ?? null, airdrop: r.airdrop ?? null,
           minted: r.minted ?? null },
+        price: r.pool ? satoriPrice(Number(r.pool[1]), config.satoriPool) : null, // USDC per SATORI (none off mainnet)
         errors,
       };
     },

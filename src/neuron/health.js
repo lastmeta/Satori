@@ -305,9 +305,23 @@ function networkReasons({ nostr, now }) {
 
 // ── the next step (the owner, 2026-10-27) ──
 export const NEXT_STEP_DAYS = 3; // shown from the third day the app was opened; Not now puts it away this long
+/** n SATORI in dollars at `price` (USDC per SATORI), as the card says it: ' (about $0.18 today)', '' unknown. */
+const dollars = (n, price, today = '') => {
+  if (!(price > 0)) return '';
+  const d = n * price;
+  return ` (about $${d < 10 ? d.toFixed(2) : Math.round(d).toLocaleString('en-US')}${today})`;
+};
+/**
+ * Under 1 SATORI: what each reward needs, its price beside it when known (the human owner, 2026-12-19: "most assume
+ * crypto is dear"), and that the contract's is earned staked with this app (the SATORI stays in the wallet:
+ * delegatePredictionPower) or by hand, the Satori Service's by holding.
+ */
+const satoriText = ({ price, play }) => 'Your wallet holds under 1 SATORI, so its predictions earn no rewards yet. '
+  + `Hold 1 SATORI or more${dollars(1, price, ' today')} ${play === 'manual' ? 'and play the game to earn on the Satori contract.'
+    : 'and stake it with this app to earn on the Satori contract: staked, it stays in your wallet.'} `
+  + `Hold ${SERVICE_STAKE} or more${dollars(SERVICE_STAKE, price)} to earn on the Satori Service too.`;
 const NEXT_STEP = {
-  satori: ['Your wallet holds under 1 SATORI, so its predictions earn no rewards yet: the Satori contract rewards a wallet holding '
-    + `1 SATORI or more, the Satori Service one holding ${SERVICE_STAKE} or more.`, 'Get SATORI', 'receive'],
+  satori: [satoriText, 'Get SATORI', 'receive'],
   eth: ['To earn more, let this app predict for you each day. The first step: add a little Base ETH to your wallet.', 'Open Wallet', 'receive'],
   gas: ['To earn more, preload a little gas: this app spends it to stake and to send your predictions each day.', 'Preload gas', 'preload'],
   auto: ["To earn more without playing every day, turn on Automatic: this app sends your predictions each day on its own.", 'Turn on Automatic', 'auto'],
@@ -324,7 +338,7 @@ function nextStepReason({ base, days, dismissed, now }) {
   if (!step || (id !== 'satori' && days.filter((d) => d.ran).length < NEXT_STEP_DAYS)
     || (dismissed != null && now - dismissed < NEXT_STEP_DAYS * 86400)) return [];
   const [text, button, act] = step;
-  return [reason('next-step', 'contract', { text, button, act: { do: act }, dismiss: 'Not now' })];
+  return [reason('next-step', 'contract', { text: typeof text === 'function' ? text(base) : text, button, act: { do: act }, dismiss: 'Not now' })];
 }
 
 /** How each browser without an install prompt adds Satori (docs/design/pwa.md#install): the card's words. */
@@ -583,7 +597,9 @@ export function healthOf({ now, rows = [], central, base, nostr, storage, app, b
   const lg = c.lastGood;
   const next = central?.polling ? 'now…' : fmtIn((central?.nextPoll ?? now) - now);
   if (!top) { // no reason but advice: a good cycle is in the log
-    line = lg.data.accepted > 0 ? `Sent ${lg.data.accepted} predictions ${fmtAgo(now - lg.at)} · next ${next}` : sentText(lg, now, next);
+    // under 1 SATORI the green says it too, not only the card below it (the human owner, 2026-12-19)
+    const nothing = nextStep(base) === 'satori' ? ' · earning nothing yet' : '';
+    line = lg.data.accepted > 0 ? `Sent ${lg.data.accepted} predictions ${fmtAgo(now - lg.at)}${nothing} · next ${next}` : sentText(lg, now, next);
   } else {
     line = top.channel === 'network' || centralTop ? top.line : `The Satori Service is fine. ${top.line}`;
   }

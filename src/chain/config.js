@@ -37,10 +37,19 @@ const TESTNET = {
 };
 
 // One chain per build: VITE_CHAIN_ID=8453 is Base mainnet (deploy/build.env), else Base Sepolia.
+/**
+ * SATORI's price: Base's SATORI/USDC Uniswap V3 pool (0.3 %), the one Uniswap's swap (buyUrl) trades in, read
+ * 2026-12-19 from the Uniswap V3 factory (getPool(USDC, SATORI, 3000)); its pair as a price stream's tickPrice. None off
+ * mainnet. Not central's to say, like PAYMENT_CHANNELS.
+ */
+export const SATORI_POOL = { address: '0xA49D06Da6659653DAFC88114Ff00c3a901043BBB', decimals0: 6, decimals1: 18, symbol0: 'USDC', symbol1: 'SATORI' };
+
+const ON_MAINNET = Number(import.meta.env?.VITE_CHAIN_ID) === MAINNET.chainId;
 export const DEFAULTS = Object.freeze({
-  ...(Number(import.meta.env?.VITE_CHAIN_ID) === MAINNET.chainId ? MAINNET : TESTNET),
+  ...(ON_MAINNET ? MAINNET : TESTNET),
   multicall3: '0xcA11bde05977b3631167028862bE2a173976CA11',
   channels: PAYMENT_CHANNELS,
+  satoriPool: ON_MAINNET ? SATORI_POOL : null,
 });
 const CHAIN_ID = DEFAULTS.chainId;
 

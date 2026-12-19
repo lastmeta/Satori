@@ -73,7 +73,7 @@ export const registryAbi = abi(
 export const adapterUiAbi = abi('function valueDisplay(address target, bytes config) view returns (uint8 decimals, string unit, string label)');
 
 /**
- * Not Satori's: a Uniswap V3 pool's two tokens, and a token's symbol and decimals. A price stream's provider is its
+ * Not Satori's: a Uniswap V3 pool's two tokens and its price now (slot0), and a token's symbol and decimals. A price stream's provider is its
  * pool, and its pair is what shows the stream's tick as a price (index.js streamDisplays, streamOrientation.js).
  */
 export const pairAbi = parseAbi([
@@ -81,6 +81,7 @@ export const pairAbi = parseAbi([
   'function token1() view returns (address)',
   'function symbol() view returns (string)',
   'function decimals() view returns (uint8)',
+  'function slot0() view returns (uint160 sqrtPriceX96, int24 tick, uint16, uint16, uint16, uint8, bool)', // the pool's price now
 ]);
 
 export const hubAbi = abi(
