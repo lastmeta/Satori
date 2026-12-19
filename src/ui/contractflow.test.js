@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { predictedToday, contractChecks } from './contractflow.js';
+import { predictedToday, contractChecks, gameNeeds } from './contractflow.js';
 
 const base = (o = {}) => ({ config: 'bundled', round: 20, play: 'auto', lastBatch: null, lastPlay: null,
   wallet: { staked: 'alias', address: '0xW', lowEth: false, satori: '100' }, alias: { address: '0xA', noGas: false, lowEth: false, batchesLeft: 40 }, ...o });
@@ -68,4 +68,14 @@ test('the Relays card says its direct links calmly: none, linking, linked (by st
   expect(directCheck(Array.from({ length: 5 }, () => l({ streams: ['s'] }))).text).toBe('Linked directly with 5 apps: s, s, s and 2 more.');
   const n = { relays: [{ state: 'open' }], watching: { streams: 1 }, subscriptions: [], own: { streams: 0 }, links: [] };
   expect(relayChecks(n).map((c) => c.id)).toEqual(['connected', 'watching', 'own', 'publishing', 'direct']);
+});
+
+test('gameNeeds: what SUBMIT needs that the player lacks, said on the Game before the first call (the human owner 12-19)', () => {
+  const empty = base({ play: 'manual', wallet: { staked: 'none', address: '0xW', lowEth: true, satori: '0' } });
+  expect(gameNeeds(empty)).toBe('Must have at least 1 SATORI in your wallet to participate. Your wallet needs a little Base ETH to send predictions.');
+  expect(gameNeeds(base({ play: 'manual', wallet: { staked: 'none', address: '0xW', lowEth: false, satori: '0.5' } })))
+    .toBe('Must have at least 1 SATORI in your wallet to participate.');
+  expect(gameNeeds(base({ play: 'manual', wallet: { staked: 'none', address: '0xW', lowEth: false, satori: '2' } }))).toBe(''); // Stake and Play are no lack
+  expect(gameNeeds(base({ play: 'manual', wallet: { staked: 'none', address: '0xW', lowEth: true, satori: null } }))).toBe(''); // not read yet: nothing said
+  expect(gameNeeds(base({ play: 'auto', wallet: { staked: 'none', address: '0xW', lowEth: true, satori: '0' } }))).toBe(''); // automatic: the Game is not played
 });

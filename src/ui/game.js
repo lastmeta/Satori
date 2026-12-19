@@ -10,6 +10,7 @@ import { figure } from './format.js';
 import { latestText, linePoints, nothingText, pointAt, shownHistory, shownPlay, submitEarly, stepOf, opensAgain, againText } from './gameflow.js';
 import { UP, DOWN } from '../chain/index.js';
 import { SATORI_DAILY_URL } from '../chain/config.js';
+import { gameNeeds } from './contractflow.js';
 
 const manual = () => state.base.play === 'manual';
 const g = () => state.game;
@@ -191,6 +192,7 @@ const claimShown = () => claimable() > 0 || (claimed() && g().claimAmount > 0);
 function wallet(a) {
   return html`
   <div class="gwallet">
+    <p class="gneed small" data-test="game-need" hidden="${() => !gameNeeds(state.base)}">${() => gameNeeds(state.base)}</p>
     <div class="gclaim" data-test="game-claim-row" hidden="${() => !claimShown()}">
       <b class="gclaimable" data-test="game-claimable">${() => figure(claimable())}</b>
       <button class="gbtn claim" data-test="game-claim" aria-label="${() => (claimed() ? 'Claimed' : 'Claim')}" disabled="${() => claimed() || !!state.baseBusy}" @click="${a.gameClaim}"><span class="glabel">${() => (claimed() ? 'CLAIMED' : state.baseBusy === 'claim' ? 'CLAIMING…' : 'CLAIM')}</span></button>
@@ -265,7 +267,7 @@ function play(a) {
       return s ? html`<div class="gview">
         <div class="gtop">
           <p class="gcard gbalance" data-test="game-balance"><span>Balance:</span> <b>${() => figure(state.base.wallet.satori)}</b></p>
-          <div class="gstreak" hidden="${!k}" data-above="${String(!!k && k.streak >= k.bar)}" title="${k ? `Streak ${k.streak} on this stream: ${k.streak >= k.bar ? 'past' : 'short of'} this game's turning point (${k.bar}), where a streak starts earning at the top of the curve` : ''}"><span class="gdots" aria-hidden="true"><span data-test="game-streak-dots" data-n="${k ? String(k.streak) : '0'}" style="${`--n: ${k ? Math.max(k.streak, 1) : 1}`}" hidden="${!k?.streak}"></span></span><b data-test="game-streak" data-above="${String(!!k && k.streak >= k.bar)}" aria-label="${k ? `Streak ${k.streak}` : ''}">${k ? String(k.streak) : ''}</b></div>
+          <div class="gstreak" hidden="${!k}" data-above="${String(!!k && k.streak >= k.bar)}" title="${k ? `Streak ${k.streak} on this stream: ${k.streak >= k.bar ? 'past' : 'short of'} this game's turning point (${k.bar}), where a streak starts earning at the top of the curve` : ''}"><span class="gdots" aria-hidden="true"><span data-test="game-streak-dots" data-n="${k ? String(k.streak) : '0'}" style="${`--n: ${k ? Math.max(k.streak, 1) : 1}`}" hidden="${!k?.streak}"></span></span><span class="gstreak-word">Streak</span><b data-test="game-streak" data-above="${String(!!k && k.streak >= k.bar)}" aria-label="${k ? `Streak ${k.streak}` : ''}">${k ? String(k.streak) : ''}</b></div>
         </div>
         <div class="ghead">
           <button class="gstar" data-test="game-star" aria-pressed="${String(starred())}" aria-label="${starred() ? 'Unstar' : 'Star'}" title="Favorite: shown first" @click="${() => a.gameStar(s.streamId)}">${STAR()}</button>

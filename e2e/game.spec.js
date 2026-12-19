@@ -84,6 +84,8 @@ test('the Game tab: greyed out while automatic; by hand, pick, skip, back, submi
     .toEqual(['manual', true]);
   await expect(name(page)).toHaveText('bitcoin', { timeout: 30_000 });
   await expect(t(page, 'game-latest')).toHaveText(/^\d{2},\d{3}\.\d{2}$/);
+  // what SUBMIT needs, said before the first call: this wallet holds no SATORI yet (the human owner, 2026-12-19)
+  await expect(t(page, 'game-need')).toHaveText('Must have at least 1 SATORI in your wallet to participate.');
   // a finger on the chart: a line and a dot where it is, and the value at the top says that point's; lifted, the latest
   const newest = await t(page, 'game-latest').textContent();
   const chart = await t(page, 'game-chart').boundingBox();
@@ -156,6 +158,7 @@ test('the Game tab: greyed out while automatic; by hand, pick, skip, back, submi
   await expect(t(page, 'game-claim')).toHaveText('CLAIMED', { timeout: 30_000 });
   await expect(t(page, 'game-claimable')).toHaveText('0'); // the claimed amount leaves as it reaches the balance
   await expect(t(page, 'game-balance')).toHaveText('Balance: 1');
+  await expect(t(page, 'game-need')).toBeHidden(); // 1 SATORI now: nothing SUBMIT lacks
 
   await t(page, 'game-up').click(); // bitcoin up
   await expect(name(page)).toHaveText('ether');

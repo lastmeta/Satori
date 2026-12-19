@@ -43,6 +43,16 @@ export function contractChecks(b) {
   return out;
 }
 
+/**
+ * By hand, what SUBMIT needs that the player lacks (the checks above that fail), said on the Game before the first call:
+ * the human owner (2026-12-19) made four calls with a wallet holding no SATORI and no Base ETH and met it only at SUBMIT.
+ * '' while the balance is unread or nothing is missing.
+ */
+export function gameNeeds(b) {
+  if (b?.play !== 'manual' || b.wallet?.satori == null) return '';
+  return contractChecks(b).filter((c) => c.state === 'bad').map((c) => (c.text.endsWith('.') ? c.text : `${c.text}.`)).join(' ');
+}
+
 // ── the Network and Relays cards: the same idea for the other two chips ──
 
 const DAY_S = 86400;
