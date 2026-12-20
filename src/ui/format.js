@@ -402,3 +402,6 @@ export function playNote(staked) {
 
 /** "9:41 AM": a minute of the day, in this browser's own way of saying a time. */
 export const timeOfDay = (minute) => new Date(2000, 0, 1, Math.floor(minute / 60), minute % 60).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+
+/** Whether the Network Streams card's counts (`{ query, … }`) are of the search now in the box: until the next read lands they are the last one's. */
+export const countsFresh = (k, query) => !!k && String(k.query ?? '').trim() === String(query ?? '').trim();

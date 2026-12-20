@@ -10,7 +10,7 @@ import { state } from './state.js';
 import { fact, form, sparkPath, unlockPrompt } from './parts.js';
 import {
   fmtNum, fmtWhen, networkLine, registrationText, mismatchText, pollText, submitText, modelTitle, modelText, historyText,
-  fmtCadence, shortKey, catalogTitle, obsText, rawText, catalogMatch, predText, figure, valueText, unitText, votesText,
+  fmtCadence, shortKey, catalogTitle, countsFresh, obsText, rawText, catalogMatch, predText, figure, valueText, unitText, votesText,
 } from './format.js';
 import { listingOf } from '../neuron/market.js';
 import { watchText, recordGroups, firstRows, recordDetail, SHOWN } from './record.js';
@@ -148,7 +148,8 @@ const contractWord = (v) => {
 function network(a) {
   const total = () => state.catalog.filter(listed).length;
   const summary = () => {
-    const k = state.catalogCounts;
+    const k = countsFresh(state.catalogCounts, state.catalogQuery) ? state.catalogCounts : null; // the last read's, not yet this search's: not shown
+    if (state.catalogCounts && !k && !state.discovering) return 'Searching the relays…';
     if (k && !k.whole && !state.discovering) {
       return state.catalogQuery.trim() ? `The newest ${state.catalog.length} streams matching, checked and shown · the search stopped there`
         : `The newest ${state.catalog.length} streams announced, checked and shown · a search finds more`;

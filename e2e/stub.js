@@ -59,7 +59,7 @@ async function linkOf(h, heldIssued = 0) {
 
 /**
  * @param {import('@playwright/test').BrowserContext} context
- * @param {{url?: string, relays?: string[], rpc?: {http: Function}}} [o] relays: central's relay list
+ * @param {{url?: string, relays?: string[], rpc?: {http: Function}, sockets?: boolean}} [o] relays: central's relay list; sockets false: no routeWebSocket (it hands every page socket's frames through CDP, a real browser's times several fold: for a timing look, not the e2e)
  * @returns the stub: set `ice` (the answer of GET /peer/ice: null = 404), read `iceCalls`; set `batch`, `otherWallet` (register's `wallet_address` whatever the link: central pays another
  *   address), `noWalletAddress` (no such field: a central that does not say), `fail` (statuses for the next
  *   predictions batches), `failRegister` (how many registers answer 503: each register() is resent once on a 5xx), `refuseLogin` (every login is a 401, as for a signature central does not take), `delayMs` (the observations batch), `root` and `proofs` (address → central's proof),
@@ -72,7 +72,7 @@ async function linkOf(h, heldIssued = 0) {
  *   batch: how many registers came before it), `logins`, `batches`, `merkleCalls`, `historyCalls`, `rewardCalls` ({ method, body,
  *   authorization }), `prod`, `blocked`.
  */
-export async function stubCentral(context, { url = CENTRAL, relays = [], rpc = null } = {}) {
+export async function stubCentral(context, { url = CENTRAL, relays = [], rpc = null, sockets = true } = {}) {
   const held = { batch: null, register: null, submit: null };
   const stub = { batch: [], otherWallet: null, noWalletAddress: false, fail: [], failRegister: 0, refuseLogin: false, delayMs: 0, root: null, proofs: {}, history: null,
     historyDelayMs: 0, reward: null, rewardHold: null, rewardRefuse: null,
@@ -87,7 +87,7 @@ export async function stubCentral(context, { url = CENTRAL, relays = [], rpc = n
   const signedIn = (h) => issued.has(String(h.authorization ?? '').replace(/^Bearer /, ''));
   const challenges = new Set(); // given and not yet used by a register (central's are single-use)
   let given = 0; // c-0, c-1, …
-  await context.routeWebSocket((u) => ['satorian.satorinet.io', 'relay.satorinet.io'].includes(u.hostname) || u.port === '7778', (ws) => {
+  if (sockets) await context.routeWebSocket((u) => ['satorian.satorinet.io', 'relay.satorinet.io'].includes(u.hostname) || u.port === '7778', (ws) => {
     stub.blocked.push(ws.url());
     ws.close();
   });

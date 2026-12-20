@@ -4,7 +4,7 @@ import {
   fmtCadence, shortKey, catalogTitle, relayText, relaysText, BLOCKED_NOTE, obsText, catalogMatch, predText,
   shortHash, amountText, delegationText, claimableText, gasText, batchText, checkText, claimLine, rpcText, rpcTitle, stepText, referralText, referralNote,
   storageText, playNote, modelText, historyText, daysText, lockInText, ethFeeText, engineText, openingText,
-  saleText, boughtText, graceText, buyerText, valueText, unitText, shareText, votesText,
+  saleText, countsFresh, boughtText, graceText, buyerText, valueText, unitText, shareText, votesText,
 } from './format.js';
 import { rememberOrientation } from '../chain/streamOrientation.js';
 
@@ -364,4 +364,13 @@ test('catalogTitle: a relay stream reads by its name, or by its plain words when
   expect(catalogTitle({ name: '', stream_name: 'temp_bogota', description: words })).toEqual({ title: words, desc: '' });
   expect(catalogTitle({ name: 'Bogota temperature', stream_name: 'temp_bogota', description: words })).toEqual({ title: 'Bogota temperature', desc: words });
   expect(catalogTitle({ name: 'temp_bogota', stream_name: 'temp_bogota', description: '' })).toEqual({ title: 'temp_bogota', desc: '' });
+});
+
+test('countsFresh: the card\'s counts are those of the search in the box, not the last read\'s while the next is coming', () => {
+  expect(countsFresh(null, '')).toBe(false);
+  expect(countsFresh({ query: '' }, '')).toBe(true);
+  expect(countsFresh({}, ' ')).toBe(true); // counts with no query (the agent's, the open's) are of an empty box
+  expect(countsFresh({ query: '' }, 'temperature')).toBe(false); // typed, not read yet: the open's counts are not its
+  expect(countsFresh({ query: 'temperature' }, 'temperature ')).toBe(true);
+  expect(countsFresh({ query: 'temperature' }, '')).toBe(false);
 });
