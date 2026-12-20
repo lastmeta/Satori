@@ -909,7 +909,9 @@ a.mrow:hover { background: color-mix(in srgb, var(--accent-soft) 55%, transparen
 @media (min-width: 1024px) {
   :root { --bar: 0px; }
   .tabbar { display: none; }
-  .topnav { display: flex; }
+  /* the tabs wrap to a second line before the wallet's name, Lock or its countdown lose their room (an admin's ten tabs at 1280) */
+  .topnav { display: flex; flex: 1 1 auto; min-width: 0; flex-wrap: wrap; justify-content: flex-end; }
+  .top-actions { flex-shrink: 0; }
   .top { min-height: 68px; }
   .phone-only { display: none !important; }
   .dash { grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 14px; }
