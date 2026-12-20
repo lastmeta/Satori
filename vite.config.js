@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { createReadStream, readFileSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { build, defineConfig, loadEnv } from 'vite';
+import { build, createLogger, defineConfig, loadEnv } from 'vite';
 import { CSP, DEV_CSP } from './csp.js';
 import { defaultsFrom, DEV_DEFAULTS, BUILD_DEFAULTS, versionOf } from './src/config.js';
 
@@ -66,7 +66,16 @@ const serviceWorker = {
   },
 };
 
+// DuckDB's worker ships sourcemaps that point outside its package: the dev server warned once a file, hundreds of
+// lines a test run that only filled the logs agents read. That one warning is dropped; every other one shows.
+const logger = createLogger();
+const duckdbMap = (msg) => /Sourcemap for "[^"]*@duckdb\/[^"]*" points to a source file outside its package/.test(msg);
+const { warn, warnOnce } = logger;
+logger.warn = (msg, options) => { if (!duckdbMap(msg)) warn(msg, options); };
+logger.warnOnce = (msg, options) => { if (!duckdbMap(msg)) warnOnce(msg, options); };
+
 const config = {
+  customLogger: logger,
   plugins: [cspHeader, rawDuckdbWorker, serviceWorker],
   // DuckDB's eh wasm, decoded: its download's progress is shown in bytes on the wire (src/db/opfs.js, transferProgress)
   define: { __DUCKDB_EH_BYTES__: statSync(`${DUCKDB_DIST}duckdb-eh.wasm`).size, __NEURON_VERSION__: JSON.stringify(VERSION) },
