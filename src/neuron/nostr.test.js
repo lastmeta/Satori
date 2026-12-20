@@ -390,7 +390,7 @@ describe('discover', () => {
       expect(spy).toHaveBeenCalledTimes(2); // s38 and s36 were checked by the first call: s34 and s32 are new
       spy.mockRestore();
     });
-    test('browse({ newest }) with no query reads each relay only until `limit` pass, keeps none of it; a search reads them all', async () => {
+    test('browse({ newest }) with no query reads each relay only until `limit` pass, keeps none of it', async () => {
       // older than the 40: a page of 500 newest holds them all, the rest of the catalog behind it (the network's 20k)
       const old = Array.from({ length: 600 }, (_, i) => ({ id: `o${i}`, sig: 'x', pubkey: 'f'.repeat(64), kind: 34600,
         created_at: clock - 5000 + i, content: '{}', tags: [['d', `o${i}_pred`]] }));
@@ -401,11 +401,62 @@ describe('discover', () => {
       expect(paged()).toBe(1);
       expect(first.whole).toBe(false);
       expect(first.list.map((s) => s.stream_name)).toEqual(['s39', 's38', 's37', 's36']);
-      const found = await nostr.browse({ query: 'even', limit: 4, filter: (s) => !s.pred, reuse: true, newest: true });
-      expect(paged()).toBeGreaterThan(2); // the whole catalog: the first read was not kept for it
-      expect(found).toMatchObject({ whole: true, matching: 20 });
       const cleared = await nostr.browse({ limit: 4, filter: (s) => !s.pred, reuse: true, newest: true });
-      expect(cleared).toMatchObject({ whole: true, announced: 40, hidden: 600 }); // the whole read, kept 10 min, serves it
+      expect(paged()).toBe(2); // the first read was not kept for a list with no search
+      expect(cleared.list).toHaveLength(4);
+    });
+    describe('a search ends once it has `limit` matches', () => {
+      const old = () => Array.from({ length: 600 }, (_, i) => ({ id: `o${i}`, sig: 'x', pubkey: 'f'.repeat(64), kind: 34600,
+        created_at: clock - 5000 + i, content: '{}', tags: [['d', `o${i}_pred`]] }));
+      const paging = (c) => {
+        const fetch = vi.spyOn(c, 'fetch');
+        return () => fetch.mock.calls.filter(([[f]]) => f.kinds?.includes(34600) && !f.authors).length;
+      };
+      test('a search whose first page holds its matches reads that page only, and says it is not whole', async () => {
+        const c = await ready(old());
+        const paged = paging(c);
+        const found = await nostr.browse({ query: 'even', limit: 4, filter: (s) => !s.pred, reuse: true, newest: true });
+        expect(paged()).toBe(1);
+        expect(found.whole).toBe(false);
+        expect(found.list.map((s) => s.stream_name)).toEqual(['s38', 's36', 's34', 's32']);
+      });
+      test('the matches are as a whole read gives them, the first `limit` newest first', async () => {
+        await ready(old());
+        const early = await nostr.browse({ query: 'odd', limit: 5, filter: (s) => !s.pred, newest: true });
+        const full = await nostr.browse({ query: 'odd', limit: 5, filter: (s) => !s.pred });
+        expect(early.list.map((s) => s.stream_name)).toEqual(full.list.map((s) => s.stream_name));
+      });
+      test('a search whose matches are deep reads on page by page, and to the end for a word few streams have', async () => {
+        const rare = [1, 2, 3].map((i) => announce(`rare${i}`, { name: `rare ${i}` }, clock - 9000 + i));
+        const c = await ready([...old(), ...rare]);
+        const paged = paging(c);
+        const found = await nostr.browse({ query: 'rare', limit: 4, filter: (s) => !s.pred, reuse: true, newest: true });
+        expect(paged()).toBeGreaterThan(1);
+        expect(found).toMatchObject({ whole: true, matching: 3 });
+        expect(found.list).toHaveLength(3);
+      });
+      test('the search\'s next word is served from what was read while that holds its matches, else the relays are read on', async () => {
+        const rare = [1, 2, 3].map((i) => announce(`rare${i}`, { name: `rare ${i}` }, clock - 9000 + i));
+        const c = await ready([...old(), ...rare]);
+        const paged = paging(c);
+        await nostr.browse({ query: 'ev', limit: 4, filter: (s) => !s.pred, reuse: true, newest: true });
+        expect(paged()).toBe(1);
+        const narrower = await nostr.browse({ query: 'even 3', limit: 4, filter: (s) => !s.pred, reuse: true, newest: true });
+        expect(paged()).toBe(1); // the page read holds five of them: no relay asked
+        expect(narrower.list.every((s) => /even 3/.test(s.name))).toBe(true);
+        await nostr.browse({ query: 'rare', limit: 4, filter: (s) => !s.pred, reuse: true, newest: true });
+        const after = paged();
+        expect(after).toBeGreaterThan(1);
+        await nostr.browse({ query: 'rare 2', limit: 4, filter: (s) => !s.pred, reuse: true, newest: true });
+        expect(paged()).toBe(after); // the whole read is kept
+      });
+      test('a forged newer claim that fails its check leaves fewer than `limit`: the catalog is then read whole, not left short', async () => {
+        const forged = Array.from({ length: 6 }, (_, i) => ({ ...announce(`f${i}`, { name: `zed ${i}` }, clock + 10 + i), sig: '0'.repeat(128) }));
+        const real = [1, 2, 3, 4].map((i) => announce(`zr${i}`, { name: `zed real ${i}` }, clock - 9000 + i));
+        await ready([...old(), ...forged, ...real]);
+        const found = await nostr.browse({ query: 'zed', limit: 4, filter: (s) => !s.pred, newest: true });
+        expect(found.list.map((s) => s.stream_name).sort()).toEqual(['zr1', 'zr2', 'zr3', 'zr4']);
+      });
     });
     test('browse({ newest }) that reads every relay to its end is whole: fewer pass than the limit', async () => {
       await ready();

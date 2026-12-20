@@ -609,7 +609,7 @@ export function createNostr({ db, key, aliasPubkey, central, defaults, makeRelay
     return { events, from, reached: got, whole };
   }
   function scan(step, reuse = false) {
-    if (reuse && lastScan && now() - lastScan.at < SCAN_REUSE_S) return Promise.resolve(lastScan);
+    if (reuse && lastScan?.whole && now() - lastScan.at < SCAN_REUSE_S) return Promise.resolve(lastScan);
     scanSteps.add(step);
     scanning ??= (async () => {
       lastScan = { ...await read((...a) => { for (const f of scanSteps) f(...a); }), at: now() };
@@ -704,18 +704,52 @@ export function createNostr({ db, key, aliasPubkey, central, defaults, makeRelay
   const marked = (list, from, active) => list.map(({ event, ...s }) => ({ ...s, relays: from.get(event.id),
     subscribed: active.has(relayUuid(s.pubkey, s.stream_name)) }));
   /**
-   * The catalog's first `limit` for `query` (lazy()), marked. `newest` with no query and no whole read kept: each relay
-   * read newest first only until `limit` streams passing `filter` are among its pages (a phone's first look: a page, not
-   * the network's 20k), and kept for no search, which reads the catalog whole. → lazy()'s, and whole: every relay read
-   * to its end, so the counts are the network's
+   * `enough` for a read that wants `limit` streams whose newest claim passes `filter` and matches `query`: called after
+   * each page with the relay's events so far, it looks only at the page just added (a pair's newest claim is the first
+   * a newest-first read meets), so the count costs one page's parsing, not the whole of what was read each time.
+   */
+  const wanting = (query, limit, filter) => {
+    const state = new WeakMap(); // a relay's events array → { done: how many looked at, seen: pairs met, hits }
+    const ok = (x) => !!x && catalogMatch(x, query) && (!filter || !!filter(x));
+    return (out) => {
+      let st = state.get(out);
+      if (!st) state.set(out, (st = { done: 0, seen: new Set(), hits: 0 }));
+      const fresh = out.slice(st.done);
+      st.done = out.length;
+      for (const p of candidates(fresh)) {
+        if (st.seen.has(p.key)) continue;
+        st.seen.add(p.key);
+        if (ok(p.cands[0].entry)) st.hits++;
+      }
+      return st.hits >= limit;
+    };
+  };
+  /**
+   * The catalog's first `limit` for `query` (lazy()), marked. `newest`: each relay read newest first only until `limit`
+   * streams passing `filter` (and matching `query`) are among its pages, as a pair's newest claim comes first in a
+   * newest-first read and the first `limit` by it are what lazy() shows (a phone's first look and a search: pages, not the
+   * network's 20k). A list with no search keeps nothing of that read; a search keeps it for the next word while it
+   * holds that word's `limit` matches (or is whole). If the checks leave fewer than `limit` of a short read (forged
+   * claims counted), the catalog is read whole. → lazy()'s, and whole: every relay read to its end, so the counts are the
+   * network's (a short read's counts are of what was read)
    */
   const browse = ({ query = '', limit, filter, reuse = false, newest = false } = {}) => progress.run('discover', async (step) => {
     const q = String(query ?? '');
+    const early = newest && Number.isFinite(limit);
+    const enough = early ? wanting(q, limit, filter) : null;
     const kept = reuse && lastScan && now() - lastScan.at < SCAN_REUSE_S;
-    const pass = (x) => !!x && (!filter || !!filter(x));
-    const enough = (out) => candidates(out).filter((p) => pass(p.cands[0].entry)).length >= limit;
-    const scanned = newest && !q && Number.isFinite(limit) && !kept ? await read(step, enough) : await scan(step, reuse);
-    const r = await lazy(scanned.events, { query: q, limit: limit ?? Infinity, filter }, (done, total) => step('verify', done, total));
+    const holds = kept && (lastScan.whole || (early && q && enough(lastScan.events)));
+    const verify = (done, total) => step('verify', done, total);
+    let scanned = holds ? lastScan : !early ? await scan(step, reuse) : null;
+    if (!scanned) {
+      scanned = await read(step, enough);
+      if (q || scanned.whole) lastScan = { ...scanned, at: now() }; // a list's short read is kept by nothing
+    }
+    let r = await lazy(scanned.events, { query: q, limit: limit ?? Infinity, filter }, verify);
+    if (!scanned.whole && r.list.length < (limit ?? Infinity)) {
+      scanned = await scan(step, false);
+      r = await lazy(scanned.events, { query: q, limit: limit ?? Infinity, filter }, verify);
+    }
     return { ...r, whole: scanned.whole, list: marked(r.list, scanned.from, await activeUuids()) };
   });
 

@@ -149,7 +149,10 @@ function network(a) {
   const total = () => state.catalog.filter(listed).length;
   const summary = () => {
     const k = state.catalogCounts;
-    if (k && !k.whole && !state.discovering) return `The newest ${state.catalog.length} streams announced, checked and shown · a search reads them all`;
+    if (k && !k.whole && !state.discovering) {
+      return state.catalogQuery.trim() ? `The newest ${state.catalog.length} streams matching, checked and shown · the search stopped there`
+        : `The newest ${state.catalog.length} streams announced, checked and shown · a search finds more`;
+    }
     if (k && !state.discovering) {
       return `${k.announced} announced, not checked (${k.hidden} prediction streams hidden) · ${k.matching} match`
         + (k.matching > CATALOG_SHOWN ? `, the first ${CATALOG_SHOWN} checked and shown` : ', checked and shown');
