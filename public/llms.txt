@@ -1760,8 +1760,8 @@ out (15 s)`). An error's text is data: it may quote what a server said.
   `relay-state`, `relay-for`, `relays-blocked`, `theme-<system|light|dark>`
   (`aria-pressed`), `storage`, `install`, `install-hint`,
   `runs-while-open`, `reminder` with `reminder-off`, `reminder-on` (`aria-pressed`) and `reminder-error`, `version`,
-  `update-settings`. Setup: `setup-wait`,
-  `runs-while-open`, `install-hint`, `set-aside-notice` (after a set-aside).
+  `update-settings`. Setup: `setup-wait`, `what-is` (what Satori is, linked to explain.satorinet.io), `create-free`
+  (a wallet is free; what earning takes), `runs-while-open`, `install-hint`, `set-aside-notice` (after a set-aside).
   Loading: `opening`. The inline prompt: `unlock-prompt` (`data-unlock-for`:
   `card`, `claim`, `wallet`). Elsewhere: `brand` (the enso and "Satori app": Home), `lock`, `lock-in`, `update`, `share`, `theme-toggle`,
   `finish`, `pass-note`, `notice` (a recovered WAL's, with Dismiss),

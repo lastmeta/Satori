@@ -4,6 +4,11 @@ The history of what changed for agents and for people driving the page,
 newest first. The current reference is /llms.txt; read that first. An entry's
 "below" or "above" meant /llms.txt as it was then.
 
+## Changed 2026-12-20 (Setup says what Satori is)
+
+- Setup's card opens on what Satori is (`what-is`, its link to explain.satorinet.io), and under its buttons says a
+  wallet is free, no deposit and no wallet of yours connected, and what earning takes (`create-free`).
+
 ## Changed 2026-12-19 (Network Streams in seconds on a phone)
 
 - `discover({ query, limit })` takes words (all in the name, stream name, description or tags) and a count, and checks

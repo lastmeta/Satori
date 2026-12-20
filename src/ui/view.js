@@ -20,6 +20,8 @@ import { safeTab } from './safe.js';
 import { ROLES, ROLE_IDS } from '../neuron/roles.js';
 import { settingsTab, install, RUNS_WHILE_OPEN } from './settings.js';
 import { serviceTab, contractTab } from './pages.js';
+import { EXPLAIN_URL } from './how.js';
+import { SERVICE_STAKE } from '../central/index.js';
 
 export { state };
 export { CATALOG_SHOWN } from './streams.js';
@@ -103,6 +105,8 @@ function setup(a) {
   <section class="card narrow setup" hidden="${show('setup')}">
     <div hidden="${showStep('choose')}">
       <h2>Set up Satori</h2>
+      <p data-test="what-is">Satori is an open network that pays people, and the machines they run, for predicting the
+        future well. <a href="${EXPLAIN_URL}" target="_blank" rel="noopener">What is Satori?</a></p>
       <p class="muted">Your <strong>wallet</strong> holds your funds: here, encrypted with your passphrase, or in your
         own wallet app (MetaMask or another), connected. The app signs its own work with a key it keeps for itself, so it
         runs on its own.</p>
@@ -115,6 +119,9 @@ function setup(a) {
         <button @click="${() => a.goStep('docker')}">Import Docker files</button>
         <button data-test="connect-wallet" @click="${a.lookForWallets}">Connect a wallet</button>
       </div>
+      <p class="muted small" data-test="create-free">Creating a wallet is free: no deposit, and no wallet of yours connected.
+        To earn, it then holds SATORI: 1 or more for the Satori contract (and a little ETH for its fees), ${SERVICE_STAKE} or
+        more for the Satori Service.</p>
       <div class="other-wallets" data-test="other-wallets" hidden="${() => !otherWallets().length}">
         <p class="muted small">Or go back to a wallet already in this app:</p>
         <div class="actions">${() => otherWallets().map((w) => html`<button class="small-btn" data-test="wallet-back" @click="${() => a.switchWallet(w.id)}">${shortHash(w.address)}</button>`.key(`${w.id}:${w.address}`))}</div>

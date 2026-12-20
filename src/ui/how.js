@@ -71,7 +71,7 @@ const DAILY = () => html`<svg class="hw" viewBox="0 0 320 120" role="img" aria-l
 </svg>`;
 
 /** The whole picture, in its own site (the owner, 2026-11-02): "Go on…" at the card's end, in a new tab. */
-const EXPLAIN_URL = 'https://explain.satorinet.io';
+export const EXPLAIN_URL = 'https://explain.satorinet.io';
 
 export function howCard() {
   return html`

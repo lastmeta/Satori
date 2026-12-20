@@ -585,6 +585,18 @@ test("setup: an Evrmore holder's line, its link the video guide, till 12-31-2026
   await expect(note).toHaveCount(0);
 });
 
+test('setup: its first line says what Satori is, linked to explain; beside Create a wallet, what it costs and what earning takes', async ({ context, page }) => {
+  await stubCentral(context);
+  await openApp(page);
+  const what = page.locator('.setup [data-test=what-is]');
+  await expect(what).toHaveText('Satori is an open network that pays people, and the machines they run, for predicting the future well. What is Satori?');
+  await expect(what.getByRole('link', { name: 'What is Satori?' })).toHaveAttribute('href', 'https://explain.satorinet.io');
+  expect(await page.locator('.setup p:visible').first().getAttribute('data-test')).toBe('what-is'); // above the wallet's words
+  await expect(page.locator('.setup [data-test=create-free]')).toHaveText('Creating a wallet is free: no deposit, and no wallet of '
+    + 'yours connected. To earn, it then holds SATORI: 1 or more for the Satori contract (and a little ETH for its fees), 250 or '
+    + 'more for the Satori Service.');
+});
+
 test("import: a standard wallet's 12 words open the address MetaMask shows; Backup's 24 words reopen it", async ({ context, page }) => {
   await stubCentral(context);
   await openApp(page);
