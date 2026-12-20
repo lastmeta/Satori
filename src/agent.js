@@ -32,7 +32,7 @@ export function createAgent(app) {
     DEFAULTS, VERSION, actions, addWallet, adminAction, backupOf, baseAction, centralStatus, centralUuid, connectTo,
     dayDetail, detailOf, devFeeAction, exclusive, finishUpdate, go, listModels, lock, marketAction, nameWallet, orderWallets,
     backupFile, exportModels, importModels, nowS, playCalls, pollNow, setServicePaused, readAdmin, readDevFee, readPoolNow, readRewardNow, readRoles, readSafe, refreshBase, refreshNostr,
-    relinkWallet, reminderPlayer, removeWallet, restoreKeys, retrainOf, roleAction, safeAction, session, setAsideDb,
+    relinkWallet, reminderPlayer, removeWallet, restoreKeys, retrainOf, roleAction, safeAction, session, setAsideDb, importAgain,
     setBaseSettings, setCentral, setAliasFor, setPool, setReward, setSubscribed, setup, since, switchWallet, theSafe, unlock, walletOps,
     work, leaveWorkerPool, deriveSubWallets, useSubWallet,
   } = app;
@@ -55,6 +55,7 @@ export function createAgent(app) {
       const home = state.screen === 'home';
       return {
         screen: state.screen,
+        fatal: state.fatal || null, // why the app did not start (screen fatal or damaged), else null
         version: VERSION, // browser-<package version>+<git short sha>
         alias: state.alias || null,
         serviceAlias: state.serviceAlias || null, // the alias the Satori Service knows this app by (docs/design/wallets.md)
@@ -124,6 +125,11 @@ export function createAgent(app) {
      * Setup, to import again. Only on the person's request: their keys are in that file. → status()
      */
     async setAside() { await setAsideDb(); return window.satori.status(); },
+    /**
+     * On the 'fatal' screen with this browser's own key gone (KEY_GONE): to Setup, to import the wallet again (setup({
+     * walletWords }), or connect it). The record it could not open is kept. → status()
+     */
+    async importAgain() { await importAgain(); return window.satori.status(); },
     /** Create a wallet (a new one unless its words or private key are given; its alias and Nostr key derived). Stays locked. */
     async setup({ passphrase, walletWords, backup } = {}) {
       let retired = [];
@@ -271,9 +277,12 @@ export function createAgent(app) {
       const st = await leaveWorkerPool();
       return { address: st.address, name: st.name, commission: st.commission, isPool: st.isPool, workerOf: st.worker, at: st.at };
     },
-    /** Unlock (on the 'finish' screen it also finishes an earlier version's update, then the neuron starts). */
+    /**
+     * Unlock (on the 'finish' screen it also finishes an earlier version's update, then the neuron starts; on 'fatal'
+     * with this browser's own key gone it makes the alias and the Nostr key again from the wallet, then starts).
+     */
     async unlock(passphrase) {
-      if (state.screen === 'finish') {
+      if (state.screen === 'finish' || (state.screen === 'fatal' && state.keyGone?.unlock)) {
         await finishUpdate(passphrase);
       } else {
         ready();

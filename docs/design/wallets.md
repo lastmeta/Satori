@@ -156,7 +156,10 @@ nostr, at }]`. It is sealed at rest with the others, goes in the encrypted
 backup file and comes back with it, and **Settings › Backup › Earlier keys**
 (shown when there are any) gives each earlier alias's address and private
 key and its Nostr key, so whatever was sent to one can be moved. Any later
-change of keys (an upgrade, a rotation) gets this for free.
+change of keys (an upgrade, a rotation) gets this for free. A record this
+browser can no longer open (its own key gone, [keys.md](keys.md#at-rest))
+is kept too: the next save writes it whole to `keys.unopened-<time>` first
+(`src/session.js`).
 
 ## Restoring a connected wallet's keys
 

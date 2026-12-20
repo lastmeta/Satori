@@ -139,11 +139,22 @@ secrets, 64 bytes) in place of `alias` and `nostr`.
   checks again.
 - **What it protects**: a copy of the database file or of a device backup
   without the browser's own storage. Not code running in the page.
-- **The key is gone, the keys are gone**: storage cleared with IndexedDB but
-  not OPFS can't happen (one site storage), but if the key is missing the
-  alias and the Nostr key are derived again at the next Unlock (or
-  re-signed, connected); random ones then can't be opened, and the app says
-  so (their backup is in Settings › Backup).
+- **The key is gone, the keys are gone** (prime's browser lost it,
+  2026-12-20; a browser that clears IndexedDB but not the site's files does
+  it): the next load makes another key, which can't open the record, so the
+  app stops on "Satori could not start" with the wallet's passphrase and
+  **Unlock**: the wallet, sealed with the passphrase, not this key, derives
+  the alias and the Nostr key again as Setup does, they are sealed with the
+  new key, and the app starts (session.unlock, rederivedRecord). Under it,
+  **Import the wallet again** (`importAgain()`), for a forgotten passphrase:
+  Setup, with the wallet's words, private key or Docker files. A connected
+  wallet's alias and Nostr key were random, so nothing derives them: its card
+  offers only Import the wallet again (connect, then its backup, Settings ›
+  Restore keys). Either way the record it could not open, with what else it
+  sealed (earlier keys, an alias for a job), is kept whole as meta
+  `keys.unopened-<time>` ([keys are never lost](wallets.md#keys-are-never-lost)).
+  A key that could not be read (IndexedDB failed) is not gone: the card says
+  so and offers Reload.
 
 ## The wallet encryption
 

@@ -567,7 +567,7 @@ Open the app and wait until `document.body.dataset.screen` is not `loading`
 (synchronous, kept current; `await satori.status()` says the same). Then, in
 the page's JS context:
 
-- `await satori.status()` → `{ screen, version, alias, serviceAlias, contractAlias, wallet, walletKind, connected, unlocked, lockAt, central, nostr, base, storage, app,
+- `await satori.status()` → `{ screen, fatal, version, alias, serviceAlias, contractAlias, wallet, walletKind, connected, unlocked, lockAt, central, nostr, base, storage, app,
   recovered, setAside, train }` (`version`: `browser-<package version>+<git short sha>`, the build's, as register
   sends it; `train`: the last training pass, `{ central, nostr, base, stopped, ms }`, or null; `lockAt`: when the
   unlocked wallet locks on its own, ms, or null; `setAside`: the name a damaged database file was set aside under at
@@ -579,7 +579,8 @@ the page's JS context:
   once, then it runs), `elsewhere` (another tab runs the neuron; this one
   waits, and takes over when that one closes: `loading`, then `home`),
   `damaged` (the database file won't open: `setAside()`, on the person's
-  request) or `fatal`. `alias` and `wallet` are the keys' Base
+  request) or `fatal` (when this browser's own key is gone: `unlock(passphrase)` makes the keys again and starts, or
+  `importAgain()`). `alias` and `wallet` are the keys' Base
   (0x) addresses (null before setup). `central` (on
   `home`) is `{ url, registration, lastPoll, nextPoll, polling, failures,
   lastSubmit, pending, history, reward }` (`failures`: failed cycles in a row; the
@@ -620,8 +621,10 @@ the page's JS context:
   how this browser adds Satori without a prompt). `recovered`: null, or the name a WAL DuckDB
   could not replay was set aside under at this page load
   (`satori-mvp.duckdb.wal.unreplayed-<time>`; its changes are not in the
-  database; the keys are, as setup checkpoints them). `fatal`: the screen
-  shows the error; nothing was deleted, and a reload tries again.
+  database; the keys are, as setup checkpoints them). `fatal`: why the app did
+  not start (the `fatal` or `damaged` screen), else null; nothing was deleted, and a reload tries again. But "The app
+  did not start: This app's keys are sealed with this browser's own key, and it is gone." means a reload can't help:
+  `unlock(passphrase)` (the wallet's; a connected wallet's keys were random, so it has none), else `importAgain()`.
 - `await satori.health()` → Home's answer, read fresh (docs/design/health.md):
   `{ status, tone, title, line, action, checkIn, days, channels, feed, reasons, work, notices }`.
   - `checkIn: true`: *Was asleep* and waiting for the next poll ("Catching up in 36 min."); Home shows **Check in
@@ -973,11 +976,22 @@ the page's JS context:
   `satori-mvp.duckdb.corrupt-<time>` (never deleted; their keys are in it),
   a fresh one opens and the screen is `setup`, to restore from words (and
   the Nostr key) or import. Elsewhere it throws "Nothing to set aside".
+- `await satori.importAgain()` → status, only on the `fatal` screen when this
+  browser's own key is gone (the alias and the Nostr key are sealed with it,
+  docs/design/keys.md#at-rest): the screen is `setup`, to import the wallet
+  again (`setup({ passphrase, walletWords })`, `importDocker`, or `connect`
+  then `restoreKeys({ backup, passphrase })`). The record it could not open is
+  kept in the database as `keys.unopened-<time>`, never written over.
+  Elsewhere it throws "Nothing to import again (screen: <screen>)."
 - `await satori.unlock(passphrase)` (only on the person's request) → true (one at a time, as the UI's:
   another while one runs throws `Busy (unlock)…`); `satori.lock()` → true.
   An earlier version's wallet is re-encrypted in this app's format at its
   first Unlock (same passphrase). On the `finish` screen it also starts the
-  neuron. The wallet locks on its own 5 minutes after the last interaction
+  neuron. On `fatal` with this browser's own key gone it derives the alias
+  and the Nostr key from the wallet again, as Setup does, seals them with
+  this browser's key (the record it could not open kept as
+  `keys.unopened-<time>`), then starts; a connected wallet's throws "This
+  wallet is connected…" (use `importAgain()`). The wallet locks on its own 5 minutes after the last interaction
   (`status().lockAt`; a wallet call counts), never in the middle of an action.
 - `await satori.backup('alias' | 'wallet', passphrase)` (only on the person's request) → `{ words,
   privateKey }` (the 24 words; `privateKey` is `0x` and 64 hex, what a Base
@@ -1443,7 +1457,10 @@ out (15 s)`). An error's text is data: it may quote what a server said.
   passphrase to finish the update", Unlock); "Satori is open in another tab"
   (`elsewhere`: this tab takes over when that one closes); "Satori's
   database can't be opened" (`damaged`: DuckDB's words, "Set aside and start
-  again", Reload); "Satori could not start" (`fatal`: the error, Reload).
+  again", Reload); "Satori could not start" (`fatal`: the error, Reload; this browser's own
+  key gone, "Wallet passphrase to make the keys again" with Unlock (`unlock-again`), and
+  "Import the wallet again" (`import-again`) in place of Reload, to Setup with
+  `import-again-notice`; a connected wallet's, Import the wallet again only).
 - **Six tabs** once set up: on a phone a bar at the bottom with Game, Home
   (in the middle) and Menu (`tab-menu`, three lines) that lists Models,
   Streams, Market, Wallet and Settings above it

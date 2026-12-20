@@ -4,6 +4,15 @@ The history of what changed for agents and for people driving the page,
 newest first. The current reference is /llms.txt; read that first. An entry's
 "below" or "above" meant /llms.txt as it was then.
 
+## Changed 2026-12-20 (this browser's own key gone)
+
+- `status()` has `fatal`: why the app did not start, else null. When this browser's own key is gone (the alias and the
+  Nostr key are sealed with it), "Satori could not start" offers "Import the wallet again" (`import-again`, by call
+  `importAgain()`) instead of a Reload that can't help: it opens Setup with `import-again-notice`. Above it, the wallet's
+  passphrase and Unlock (`unlock-again`, by call `unlock(passphrase)` on `fatal`) make the alias and the Nostr key again
+  from the wallet and start the app; a connected wallet's were random, so it has Import the wallet again only. The record
+  it could not open is kept as `keys.unopened-<time>`. A key that could not be read (not gone) says so and keeps Reload.
+
 ## Changed 2026-12-20 (Setup says what Satori is)
 
 - Setup's card opens on what Satori is (`what-is`, its link to explain.satorinet.io), and under its buttons says a

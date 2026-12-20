@@ -8,7 +8,8 @@
 import { base64 } from '@scure/base';
 
 export const DEVICE_KEY = 'device-key';
-export const KEY_GONE = "This app's keys are sealed with this browser's own key, and it is gone. Import the wallet again (Setup) to bring them back.";
+export const KEY_GONE = "This app's keys are sealed with this browser's own key, and it is gone.";
+export const KEY_UNREAD = "This browser's own key, which opens this app's keys, could not be read. Reload to try again.";
 const subtle = () => globalThis.crypto.subtle;
 
 async function seal(key, bytes) {
@@ -52,16 +53,19 @@ export async function toRest(record, key) {
   }
 }
 
-/** The stored record, plain again; sealed with no key to open it → KEY_GONE. */
+/**
+ * The stored record, plain again. Sealed, with a key that can't open it (the browser's own was gone, so deviceKey made
+ * another) → KEY_GONE, the error marked `keyGone`; with no key (it could not be read: deviceKey's null) → KEY_UNREAD.
+ */
 export async function fromRest(stored, key) {
   if (!stored?.sealed) return stored;
-  if (!key) throw new Error(KEY_GONE);
+  if (!key) throw new Error(KEY_UNREAD);
   const { sealed, ...rest } = stored;
   let plain;
   try {
     plain = await open(key, sealed);
   } catch {
-    throw new Error(KEY_GONE);
+    throw Object.assign(new Error(KEY_GONE), { keyGone: true });
   }
   try {
     const { alias, nostr, retired, offchain, onchain } = JSON.parse(new TextDecoder().decode(plain));

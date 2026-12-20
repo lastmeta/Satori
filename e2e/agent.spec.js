@@ -7,6 +7,8 @@ import { readFileSync } from 'node:fs';
 import { fakeSatori, E18 } from '../test/fake-satori.js';
 import { openApp, loaded, LOAD_TIMEOUT } from './load.js';
 import { stubCentral } from './stub.js';
+import { dropDeviceKey } from './opfs.js';
+import { KEY_GONE } from '../src/keys/atrest.js';
 import { keysFromWallet } from '../src/keys/derive.js';
 import { publicKey, evmAddress } from '../src/keys/keys.js';
 import { evrmoreAddress } from '../src/keys/hd.js';
@@ -119,6 +121,22 @@ test('a Docker (Lite) install imported by call', async ({ context, page }) => {
   await call(page, 'importDocker', { wallet: fx.wallets.current.yaml, password: fx.wallets.password, passphrase: PASS });
   await expect(page.locator('[data-test=alias]')).toHaveText(evmAddress(publicKey(derived)), { timeout: 30_000 });
   expect((await call(page, 'base')).wallet.address).toBe(fx.vectors[fx.wallets.current.vector].ethAddress);
+});
+
+test("this browser's own key gone, by call: status().fatal says so; unlock() is its Unlock; importAgain(), then setup() with the words: the same wallet and alias", async ({ context, page }) => {
+  await stubCentral(context);
+  await openApp(page);
+  const s0 = await call(page, 'setup', { passphrase: PASS });
+  const { words } = await call(page, 'backup', 'wallet', PASS);
+  await expect(call(page, 'importAgain')).rejects.toThrow('Nothing to import again (screen: home).');
+  await dropDeviceKey(page);
+  await page.reload();
+  expect(await loaded(page)).toBe('fatal');
+  expect((await call(page, 'status')).fatal).toBe(`The app did not start: ${KEY_GONE}`);
+  await expect(call(page, 'unlock', 'not the passphrase')).rejects.toThrow('Wrong passphrase'); // the card's Unlock (app.spec)
+  expect((await call(page, 'importAgain')).screen).toBe('setup'); // the passphrase forgotten
+  const s1 = await call(page, 'setup', { passphrase: PASS, walletWords: words });
+  expect([s1.screen, s1.wallet, s1.alias, s1.fatal]).toEqual(['home', s0.wallet, s0.alias, null]);
 });
 
 test('an alias for each job by call: a Docker install\'s for the Satori Service, another for the Satori contract', async ({ context, page }) => {

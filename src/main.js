@@ -760,10 +760,18 @@ const autoLock = createAutoLock({ onLock: () => lock(), busy: () => !!state.base
 for (const type of ['pointerdown', 'keydown', 'wheel']) addEventListener(type, () => autoLock.touch(), { capture: true, passive: true });
 setInterval(() => { if (state.lockAt) state.lockNow = Date.now(); }, 15_000); // "Locks in 4 min" by Lock
 
-/** An earlier version's wallet with no public key in clear: its first Unlock stores it in this app's format, then the neuron starts. */
+/**
+ * An earlier version's wallet with no public key in clear: its first Unlock stores it in this app's format, then the
+ * neuron starts. This browser's own key gone (the fatal card's Unlock): the Unlock makes the keys again, then the same.
+ */
 async function finishUpdate(passphrase) {
   await exclusive('unlock', () => unlock(passphrase));
-  await startNeuron();
+  if (state.screen !== 'fatal') return startNeuron();
+  Object.assign(state, { screen: 'loading', fatal: '', keyGone: null });
+  await startNeuron().catch((err) => {
+    Object.assign(state, { screen: 'fatal', fatal: `The app did not start: ${err?.message ?? err}` });
+    throw err;
+  });
 }
 
 /**
@@ -807,6 +815,16 @@ const setAsideDb = () => exclusive('setAside', async () => {
   }
   state.engine = { step: 'ready' };
   registerWorker();
+  Object.assign(state, { screen: 'setup', step: 'choose', fatal: '', cached: null });
+});
+
+/**
+ * "Import the wallet again" (this browser's own key is gone, so the keys it sealed can't be opened,
+ * docs/design/keys.md#at-rest): Setup, whose save keeps the record it could not open (session.save). The UI's button
+ * and importAgain().
+ */
+const importAgain = () => exclusive('importAgain', async () => {
+  if (state.screen !== 'fatal' || !state.keyGone) throw new Error(`Nothing to import again (screen: ${state.screen}).`);
   Object.assign(state, { screen: 'setup', step: 'choose', fatal: '', cached: null });
 });
 
@@ -1138,8 +1156,8 @@ const actions = createActions({
   devFeeAction, exclusive, finishUpdate, go, keyring, lock, marketAction, nameWallet, nowS, orderWallets, playCalls, pollNow, setServicePaused,
   readPoolNow, readRewardNow, reconnect, recordOf, refreshAdmin, refreshBase, refreshDevFee, refreshNostr, refreshRoles,
   refreshSafe, relinkWallet, reminderPlayer, removeNeeds, removeWallet, restoreKeys, retiredText, roleAction, safeAction, session,
-  setAsideDb, setBaseSettings, setCentral, setAliasFor, setPool, setReward, setSubscribed, setup, switchWallet, theSafe, unlock, walletOps,
-  withWallet, leaveWorkerPool, deriveSubWallets, useSubWallet,
+  setAsideDb, importAgain, setBaseSettings, setCentral, setAliasFor, setPool, setReward, setSubscribed, setup, switchWallet, theSafe,
+  unlock, walletOps, withWallet, leaveWorkerPool, deriveSubWallets, useSubWallet,
   get afterUnlock() { return afterUnlock; },
   set afterUnlock(v) { afterUnlock = v; },
   get base() { return base; },
@@ -1399,7 +1417,13 @@ async function boot() {
     if (!w.pubkey && !w.connected) return void Object.assign(state, { screen: 'finish', cached: null });
     await startNeuron();
   } catch (err) {
-    // the database file itself won't open (damaged): offer to set it aside; anything else, "could not start"
+    // the database file itself won't open (damaged): offer to set it aside; this browser's own key gone: offer to import
+    // the wallet again; anything else, "could not start"
+    if (err?.keyGone) {
+      const w = session.unopened?.wallet;
+      state.keyGone = { wallet: w?.address ?? (w?.pubkey ? evmAddress(w.pubkey) : null), connected: w?.kind === 'connected',
+        unlock: typeof w?.data === 'string' }; // a sealed wallet: its passphrase makes the keys again (session.unlock)
+    }
     state.fatal = err?.dbFile ? `The database file could not be opened: ${err?.message ?? err}` : `The app did not start: ${err?.message ?? err}`;
     Object.assign(state, { screen: err?.dbFile ? 'damaged' : 'fatal', cached: null });
   }
@@ -1410,7 +1434,7 @@ window.satori = createAgent({
   DEFAULTS, VERSION, actions, addWallet, adminAction, backupOf, baseAction, centralStatus, centralUuid, connectTo,
   dayDetail, detailOf, devFeeAction, exclusive, finishUpdate, go, listModels, lock, marketAction, nameWallet, orderWallets,
   backupFile, exportModels, importModels, nowS, playCalls, pollNow, setServicePaused, readAdmin, readDevFee, readPoolNow, readRewardNow, readRoles, readSafe, refreshBase, refreshNostr,
-  relinkWallet, reminderPlayer, removeWallet, restoreKeys, retrainOf, roleAction, safeAction, session, setAsideDb,
+  relinkWallet, reminderPlayer, removeWallet, restoreKeys, retrainOf, roleAction, safeAction, session, setAsideDb, importAgain,
   setBaseSettings, setCentral, setAliasFor, setPool, setReward, setSubscribed, setup, since, switchWallet, theSafe, unlock, walletOps,
   work, leaveWorkerPool, deriveSubWallets, useSubWallet,
   get activity() { return activity; },

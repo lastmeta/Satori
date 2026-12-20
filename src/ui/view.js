@@ -241,6 +241,9 @@ export function render(root, a) {
     <div class="notice small" role="status" data-test="set-aside-notice" hidden="${() => !state.setAside || state.screen !== 'setup'}">
       <span>${() => `The old database was set aside as ${state.setAside}, in this site's storage. Import your wallet again, or import its Docker files.`}</span>
     </div>
+    <div class="notice small" role="status" data-test="import-again-notice" hidden="${() => !state.keyGone || state.screen !== 'setup'}">
+      <span>${() => `${state.keyGone?.connected ? 'Connect' : 'Import'} ${state.keyGone?.wallet ? `wallet ${state.keyGone.wallet}` : 'the wallet'} again. The keys this browser could not open are kept.`}</span>
+    </div>
     <p class="muted center" data-test="opening" hidden="${() => state.screen !== 'loading' || !!state.cached}">${() => openingText(state.engine)}</p>
     <section class="card narrow" hidden="${show('elsewhere')}">
       <h2>Satori is open in another tab</h2>
@@ -250,11 +253,24 @@ export function render(root, a) {
     <section class="card narrow" hidden="${show('fatal')}">
       <h2>Satori could not start</h2>
       <p class="error" data-test="fatal">${() => state.fatal}</p>
-      <p class="muted small">Nothing was deleted: your keys and data stay in this browser’s storage for this site.
+      <p class="muted small" hidden="${() => !!state.keyGone}">Nothing was deleted: your keys and data stay in this browser’s storage for this site.
         Reload to try again. If it keeps failing, report this message at
         <a href="https://github.com/lastmeta/Satori/issues" target="_blank" rel="noopener">github.com/lastmeta/Satori/issues</a>.
         Meanwhile your 24 words (or the Docker files) can set the app up in another browser.</p>
-      <div class="actions"><button class="primary" @click="${() => location.reload()}">Reload</button></div>
+      <p class="muted small" data-test="key-gone" hidden="${() => !state.keyGone}">${() => (state.keyGone?.unlock
+        ? "The wallet's passphrase makes them again. Forgot it? Import the wallet again."
+        : state.keyGone?.connected
+          ? 'Connect the wallet again, then its backup file brings them back (Settings › Restore keys).'
+          : "The wallet's 24 words or private key, or its Docker files, bring them back.")} The keys this browser could not open are kept.</p>
+      <form class="unlock" hidden="${() => !state.keyGone?.unlock}" @submit="${(e) => a.finishUpdate(form(e), e.target)}">
+        <input name="pass" type="password" aria-label="Wallet passphrase to make the keys again" placeholder="Wallet passphrase" autocomplete="current-password" required>
+        <button class="primary" type="submit" data-test="unlock-again" disabled="${() => !!state.busy}">${() => (state.busy === 'unlock' ? 'Unlocking…' : 'Unlock')}</button>
+      </form>
+      <p class="error small" role="alert" hidden="${() => !state.keyGone?.unlock || !state.walletError}">${() => state.walletError}</p>
+      <div class="actions">
+        <button class="${() => (state.keyGone?.unlock ? '' : 'primary')}" data-test="import-again" hidden="${() => !state.keyGone}" @click="${a.importAgain}">Import the wallet again</button>
+        <button class="primary" hidden="${() => !!state.keyGone}" @click="${() => location.reload()}">Reload</button>
+      </div>
     </section>
     <section class="card narrow" hidden="${show('damaged')}">
       <h2>Satori's database can't be opened</h2>

@@ -27,6 +27,7 @@
 //   const { alias, nostr, wallet, offchain, onchain } = loadKeys(record)   // alias: a signer; wallet: { pubkey, evmAddress,
 //                                                                 // connected }; offchain, onchain: { alias: a signer, link } | null
 //   const { wallet, record } = await unlockWallet(record, passphrase)   // record: store it (an upgrade), or null
+//   const { wallet, record } = await rederivedRecord(stored, passphrase)   // this browser's key gone: the record made again
 //   await withPassphrase(record, passphrase, (wallet) => …)   // the wallet for one use (Send), wiped after it
 //   await backupKeys(record, which, passphrase)   // Backup: the passphrase each time, unlocked or not
 //   signer: pubkey, evmAddress, signDigest(hash), backup() → { words, privateKey }, lock();
@@ -357,6 +358,29 @@ export async function unlockWallet(record, passphrase) {
     throw new Error('Re-encrypting the wallet failed; it was kept as it was.');
   }
   return { wallet: signer(secret), record: withLink(withDerived({ ...r, wallet: { pubkey, ...sealed } }, secret), secret) };
+}
+
+/**
+ * This browser's own key gone (docs/design/keys.md#at-rest): the stored record its key can no longer open
+ * (atrest.js KEY_GONE), made again from the wallet and its passphrase, as Setup makes it: the alias and the Nostr key
+ * derived again, the link kept when it was for that alias. What else was sealed (earlier keys, an alias for a job) stays
+ * in the stored record, which the save keeps (session.js). A connected wallet's keys were random: CONNECTED.
+ * @returns {Promise<{wallet: ReturnType<typeof signer>, record: object}>}
+ */
+export async function rederivedRecord(stored, passphrase) {
+  const { sealed: _sealed, link, ...rest } = stored ?? {};
+  const w = rest.wallet ?? {};
+  if (w.kind === 'connected') throw new Error(CONNECTED);
+  if (rest.v !== RECORD_VERSION || typeof w.data !== 'string' || !PUBKEY.test(w.pubkey)) throw new Error('The stored wallet is not readable.');
+  const secret = await openSecret(w, String(passphrase ?? ''));
+  if (publicKey(secret) !== w.pubkey) throw new Error('The stored wallet does not match its public key.');
+  const { alias, nostr } = derivedFrom(secret);
+  try {
+    const record = checkRecord({ ...rest, alias: bytesToHex(alias), nostr, from: 'wallet', ...(rest.from === 'wallet' && link && { link }) });
+    return { wallet: signer(secret), record: withLink(record, secret) };
+  } finally {
+    alias.fill(0);
+  }
 }
 
 /**

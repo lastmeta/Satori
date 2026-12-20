@@ -1,4 +1,5 @@
-// OPFS from the page's main thread, for the specs: the files DuckDB keeps, read even while it holds them.
+// The site's storage from the page's main thread, for the specs: the files DuckDB keeps in OPFS, read even while it
+// holds them; IndexedDB's entries.
 
 /** [name, bytes] of each file at OPFS's root, by name. */
 export const opfsFiles = (page) => page.evaluate(async () => {
@@ -17,3 +18,15 @@ export const opfsCopy = (page, from, to) => page.evaluate(async ([from, to]) => 
   await w.write(data);
   await w.close();
 }, [from, to]);
+
+/** This browser's own key (src/keys/atrest.js: IndexedDB `satori`, store `app`, `device-key`) deleted, as if the browser lost it. */
+export const dropDeviceKey = (page) => page.evaluate(() => new Promise((resolve, reject) => {
+  const r = indexedDB.open('satori', 1);
+  r.onerror = () => reject(r.error);
+  r.onsuccess = () => {
+    const tx = r.result.transaction('app', 'readwrite');
+    tx.objectStore('app').delete('device-key');
+    tx.oncomplete = () => { r.result.close(); resolve(); };
+    tx.onerror = () => reject(tx.error);
+  };
+}));

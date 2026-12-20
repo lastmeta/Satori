@@ -260,6 +260,7 @@ summary { cursor: pointer; color: var(--muted); min-height: 44px; display: flex;
 details.card > summary { color: var(--text); font-weight: 600; }
 .notice { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
   background: var(--accent-soft); border: 1px solid var(--line); border-radius: var(--radius); padding: 8px 12px; margin: 0 0 14px; }
+.notice > span { overflow-wrap: anywhere; } /* it may name an address or a file */
 .tab-page { max-width: 880px; margin: 0 auto; }
 .badge {
   display: inline-block; margin-right: 6px; padding: 1px 8px; border-radius: 99px;

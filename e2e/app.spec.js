@@ -16,6 +16,8 @@ import { forecast, STEP_S } from '../src/engine/index.js';
 import { runModels } from '../src/engine/evolve.js';
 import { openApp, reloadApp, polled, LOAD_TIMEOUT } from './load.js';
 import { stubCentral as stubAt, CENTRAL } from './stub.js';
+import { dropDeviceKey } from './opfs.js';
+import { KEY_GONE } from '../src/keys/atrest.js';
 
 const fx = JSON.parse(readFileSync(new URL('../test/fixtures/alias-parity.json', import.meta.url)));
 const { profiles } = JSON.parse(readFileSync(new URL('../test/fixtures/profiles.json', import.meta.url)));
@@ -570,6 +572,50 @@ test('import: the wallet by its private key; its alias and Nostr key derived fro
   await expect(page.locator('[data-test=wallet]')).toHaveText(v.ethAddress, { timeout: LOAD_TIMEOUT });
   await expect(page.locator('[data-test=alias]')).toHaveText(evmAddress(publicKey(d.alias)));
   await expect(page.locator('[data-test=nostr-pubkey]')).toHaveText(nostrPubkey(d.nostr));
+});
+
+test("this browser's own key gone: the card's Unlock makes the alias and the Nostr key again from the wallet; the record it could not open kept", async ({ context, page }) => {
+  await stubCentral(context);
+  const v = fx.vectors[0];
+  const alias = evmAddress(publicKey(keysFromWallet(hex(v.entropyHex)).alias));
+  await openApp(page);
+  const s0 = await page.evaluate(([w, p]) => window.satori.setup({ passphrase: p, walletWords: w }), [v.words, PASS]);
+  expect([s0.wallet, s0.alias]).toEqual([v.ethAddress, alias]);
+  // the alias and the Nostr key sealed with this browser's key (docs/design/keys.md#at-rest); then the key is gone
+  await page.goto('/e2e/store/'); // the app's tab is gone: its database can be read
+  const { value: sealed } = await page.evaluate(() => window.probe({ cmd: 'app-meta', key: 'keys' }));
+  expect(sealed.sealed).toBeTruthy();
+  await dropDeviceKey(page);
+
+  // a reload makes another key, which can't open them: the card says so, and the wallet's passphrase makes them again
+  expect(await openApp(page)).toBe('fatal');
+  await expect(page.locator('[data-test=fatal]')).toHaveText(`The app did not start: ${KEY_GONE}`);
+  expect(await page.evaluate(() => window.satori.status().then((s) => s.fatal))).toBe(`The app did not start: ${KEY_GONE}`);
+  await expect(page.getByRole('button', { name: 'Import the wallet again' })).toBeVisible(); // the passphrase forgotten
+  await expect(page.getByRole('button', { name: 'Reload' })).toBeHidden(); // a reload can't help
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.screenshot({ path: test.info().outputPath('key-gone.png') });
+  expect(await openApp(page)).toBe('fatal');
+  const pass = page.getByLabel('Wallet passphrase to make the keys again');
+  await pass.fill('not the passphrase');
+  await page.getByRole('button', { name: 'Unlock', exact: true }).click();
+  await expect(page.getByRole('alert').filter({ hasText: 'Wrong passphrase' })).toBeVisible({ timeout: 30_000 });
+  await pass.fill(PASS);
+  await page.getByRole('button', { name: 'Unlock', exact: true }).click();
+  await expect(page.locator('[data-test=wallet]')).toHaveText(v.ethAddress, { timeout: LOAD_TIMEOUT });
+  await expect(page.locator('[data-test=alias]')).toHaveText(alias);
+  expect((await status(page)).fatal).toBe(null);
+  expect(await reloadApp(page)).toBe('home'); // sealed with this browser's new key
+  expect((await status(page)).alias).toBe(alias);
+
+  // the record it could not open is kept whole beside the new one, never written over
+  await page.goto('/e2e/store/');
+  const r = await page.evaluate(() => window.probe({ cmd: 'raw', path: 'opfs://satori-mvp.duckdb',
+    sql: ["SELECT key, value FROM meta WHERE key LIKE 'keys%' ORDER BY key"] }));
+  const rows = r.rows?.[0] ?? [];
+  expect(rows.map((x) => x.key), JSON.stringify(r)).toEqual(['keys', expect.stringMatching(/^keys\.unopened-\d{4}-\d\d-\d\dT[\d:.]+Z$/)]);
+  expect(JSON.parse(rows[1].value)).toEqual(sealed);
+  expect(JSON.parse(rows[0].value).sealed).not.toEqual(sealed.sealed);
 });
 
 test("setup: an Evrmore holder's line, its link the video guide, till 12-31-2026 ends (UTC); none after", async ({ context, page }) => {

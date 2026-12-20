@@ -30,7 +30,7 @@ export function createActions(app) {
     devFeeAction, exclusive, finishUpdate, go, keyring, lock, marketAction, nameWallet, nowS, orderWallets, playCalls, pollNow, setServicePaused,
     readPoolNow, readRewardNow, reconnect, recordOf, refreshAdmin, refreshBase, refreshDevFee, refreshNostr, refreshRoles,
     refreshSafe, relinkWallet, reminderPlayer, removeNeeds, removeWallet, restoreKeys, retiredText, roleAction, safeAction, setAliasFor,
-    session, setAsideDb, setBaseSettings, setCentral, setPool, setReward, setSubscribed, setup, switchWallet, theSafe, unlock,
+    session, setAsideDb, importAgain, setBaseSettings, setCentral, setPool, setReward, setSubscribed, setup, switchWallet, theSafe, unlock,
     walletOps, withWallet, leaveWorkerPool, deriveSubWallets, useSubWallet,
   } = app;
 
@@ -338,6 +338,7 @@ export function createActions(app) {
     update: applyUpdate,
     dismissNotice() { state.noticeDismissed = true; },
     setAside: () => setAsideDb().catch((err) => console.error('[satori] set aside', err)),
+    importAgain: () => importAgain().catch((err) => console.error('[satori] import again', err)),
     /**
      * Streams › Network Streams: the relays read again, and the first CATALOG_SHOWN streams for the search (prediction
      * streams not for sale hidden) checked: only those signatures, so a phone shows them in seconds.

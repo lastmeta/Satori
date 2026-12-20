@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { deviceKey, toRest, fromRest, DEVICE_KEY, KEY_GONE } from './atrest.js';
+import { deviceKey, toRest, fromRest, DEVICE_KEY, KEY_GONE, KEY_UNREAD } from './atrest.js';
 
 const store = () => {
   const m = new Map();
@@ -40,9 +40,15 @@ describe('the keys at rest (docs/design/keys.md#at-rest)', () => {
     expect(await fromRest(RECORD, null)).toBe(RECORD);
   });
 
-  test('sealed, and the key gone or another: said plainly', async () => {
+  test("sealed, and another key (the browser's own gone, a new one made): said plainly, and marked keyGone", async () => {
     const stored = await toRest(RECORD, await deviceKey(store()));
-    await expect(fromRest(stored, null)).rejects.toThrow(KEY_GONE);
-    await expect(fromRest(stored, await deviceKey(store()))).rejects.toThrow(KEY_GONE);
+    const err = await fromRest(stored, await deviceKey(store())).catch((e) => e);
+    expect([err.message, err.keyGone]).toEqual([KEY_GONE, true]);
+  });
+
+  test("sealed, and no key at all (it could not be read, as when IndexedDB failed): a reload may, so it says that", async () => {
+    const stored = await toRest(RECORD, await deviceKey(store()));
+    const err = await fromRest(stored, null).catch((e) => e);
+    expect([err.message, err.keyGone]).toEqual([KEY_UNREAD, undefined]);
   });
 });
