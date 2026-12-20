@@ -40,8 +40,10 @@ review, live). Now (`boot()` in `src/main.js`, `src/db/opfs.js`):
   screen waits the same way.
 - **A revisit** paints the last visit's Home at once
   ([health.md](health.md#the-last-visit)), or, on another tab's route,
-  "Opening… downloading the engine, 1.2 of 5.1 MB" (from the worker's cache)
-  … "starting the app…".
+  "Opening… starting the engine…" … "starting the app…": when the service
+  worker controls the page and its cache holds the wasm (`onDevice()`),
+  nothing is downloaded, so DuckDB's count of the bytes it reads is not
+  shown (until 2026-12-20 it read "downloading the engine, 1.2 of 5.1 MB").
 - **The service worker registers once the database is open**
   ([pwa.md](pwa.md#caching)): on a first visit its precache would download
   the same wasm beside the page's, and the browser's cache lock can hold the

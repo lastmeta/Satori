@@ -109,11 +109,25 @@ test.describe.serial('a build, in a browser profile', () => {
     // The first poll runs at once after setup: central's stream stored and forecast.
     expect((await polled(page)).lastPoll).toMatchObject({ streams: 1, new: 1, predicted: 1 });
 
-    // A reload is the worker's: the page comes from it, and asks for storage again unless it is kept.
+    // A reload is the worker's: the page comes from it, and asks for storage again unless it is kept. DuckDB's wasm is
+    // its cache's, so the opening line says the engine starts, never that it downloads (the human owner 12-20: every
+    // visit read "downloading the engine, 1.2 of 5.1 MB", though no byte of it crossed the network).
+    await page.evaluate(() => window.satori.go('settings')); // "Opening…" on its own line: the last visit's Home not drawn
+    await context.addInitScript(() => {
+      window.openingWords = [];
+      new MutationObserver(() => {
+        const t = document.querySelector('[data-test=opening]')?.textContent;
+        if (t?.startsWith('Opening…') && window.openingWords.at(-1) !== t) window.openingWords.push(t);
+      }).observe(document, { subtree: true, childList: true, characterData: true });
+    });
     const res = await page.reload();
     expect(res.fromServiceWorker()).toBe(true);
     expect(await loaded(page)).toBe('home');
     expect(await controlled(page)).toBe(true);
+    const words = await page.evaluate(() => window.openingWords);
+    expect(words).toContain('Opening… starting the engine…');
+    expect(words.filter((w) => w.includes('download'))).toEqual([]);
+    await page.evaluate(() => window.satori.go('home'));
     await expect(page.locator('[data-test=action]')).toBeHidden(); // Install's card stays put away
     await expect.poll(() => page.evaluate(() => window.persistCalls)).toBe(s1.storage.persisted ? 0 : 1);
     expect(stub.registered.length).toBe(3); // central's calls still reach it (the stub) under the worker (setup, setCentral, reload)

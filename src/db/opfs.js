@@ -46,9 +46,21 @@ function fileError(err) {
 }
 
 /**
+ * Whether the service worker serves `url` from this device: it controls the page and its cache holds it (cache first,
+ * src/pwa/sw.js). Then nothing is downloaded, though DuckDB still counts the bytes it reads.
+ */
+async function onDevice(url) {
+  try {
+    return !!navigator.serviceWorker?.controller && !!(await caches.match(url, { ignoreVary: true }));
+  } catch {
+    return false;
+  }
+}
+
+/**
  * DuckDB in its own worker with `path` open → { conn, close }. On a failure the worker is ended, letting go of the files.
  * onStep({ step: 'download', loaded, total } | { step: 'start' } | { step: 'open' }): the wasm's download in bytes on
- * the wire (transferProgress), its start (compiled), the database opening.
+ * the wire (transferProgress), its start (compiled; from the first, when the wasm is on this device), the database opening.
  */
 export async function connectOpfs(path, { onStep = () => {}, readOnly = false } = {}) {
   const bundle = await duckdb.selectBundle({
@@ -56,10 +68,12 @@ export async function connectOpfs(path, { onStep = () => {}, readOnly = false } 
     eh: { mainModule: ehWasm, mainWorker: ehWorker },
   });
   const raw = bundle.mainModule === ehWasm ? EH_BYTES : null;
+  const local = await onDevice(bundle.mainModule);
   const duck = new duckdb.AsyncDuckDB(new duckdb.VoidLogger(), new Worker(bundle.mainWorker));
   try {
-    onStep({ step: 'download', loaded: 0, total: null });
+    onStep(local ? { step: 'start' } : { step: 'download', loaded: 0, total: null });
     await duck.instantiate(bundle.mainModule, null, (p) => {
+      if (local) return;
       const t = transferProgress(p, raw);
       onStep(t.total && t.loaded >= t.total ? { step: 'start' } : { step: 'download', ...t });
     });

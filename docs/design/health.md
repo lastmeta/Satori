@@ -597,8 +597,9 @@ health changes, and when the page is hidden or left.
 - Only on Home's route; another tab's shows "Opening…" with the step.
 - **Marked**: the hero says "From your last visit, 2 h ago", the rest of
   Home is faded, the ring turns and the line says the step ("Opening…
-  downloading the engine, 1.2 of 5.1 MB", "starting the engine…", "opening
-  the database…", "starting the app…"). No tab bar yet; the chips, Claim
+  starting the engine…", "opening the database…", "starting the app…";
+  "downloading the engine, 1.2 of 5.1 MB" first only when the service
+  worker does not serve it from this device). No tab bar yet; the chips, Claim
   and the card's buttons do nothing.
 - The neuron's own Home replaces it as soon as it starts; for agents
   `<body data-screen>` stays `loading` until then. The card stays the last
