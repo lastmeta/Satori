@@ -174,7 +174,7 @@ body[data-tab="game"] #app { padding-bottom: calc(4px + var(--bar) + env(safe-ar
 /* the streak on the right half: a dot per prediction in it, centred, smaller to fit; its number right aligned. Blue while
    short of the game's turning point, green past it (the S-curve's top) */
 .gstreak { --streak: var(--streak-short); display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 8px; }
-.gstreak-word { color: var(--muted); } /* what the number counts (the human owner 12-19: a bare 0) */
+.gstreak-word { color: var(--muted); } /* what the number counts (a bare 0 says nothing) */
 .gneed { margin: 0; color: var(--muted); } /* what SUBMIT needs, before the first call: calm, not a warning (Waits aren't problems) */
 .gstreak[data-above="true"] { --streak: var(--ok); }
 .gstreak b { color: var(--streak); font-size: 1.15rem; font-weight: 800; font-variant-numeric: tabular-nums; text-align: right; }

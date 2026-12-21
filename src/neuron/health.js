@@ -312,8 +312,8 @@ const dollars = (n, price, today = '') => {
   return ` (about $${d < 10 ? d.toFixed(2) : Math.round(d).toLocaleString('en-US')}${today})`;
 };
 /**
- * Under 1 SATORI: what each reward needs, its price beside it when known (the human owner, 2026-12-19: "most assume
- * crypto is dear"), and that the contract's is earned staked with this app (the SATORI stays in the wallet:
+ * Under 1 SATORI: what each reward needs, its price beside it when known (most assume
+ * crypto is dear), and that the contract's is earned staked with this app (the SATORI stays in the wallet:
  * delegatePredictionPower) or by hand, the Satori Service's by holding.
  */
 const satoriText = ({ price, play }) => 'Your wallet holds under 1 SATORI, so its predictions earn no rewards yet. '
@@ -597,7 +597,7 @@ export function healthOf({ now, rows = [], central, base, nostr, storage, app, b
   const lg = c.lastGood;
   const next = central?.polling ? 'now…' : fmtIn((central?.nextPoll ?? now) - now);
   if (!top) { // no reason but advice: a good cycle is in the log
-    // under 1 SATORI the green says it too, not only the card below it (the human owner, 2026-12-19)
+    // under 1 SATORI the green says it too, not only the card below it
     const nothing = nextStep(base) === 'satori' ? ' · earning nothing yet' : '';
     line = lg.data.accepted > 0 ? `Sent ${lg.data.accepted} predictions ${fmtAgo(now - lg.at)}${nothing} · next ${next}` : sentText(lg, now, next);
   } else {

@@ -131,7 +131,7 @@ const baseAnswered = () => state.base.round != null || !!state.base.error;
 /**
  * The card is the last visit's (docs/design/health.md#the-last-visit), its buttons waiting: on the last visit's Home, and
  * on the live one till Base has answers for its own, unless that one is a warning. So its space is there from the first
- * paint and Home does not jump under a thumb seconds in (the human owner, 2026-12-19: a tap aimed at Network hit the card).
+ * paint and Home does not jump under a thumb seconds in (a tap aimed at Network once hit the card).
  */
 const held = () => state.lastCard !== undefined && (cachedNow() || !(baseAnswered() || ['bad', 'warn'].includes(liveLevel())));
 const card = () => (held() ? state.lastCard : h().action);

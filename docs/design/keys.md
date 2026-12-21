@@ -139,9 +139,8 @@ secrets, 64 bytes) in place of `alias` and `nostr`.
   checks again.
 - **What it protects**: a copy of the database file or of a device backup
   without the browser's own storage. Not code running in the page.
-- **The key is gone, the keys are gone** (prime's browser lost it,
-  2026-12-20; a browser that clears IndexedDB but not the site's files does
-  it): the next load makes another key, which can't open the record, so the
+- **The key is gone, the keys are gone** (a browser that clears
+  IndexedDB but not the site's files does it): the next load makes another key, which can't open the record, so the
   app stops on "Satori could not start" with the wallet's passphrase and
   **Unlock**: the wallet, sealed with the passphrase, not this key, derives
   the alias and the Nostr key again as Setup does, they are sealed with the

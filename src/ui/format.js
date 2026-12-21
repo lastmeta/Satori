@@ -168,7 +168,7 @@ export const buyerText = (x) => `${x.paid} SATORI paid · into ${x.toWallet ? 't
 
 /**
  * A relay stream's row (Network Streams): its title, its name, or its plain words when the name is only its code name
- * (the human owner 2026-12-19: temp_bogota twice read as a list of file names, its words cut off on a phone), and the
+ * (temp_bogota twice read as a list of file names, its words cut off on a phone), and the
  * words under it, when the title is not them. The code name is the row's meta line's.
  */
 export function catalogTitle(s) {

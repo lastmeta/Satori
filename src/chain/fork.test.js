@@ -378,7 +378,7 @@ describe.skipIf(!RPC || !/^http:\/\/(127\.0\.0\.1|localhost)[:/]/.test(RPC))('on
     await expect(act('appoint', 'bottom', '1')).rejects.toThrow("can't be below the top gradient");
   });
 
-  // The governor Safe as deployed (docs/design/safe.md), its owners' keys from the contract repo's wallets file (local
+  // The governor Safe as deployed (docs/design/safe.md), its owner keys from the contract repo's wallets file (local
   // only; skipped without it): the root offered to a throwaway, proposed by one owner, signed by two more, executed by
   // the first. The service is faked; the Safe is the real one, so its hash, the signatures and their order are checked
   // as it checks them.

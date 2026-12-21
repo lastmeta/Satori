@@ -45,7 +45,7 @@ export function contractChecks(b) {
 
 /**
  * By hand, what SUBMIT needs that the player lacks (the checks above that fail), said on the Game before the first call:
- * the human owner (2026-12-19) made four calls with a wallet holding no SATORI and no Base ETH and met it only at SUBMIT.
+ * a player with no SATORI and no Base ETH could make four calls and meet it only at SUBMIT.
  * '' while the balance is unread or nothing is missing.
  */
 export function gameNeeds(b) {

@@ -110,7 +110,7 @@ test.describe.serial('a build, in a browser profile', () => {
     expect((await polled(page)).lastPoll).toMatchObject({ streams: 1, new: 1, predicted: 1 });
 
     // A reload is the worker's: the page comes from it, and asks for storage again unless it is kept. DuckDB's wasm is
-    // its cache's, so the opening line says the engine starts, never that it downloads (the human owner 12-20: every
+    // its cache's, so the opening line says the engine starts, never that it downloads (once, every
     // visit read "downloading the engine, 1.2 of 5.1 MB", though no byte of it crossed the network).
     await page.evaluate(() => window.satori.go('settings')); // "Opening…" on its own line: the last visit's Home not drawn
     await context.addInitScript(() => {

@@ -358,7 +358,7 @@ test('the last batch: a game on an inverted price stream shows the way its price
   expect(batchText({ round: 20741, at, games })).toBe('Round 20741 · Oct 15, 09:00 · game 1 ↓, game 12 ↑, game 13 ↓');
 });
 
-test('catalogTitle: a relay stream reads by its name, or by its plain words when its name is its code name (the human owner 12-19)', () => {
+test('catalogTitle: a relay stream reads by its name, or by its plain words when its name is its code name', () => {
   const words = 'Air temperature in Bogota, Colombia, at El Dorado airport (SKBO), degrees Fahrenheit, its newest report each hour.';
   expect(catalogTitle({ name: 'temp_bogota', stream_name: 'temp_bogota', description: words })).toEqual({ title: words, desc: '' });
   expect(catalogTitle({ name: '', stream_name: 'temp_bogota', description: words })).toEqual({ title: words, desc: '' });

@@ -70,7 +70,7 @@ test('the Relays card says its direct links calmly: none, linking, linked (by st
   expect(relayChecks(n).map((c) => c.id)).toEqual(['connected', 'watching', 'own', 'publishing', 'direct']);
 });
 
-test('gameNeeds: what SUBMIT needs that the player lacks, said on the Game before the first call (the human owner 12-19)', () => {
+test('gameNeeds: what SUBMIT needs that the player lacks, said on the Game before the first call', () => {
   const empty = base({ play: 'manual', wallet: { staked: 'none', address: '0xW', lowEth: true, satori: '0' } });
   expect(gameNeeds(empty)).toBe('Must have at least 1 SATORI in your wallet to participate. Your wallet needs a little Base ETH to send predictions.');
   expect(gameNeeds(base({ play: 'manual', wallet: { staked: 'none', address: '0xW', lowEth: false, satori: '0.5' } })))

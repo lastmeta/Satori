@@ -11,7 +11,7 @@ export const sendsToday = ({ play, staked }) => (play === 'manual' ? playerOf(st
 /**
  * The next step to earning more on the contract (Home's nudge, the owner 2026-10-27): the first thing missing for the
  * app to predict there by itself each day, in the order they can be done: 'satori' (1 SATORI in the wallet: under it
- * neither the contract nor the Satori Service rewards it; the human owner 2026-12-19), 'eth' (Base ETH in the wallet:
+ * neither the contract nor the Satori Service rewards it), 'eth' (Base ETH in the wallet:
  * Preload gas and Stake spend it), 'gas' (gas preloaded to this app's address: Stake needs it there first, then each
  * day's batch), 'stake' (staked with this app), 'auto' (Automatic, not by hand). null: nothing missing, or the balance
  * not read yet.

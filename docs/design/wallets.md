@@ -277,9 +277,8 @@ else tells the forms apart.
 
 ## Sub-wallets
 
-(prime, 2026-11-12: "allow them to use any sub wallet when they import an hd
-wallet ... It doesn't show up in the main list of wallets, it's a fix for an
-edge case.") Satori's mobile app and Satori GO are HD wallets: BIP-39 words
+Someone who imports an HD wallet may use any of its sub-wallets; they don't
+show in the main list of wallets, a fix for an edge case. Satori's mobile app and Satori GO are HD wallets: BIP-39 words
 (12, or 24), then BIP-44 Evrmore paths, receive `m/44'/175'/0'/0/i` and
 change `m/44'/175'/0'/1/i`, and a person's SATORI(EVR) may sit on any of
 them. The Base airdrop for SATORIEVR holders went to the Base address of the

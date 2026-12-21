@@ -13,7 +13,7 @@ const hourly = (n, f) => Array.from({ length: n }, (_, i) => ({ hour: ROUND * 24
 const t = (page, id) => page.locator(`[data-test=${id}]`);
 const name = (page) => t(page, 'game-name');
 /** The submit screen's list: each call as name + arrow. */
-/** A button whole above the phone's tab bar, its transition done (the human owner, 2026-12-19: SUBMIT under the bar). */
+/** A button whole above the phone's tab bar, its transition done (SUBMIT once sat under the bar). */
 async function aboveBar(page, id) {
   await page.waitForTimeout(400);
   const [b, bar] = [await t(page, id).boundingBox(), await page.locator('nav.tabbar').boundingBox()];
@@ -84,7 +84,7 @@ test('the Game tab: greyed out while automatic; by hand, pick, skip, back, submi
     .toEqual(['manual', true]);
   await expect(name(page)).toHaveText('bitcoin', { timeout: 30_000 });
   await expect(t(page, 'game-latest')).toHaveText(/^\d{2},\d{3}\.\d{2}$/);
-  // what SUBMIT needs, said before the first call: this wallet holds no SATORI yet (the human owner, 2026-12-19)
+  // what SUBMIT needs, said before the first call: this wallet holds no SATORI yet
   await expect(t(page, 'game-need')).toHaveText('Must have at least 1 SATORI in your wallet to participate.');
   // a finger on the chart: a line and a dot where it is, and the value at the top says that point's; lifted, the latest
   const newest = await t(page, 'game-latest').textContent();

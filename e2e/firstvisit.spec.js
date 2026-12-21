@@ -117,7 +117,7 @@ test('a revisit: the last visit\'s Home at once, marked, with the engine\'s step
   await expect(page.locator('[data-test=chip][data-channel=network] [data-test=chip-text]')).toHaveText(live.channels.network.text);
   await expect(page.locator('[data-test=day]')).toHaveCount(30);
   await expect(page.locator('[data-test=opening]')).toBeHidden();
-  // the last visit's card, its space kept from the first paint (the human owner 12-19: Home jumped under a thumb), its
+  // the last visit's card, its space kept from the first paint (else Home jumps under a thumb), its
   // buttons waiting for the neuron
   expect(live.action).toBeTruthy();
   const card = page.locator('[data-test=action]');
