@@ -1,6 +1,7 @@
 // Scan (docs/design/base.md#scan-a-qr-code): Send's To read from a QR code by the camera, the back one on a phone. Its
 // frames go to jsQR, loaded on the first Scan as its own chunk, a few a second until one holds a 0x address.
 import { getAddress, isAddress } from 'viem';
+import { here } from './phone.js';
 
 export const SCAN_TEXT = {
   point: 'Point the camera at the QR code of a 0x address.',
@@ -27,7 +28,7 @@ export function addressFromQr(text) {
 
 /** Why the camera could not start, for the person (getUserMedia's error). */
 export function cameraText(err) {
-  if (err?.name === 'NotAllowedError' || err?.name === 'SecurityError') return SCAN_TEXT.blocked;
+  if (err?.name === 'NotAllowedError' || err?.name === 'SecurityError') return here(SCAN_TEXT.blocked, "The camera is blocked for this app: allow it in your phone's settings, or type the address.");
   if (err?.name === 'NotFoundError' || err?.name === 'OverconstrainedError') return SCAN_TEXT.missing;
   return `The camera could not start: ${err?.message || err}.`;
 }

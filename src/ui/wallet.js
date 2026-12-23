@@ -10,7 +10,7 @@ import { state } from './state.js';
 import { fact, form, idRow, preloadNow, unlockPrompt } from './parts.js';
 import {
   amountText, figure, claimParts, delegationText, gasText, batchText, checkText, shortHash, rpcText, rpcTitle, playNote, ethFeeText,
-  referralText, referralNote, INVITE_EARNS,
+  referralText, referralNote, INVITE_EARNS, removeWalletText,
 } from './format.js';
 import { BUY_URL, DEFAULTS, SATORI_DAILY_URL } from '../chain/config.js';
 import { qrDataUrl } from './contract.js';
@@ -262,7 +262,7 @@ function walletsCard(a) {
     <p class="muted small" data-test="wallet-order-hint" hidden="${() => state.wallets.wallets.length < 2}">To reorder, press and hold a wallet, then drag it up or down.</p>
     <ul class="wallet-list" data-test="wallet-list" @pointerdown="${drag.pointerdown}" @touchstart="${drag.touchstart}" @touchmove="${drag.touchmove}" @touchend="${drag.touchend}" @touchcancel="${drag.touchcancel}" @contextmenu="${drag.contextmenu}">${() => state.wallets.wallets.map(row)}</ul>
     <div class="confirm" data-test="wallet-remove-confirm" hidden="${() => !removing()}">
-      <p class="small">${() => (removing() ? `Remove ${removing().address ? shortHash(removing().address) : 'this wallet'}? It leaves this list, and its 24 words are the way back: back them up first (switch to it, then Settings › Backup). Its file stays set aside in this browser, never deleted.${state.walletRemoveNeeds === 'passphrase' ? " Enter that wallet's passphrase to remove it." : ''}` : '')}</p>
+      <p class="small">${() => (removing() ? removeWalletText(removing().address, state.walletRemoveNeeds) : '')}</p>
       <form class="unlock" @submit="${(e) => a.removeWallet(form(e), e.target)}"><input name="pass" type="password" data-test="wallet-remove-pass" aria-label="That wallet's passphrase to remove it" placeholder="Its wallet passphrase" autocomplete="off" required hidden="${() => state.walletRemoveNeeds !== 'passphrase'}" disabled="${() => state.walletRemoveNeeds !== 'passphrase'}"><button class="primary" type="submit" data-test="wallet-remove-yes" disabled="${() => !state.walletRemoveNeeds}">Remove it</button><button type="button" @click="${a.cancelRemoveWallet}">Cancel</button></form>
     </div>
     <div class="actions"><button data-test="add-wallet" @click="${a.addWallet}">Add a wallet</button></div>

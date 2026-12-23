@@ -1,5 +1,6 @@
 // Small display helpers. Times are unix seconds.
 import { skipText } from '../neuron/health.js';
+import { here } from './phone.js';
 import { displayValueOf, directionToDisplay, orientationFor, orientationOf } from '../chain/streamOrientation.js';
 
 /** What Satori is, in one sentence: Setup's card opens on it, and index.html's descriptions (page.test.js holds them to it). */
@@ -397,10 +398,14 @@ export function claimLine(name, r) {
 
 const bytes = (n) => (n >= 1e9 ? `${short(n / 1e9, n >= 1e10 ? 0 : 1)} GB` : `${short(n / 1e6, n >= 1e7 ? 0 : 1)} MB`);
 
+/** The Wallets card's question before a wallet leaves the list (docs/design/wallets.md#several-wallets). */
+export const removeWalletText = (address, needs) => `Remove ${address ? shortHash(address) : 'this wallet'}? It leaves this list, and its 24 words are the way back: back them up first (switch to it, then Settings › Backup). Its file stays set aside ${here('in this browser', 'on this phone')}, never deleted.${needs === 'passphrase' ? " Enter that wallet's passphrase to remove it." : ''}`;
+
 /** Home's storage line (docs/design/pwa.md): kept (persistent) or not, and how much is used. */
 export function storageText(s) {
   if (!s) return 'Storage: …';
-  const kept = s.persisted ? 'Storage: kept' : 'Storage: the browser may clear it; install Satori or back up your words';
+  const kept = s.persisted ? 'Storage: kept' : here('Storage: the browser may clear it; install Satori or back up your words',
+    'Storage: the phone may clear it; your alias and Nostr keys come back with your wallet');
   return s.usage == null ? kept : `${kept} · ${bytes(s.usage)} of ${bytes(s.quota)} used`;
 }
 

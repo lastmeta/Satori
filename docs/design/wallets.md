@@ -114,6 +114,11 @@ importing the wallet brings them back with nothing else to keep.
   keys. Any other error, a refusal included, and any other answer stop the
   Connect: a locked or slow app must not quietly get keys that will not come
   back. No other wallet is sent the ask.
+- **Its words in that tab**: a browser's sentences that are untrue there
+  (storage, how Satori runs, the camera, the reminder, a wallet's removal)
+  say what is true (`src/ui/phone.js`), told by the keys alone: a connected
+  wallet with `from: 'wallet'`. Setup has no keys yet, so its sentences are
+  the browser's.
 - **The record says where they came from**: `from: 'wallet' | 'random'`. Settings › Backup shows every key: the wallet's
   words, the alias's and the Nostr key's private keys (derived: "no need to
   back them up, but you can see them here", saying for a connected wallet that

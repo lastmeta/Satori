@@ -5,6 +5,7 @@
 // Home's action card scrolls to, opening Advanced when the section is in it.
 import { html } from '@arrow-js/core';
 import { state } from './state.js';
+import { here } from './phone.js';
 import { backupPanel, form, idRow, servicePause } from './parts.js';
 import { storageText, relayText, BLOCKED_NOTE, shortHash, timeOfDay } from './format.js';
 import { ADD_TO } from '../neuron/health.js';
@@ -15,6 +16,7 @@ const walletName = () => state.wallets.wallets.find((w) => w.active)?.name ?? ''
 
 /** How Satori runs (docs/intent/ui.md: say it plainly), on Setup and in Settings › This device. */
 export const RUNS_WHILE_OPEN = "Satori works while it's open. Leave it open, or install it, and it predicts on its own.";
+export const runsText = () => here(RUNS_WHILE_OPEN, "Satori works while it's open. Leave it open and it predicts on its own.");
 
 /**
  * Install Satori (Chromium's prompt), or this browser's way to add it (iOS, Safari on a Mac, Firefox on Android:
@@ -278,7 +280,7 @@ function device(a) {
     <h2>This device</h2>
     <p class="${() => (state.storage?.persisted ? 'small muted' : 'small')}" data-test="storage">${() => storageText(state.storage)}</p>
     ${install(a)}
-    <p class="small" data-test="runs-while-open">${RUNS_WHILE_OPEN}</p>
+    <p class="small" data-test="runs-while-open">${runsText}</p>
     ${reminder(a)}
     <p class="muted small" data-test="version">Version ${() => state.version}</p>
     <div class="actions" hidden="${() => !state.app.update}"><button class="primary" data-test="update-settings" @click="${a.update}">Update ready, reload</button></div>

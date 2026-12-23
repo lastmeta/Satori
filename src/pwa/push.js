@@ -6,6 +6,7 @@
 // subscription the server never took is not On. The server is told only what changes: the player (followPlayer), and a subscription the
 // browser replaces (the service worker's pushsubscriptionchange, src/pwa/sw.js). What it was told is kept in IndexedDB.
 import { state } from '../ui/view.js';
+import { here } from '../ui/phone.js';
 import { appGet, appPut } from '../wallets.js';
 import { REMINDER } from './handoff.js';
 
@@ -27,7 +28,7 @@ async function post(path, body) {
 
 /** The switch's state at start, from the browser's subscription and what the server was told: no request. */
 export async function startReminder() {
-  if (!supported()) return setReminder({ supported: false, on: false, note: state.app.addTo === 'ios' && !state.app.installed ? IOS_FIRST : NO_PUSH });
+  if (!supported()) return setReminder({ supported: false, on: false, note: state.app.addTo === 'ios' && !state.app.installed ? IOS_FIRST : here(NO_PUSH, "This app can't wake Satori with a notification.") });
   const [sub, told, once] = await Promise.all([registration().then((reg) => reg.pushManager.getSubscription()), appGet(REMINDER), appGet(ONCE)]);
   const on = !!sub && !!told;
   setReminder({ supported: true, note: '', on, minute: on ? told.minute ?? null : null, once: sub ? once : null });
