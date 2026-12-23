@@ -24,9 +24,9 @@ const SENTENCES = {
   'no daily reminder': [async () => { await startReminder(); return state.reminder.note; },
     "This browser can't wake Satori with a notification.",
     "This app can't wake Satori with a notification."],
-  "a wallet's removal": [() => removeWalletText('0xabababababababababababababababababababab', 'none'),
-    'Remove 0xabab…abab? It leaves this list, and its 24 words are the way back: back them up first (switch to it, then Settings › Backup). Its file stays set aside in this browser, never deleted.',
-    'Remove 0xabab…abab? It leaves this list, and its 24 words are the way back: back them up first (switch to it, then Settings › Backup). Its file stays set aside on this phone, never deleted.'],
+  "a wallet's removal": [() => removeWalletText('0xabababababababababababababababababababab', 'passphrase'),
+    'Remove 0xabab…abab? It leaves this list, and its 24 words are the way back: back them up first (switch to it, then Settings › Backup). Its file stays set aside in this browser, never deleted. Enter that wallet\'s passphrase to remove it.',
+    'Remove 0xabab…abab? It leaves this list, and its 24 words are the way back: back them up first (switch to it, then Settings › Backup). Its file stays set aside on this phone, never deleted. Enter that wallet\'s passphrase to remove it.'],
 };
 const CONNECTED = { name: 'Satori GO', found: true, relay: false };
 const as = (connected, keysFrom) => Object.assign(state, { connected, keysFrom });

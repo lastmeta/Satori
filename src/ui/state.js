@@ -37,7 +37,7 @@ export const state = reactive({
   walletConnectReady: false, // this build has a WalletConnect project id: Connect offers "Other wallet"
   wallets: { active: 1, wallets: [] }, // this app's wallets (src/wallets.js walletsView): the Wallets card, Setup's switch back
   walletRemove: 0, // the wallet whose Remove asks to confirm (its id), or 0
-  walletRemoveNeeds: '', // what that Remove asks for: '' (being read), 'passphrase' (that wallet's own), 'none'
+  walletRemoveNeeds: '', // that wallet's kind (keys' removalKind): '' (being read), 'passphrase' (asked), 'wallet', 'random', 'unset'
   subWallets: null, // a wallet imported from words: its sub-wallets (src/keys/hd.js subWallets), else null
   subSwitch: -1, // the sub-wallet row whose switch asks to confirm, or -1
   subWalletsError: '', // the Sub-wallets card's Derive or Switch failed

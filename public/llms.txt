@@ -802,8 +802,10 @@ the page's JS context:
   with the other wallet. `await satori.removeWallet(id, passphrase)` → `wallets()`:
   that wallet's own passphrase, checked against its file (a wrong one throws
   'Wrong passphrase'; none needed for a connected wallet or one never set up);
-  takes a wallet that is not in use off the list (its words are the way
-  back; only on the person's request, after its backup); its file is set
+  takes a wallet that is not in use off the list (only on the person's
+  request, after its backup: a wallet in the app comes back by its words; a
+  connected one with `keysFrom` 'random' does not get its alias and Nostr key
+  back by connecting again, so switch to it and back both up first); its file is set
   aside in this browser, never deleted (keys are never lost). The one in
   use throws.
 - Sub-wallets (docs/design/wallets.md#sub-wallets): a wallet imported from

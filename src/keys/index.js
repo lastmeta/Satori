@@ -454,6 +454,17 @@ export async function withPassphrase(record, passphrase, fn) {
 }
 
 /**
+ * A stored record's kind to its removal, from what is in the clear: 'passphrase' (a wallet in the app: its words are
+ * here, its passphrase is asked), 'wallet' or 'random' (connected: whether connecting it again gives its alias and Nostr
+ * key), 'unset' (no keys stored).
+ */
+export const removalKind = (stored) => {
+  if (!stored) return 'unset';
+  if (stored.wallet?.kind !== 'connected') return 'passphrase';
+  return stored.from === 'wallet' ? 'wallet' : 'random';
+};
+
+/**
  * A stored record's wallet passphrase checked, from the wallet part alone (sealed with the passphrase; the alias and
  * the Nostr key, sealed with this browser's key, are not needed): another wallet's, before it is removed. A wrong one
  * throws 'Wrong passphrase'. → 'checked', or 'connected' (its wallet is in its wallet app: there is no passphrase).

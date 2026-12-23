@@ -12,7 +12,7 @@ import { version } from '../package.json';
 import { watch } from '@arrow-js/core';
 import { state, render, TABS } from './ui/view.js';
 import { openOpfsDb, hasDatabase, setAsideOpfsDb, readStoredKeys } from './db/opfs.js';
-import { checkWalletPassphrase, connectedBackup, evmAddress, connectedRecord, restoredRecord, linkMessage, sealBackup, withAliasFor, withSubWallet, JOBS, NO_SUB_WALLETS } from './keys/index.js';
+import { checkWalletPassphrase, removalKind, connectedBackup, evmAddress, connectedRecord, restoredRecord, linkMessage, sealBackup, withAliasFor, withSubWallet, JOBS, NO_SUB_WALLETS } from './keys/index.js';
 import { subWallets, MORE } from './keys/hd.js';
 import { requestAddress, derivedKeys, signText } from './keys/connect.js';
 import { openRelay, RELAYS } from './keys/relay.js';
@@ -696,14 +696,10 @@ const useSubWallet = (n, passphrase) => exclusive('wallets', async () => {
 
 const addWallet = () => exclusive('wallets', () => reopenWith(withAdded(wallets, state.wallet || null)));
 const switchWallet = (id) => exclusive('wallets', () => reopenWith(withActive(wallets, Number(id))));
-/**
- * What removing a wallet asks for: 'passphrase' (its own, checked against its file), or 'none' (a connected wallet's is
- * in its wallet app; a wallet never set up has no keys).
- */
+/** What removing a wallet asks for and says: its kind (removalKind), read from its file. 'passphrase' alone asks one. */
 async function removeNeeds(id) {
   const { file } = withoutWallet(wallets, Number(id));
-  const stored = await readStoredKeys(file);
-  return !stored || stored.wallet?.kind === 'connected' ? 'none' : 'passphrase';
+  return removalKind(await readStoredKeys(file));
 }
 /**
  * Remove a wallet that is not in use, with that wallet's passphrase (the owner, 2026-10-28): its entry gone, its database

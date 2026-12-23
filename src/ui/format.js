@@ -398,8 +398,21 @@ export function claimLine(name, r) {
 
 const bytes = (n) => (n >= 1e9 ? `${short(n / 1e9, n >= 1e10 ? 0 : 1)} GB` : `${short(n / 1e6, n >= 1e7 ? 0 : 1)} MB`);
 
-/** The Wallets card's question before a wallet leaves the list (docs/design/wallets.md#several-wallets). */
-export const removeWalletText = (address, needs) => `Remove ${address ? shortHash(address) : 'this wallet'}? It leaves this list, and its 24 words are the way back: back them up first (switch to it, then Settings › Backup). Its file stays set aside ${here('in this browser', 'on this phone')}, never deleted.${needs === 'passphrase' ? " Enter that wallet's passphrase to remove it." : ''}`;
+/**
+ * The Wallets card's question before a wallet leaves the list (docs/design/wallets.md#several-wallets), by the kind of
+ * the wallet being removed (keys' removalKind; '' while its file is read): each its own way back.
+ */
+const WAY_BACK = {
+  passphrase: ', and its 24 words are the way back: back them up first (switch to it, then Settings › Backup)',
+  wallet: ', and connecting it again brings back its alias and Nostr keys',
+  random: ', and connecting it again does not bring back its alias and Nostr keys. To keep them, with any ETH on the alias, save them first (switch to it, then Settings › Backup); Settings › Restore keys puts them back',
+};
+export const removeWalletText = (address, kind) => {
+  const ask = `Remove ${address ? shortHash(address) : 'this wallet'}? It leaves this list`;
+  if (kind === 'unset') return `${ask}: this app holds no keys for it.`;
+  const where = kind === 'wallet' ? 'on this phone' : here('in this browser', 'on this phone'); // 'wallet': only the phone app makes one
+  return `${ask}${WAY_BACK[kind] ?? ''}. Its file stays set aside ${where}, never deleted.${kind === 'passphrase' ? " Enter that wallet's passphrase to remove it." : ''}`;
+};
 
 /** Home's storage line (docs/design/pwa.md): kept (persistent) or not, and how much is used. */
 export function storageText(s) {

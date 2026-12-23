@@ -4,6 +4,12 @@ The history of what changed for agents and for people driving the page,
 newest first. The current reference is /llms.txt; read that first. An entry's
 "below" or "above" meant /llms.txt as it was then.
 
+## Changed 2026-12-23 (removing a wallet says its own way back)
+
+- The Wallet tab's Remove question differs by the wallet: one in the app, its words; connected with keys made from the
+  wallet (the Satori phone app), connecting it again; connected with `keysFrom` 'random', nothing brings its alias and
+  Nostr key back but your own copy (switch to it, `backup('alias')`, `backup('nostr')`, later `restoreKeys`). `removeWallet` is unchanged.
+
 ## Changed 2026-12-23 (a load asks the relays only for new announcements)
 
 - The scan for prediction streams is kept over a reload: a reload within 6 h asks no relay for the list, and
