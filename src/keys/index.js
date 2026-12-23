@@ -2,8 +2,9 @@
 //   { v: 1, alias: hex, nostr: hex, from, wallet: { pubkey, kdf, cipher, data }, link: { message, signature } }
 // alias  — not behind the passphrase on purpose: the app signs on its own (central's login, the Base batch);
 // nostr  — the same: it signs the Nostr events on its own;
-// from   — where those two came from (docs/design/wallets.md#derived-keys): 'wallet' (derived from the wallet in the
-//          app), 'random' (a connected wallet, never from a signature; an earlier record, until its next Unlock);
+// from   - where those two came from (docs/design/wallets.md#derived-keys): 'wallet' (derived from the wallet: one in
+//          the app, or by a connected Satori GO), 'random' (any other connected wallet, never from a signature; keys
+//          restored by hand or from a backup; an earlier record, until its next Unlock);
 // wallet — sealed with the passphrase (wallet.js), holds the funds; its public key in clear,
 //          so its Base address shows while locked;
 // link   — the wallet's EIP-191 signature of its link to the alias (linkMessage), sent with every register;
@@ -22,7 +23,7 @@
 //   const record = await recordFromRows({ aliasYaml, walletYaml, nostrYaml? })  // migration 7: earlier rows
 //   const next = await withAliasFor(record, job, text, link)   // job 'offchain' | 'onchain': another alias for it; '' → the app's own
 //   const next = await restoredRecord(record, { alias, nostr }, signLink)   // a connected wallet's keys from a backup
-//   const record = connectedRecord({ address, rdns, name, signLink })   // Connect: the wallet stays in its app
+//   const record = connectedRecord({ address, rdns, name, keys?, signLink })   // Connect: the wallet stays in its app
 //   const record = recordFromBackup(await openBackup(file, passphrase))   // that wallet's keys and link, with no wallet app
 //   const { alias, nostr, wallet, offchain, onchain } = loadKeys(record)   // alias: a signer; wallet: { pubkey, evmAddress,
 //                                                                 // connected }; offchain, onchain: { alias: a signer, link } | null
@@ -150,19 +151,20 @@ export async function withSubWallet(record, n, passphrase) {
 export const NO_SUB_WALLETS = 'This wallet was not imported from words: it has no sub-wallets.';
 
 /**
- * A connected wallet's record (docs/design/wallets.md#a-connected-wallet): its alias and Nostr key, random (no secret
- * can come from a signature: any site can ask for the same one), the wallet's address and how to find it again (its
- * EIP-6963 rdns and name), and the link the wallet signs now: `signLink(message)` → the signature (the wallet app asks
- * the person; src/keys/connect.js signText checks it).
+ * A connected wallet's record (docs/design/wallets.md#a-connected-wallet): its alias and Nostr key, the wallet's address
+ * and how to find it again (its EIP-6963 rdns and name), and the link the wallet signs now: `signLink(message)` → the
+ * signature (the wallet app asks the person; src/keys/connect.js signText checks it). `keys`: the two a Satori GO wallet
+ * made from its secret (connect.js derivedKeys); none, random ones (no secret can come from a signature: any site can ask
+ * for the same one).
  */
-export async function connectedRecord({ address, rdns, name, signLink }) {
-  const alias = generateSecret();
-  const nostr = generateNostrSecret();
+export async function connectedRecord({ address, rdns, name, keys = null, signLink }) {
+  const alias = keys ? hexToBytes(keys.alias) : generateSecret();
+  const nostr = keys ? keys.nostr : generateNostrSecret();
   try {
     const created = Math.floor(Date.now() / 1000);
     const message = linkMessage({ alias: evmAddress(publicKey(alias)), wallet: address, issued: created });
     const signature = await signLink(message);
-    return { v: RECORD_VERSION, created, alias: bytesToHex(alias), nostr, from: 'random',
+    return { v: RECORD_VERSION, created, alias: bytesToHex(alias), nostr, from: keys ? 'wallet' : 'random',
       wallet: { kind: 'connected', address, rdns, name }, link: { message, signature } };
   } finally {
     alias.fill(0);
@@ -364,7 +366,8 @@ export async function unlockWallet(record, passphrase) {
  * This browser's own key gone (docs/design/keys.md#at-rest): the stored record its key can no longer open
  * (atrest.js KEY_GONE), made again from the wallet and its passphrase, as Setup makes it: the alias and the Nostr key
  * derived again, the link kept when it was for that alias. What else was sealed (earlier keys, an alias for a job) stays
- * in the stored record, which the save keeps (session.js). A connected wallet's keys were random: CONNECTED.
+ * in the stored record, which the save keeps (session.js). A connected wallet has no secret here to make them from:
+ * CONNECTED.
  * @returns {Promise<{wallet: ReturnType<typeof signer>, record: object}>}
  */
 export async function rederivedRecord(stored, passphrase) {
@@ -405,7 +408,8 @@ export async function restoredRecord(record, { alias, nostr, retired = [] }, sig
     const aliasAddress = evmAddress(publicKey(secret));
     if (aliasAddress === r.wallet.address) throw new Error('The alias and the wallet must not be the same key.');
     const message = linkMessage({ alias: aliasAddress, wallet: r.wallet.address, issued: Math.floor(Date.now() / 1000) });
-    return { ...r, ...keys, retired: [...(r.retired ?? []), ...retired], link: { message, signature: await signLink(message) } };
+    // typed or from a file: whatever they were before, these are not known to come back with the wallet
+    return { ...r, ...keys, from: 'random', retired: [...(r.retired ?? []), ...retired], link: { message, signature: await signLink(message) } };
   } finally {
     secret.fill(0);
   }

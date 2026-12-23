@@ -1,10 +1,10 @@
 import { describe, expect, test } from 'vitest';
 import { recoverMessageAddress } from 'viem';
-import { findWallets, requestAddress, signText, connectedWallet, showKeysText, INJECTED } from './connect.js';
+import { findWallets, requestAddress, signText, derivedKeys, connectedWallet, showKeysText, INJECTED, DECLINED, SATORI_GO, NO_KEYS } from './connect.js';
 import { connectedRecord, recordFromBackup, restoredRecord, keepRetired, loadKeys, unlockWallet, backupKeys, connectedBackup, CONNECTED, linkMessage } from './index.js';
 import { publicKey, evmAddress, wordsOf } from './keys.js';
 import { nsec } from '../nostr/event.js';
-import { fakeWallet } from '../../test/fake-wallet.js';
+import { fakeWallet, refusing } from '../../test/fake-wallet.js';
 
 const noChain = { request: async () => { throw new Error('no chain here'); } };
 const appOf = (byte) => fakeWallet({ key: `0x${byte.repeat(32)}`, transport: () => noChain });
@@ -52,6 +52,68 @@ describe('the wallet app: its account, its checked signatures', () => {
     app.state.accounts = ['0x' + '98'.repeat(20)];
     await expect(w.provider.request({ method: 'personal_sign', params: ['0x00', app.address] }))
       .rejects.toThrow(`MetaMask is on another account: choose ${app.address} in it, then try again.`);
+  });
+});
+
+const PAIR = { alias: 'a1'.repeat(32), nostr: 'b2'.repeat(32) };
+
+describe('the keys a Satori GO wallet makes for this app (docs/design/wallets.md#derived-keys)', () => {
+  const goWith = (answer) => {
+    const app = appOf('41');
+    app.state.derivedKeys = answer;
+    return app;
+  };
+  test('asked of io.satorinet.go alone, for the account connected: { alias, nostr }, 64 hex each', async () => {
+    const app = goWith(() => ({ ...PAIR }));
+    expect(SATORI_GO).toBe('io.satorinet.go');
+    expect(await derivedKeys(app.provider, app.address, SATORI_GO)).toEqual(PAIR);
+    expect(app.calls).toEqual(['satori_derivedKeys']);
+    expect(app.keyAsks).toEqual([[app.address]]);
+    for (const rdns of ['io.metamask', INJECTED, 'walletconnect', 'metamask-connect', 'io.satorinet.go.evil', 'IO.SATORINET.GO', undefined]) {
+      expect(await derivedKeys(app.provider, app.address, rdns)).toBeNull();
+    }
+    expect(app.calls).toHaveLength(1); // no other wallet is sent the ask
+  });
+  test('a wallet that does not know the ask (4200, -32601): null, so random keys', async () => {
+    for (const code of [4200, -32601]) {
+      const app = goWith(refusing(code));
+      expect(await derivedKeys(app.provider, app.address, SATORI_GO)).toBeNull();
+      expect(app.calls).toEqual(['satori_derivedKeys']);
+    }
+  });
+  test('a refusal or any other error stops, in a plain sentence: never null', async () => {
+    const no = goWith(refusing(4001));
+    await expect(derivedKeys(no.provider, no.address, SATORI_GO)).rejects.toThrow(DECLINED);
+    for (const code of [4100, 4900, -32603, -32602, -32005, undefined, '4200']) {
+      const app = goWith(refusing(code, 'something technical'));
+      await expect(derivedKeys(app.provider, app.address, SATORI_GO)).rejects.toThrow(NO_KEYS);
+    }
+  });
+  test('an answer of any other shape stops the same way', async () => {
+    const self = `41`.repeat(32); // appOf('41')'s own key: never an alias
+    const bad = [null, undefined, '', PAIR.alias, [], [PAIR.alias, PAIR.nostr], {}, { alias: PAIR.alias }, { nostr: PAIR.nostr },
+      { ...PAIR, alias: PAIR.alias.slice(2) }, { ...PAIR, nostr: `${PAIR.nostr}00` }, { ...PAIR, alias: `0x${PAIR.alias}` },
+      { ...PAIR, nostr: 'zz'.repeat(32) }, { ...PAIR, alias: PAIR.alias.toUpperCase() }, { ...PAIR, alias: [PAIR.alias] },
+      { ...PAIR, nostr: 5 }, { ...PAIR, alias: '00'.repeat(32) }, { ...PAIR, nostr: 'ff'.repeat(32) }, { ...PAIR, alias: self }];
+    for (const answer of bad) {
+      const app = goWith(() => answer);
+      await expect(derivedKeys(app.provider, app.address, SATORI_GO), JSON.stringify(answer)).rejects.toThrow(NO_KEYS);
+    }
+  });
+  test('the record with them: those keys, from the wallet, the link signed once for that alias', async () => {
+    const app = appOf('42');
+    const signed = [];
+    const signLink = (m) => { signed.push(m); return signText(app.provider, app.address, m); };
+    const r = await connectedRecord({ address: app.address, rdns: SATORI_GO, name: 'Satori GO', keys: PAIR, signLink });
+    expect(r).toMatchObject({ v: 1, from: 'wallet', alias: PAIR.alias, nostr: PAIR.nostr,
+      wallet: { kind: 'connected', address: app.address, rdns: SATORI_GO, name: 'Satori GO' } });
+    expect(signed).toEqual([r.link.message]);
+    expect(r.link.message).toContain(`alias: ${loadKeys(r).alias.evmAddress}\nwallet: ${app.address}\n`);
+    expect(await recoverMessageAddress({ message: r.link.message, signature: r.link.signature })).toBe(app.address);
+    // keys typed by hand replace them: the record no longer says the wallet brings them back, whichever was typed
+    const sign = (m) => signText(app.provider, app.address, m);
+    expect((await restoredRecord(r, { alias: 'c3'.repeat(32) }, sign)).from).toBe('random');
+    expect((await restoredRecord(r, { nostr: 'd4'.repeat(32) }, sign)).from).toBe('random');
   });
 });
 

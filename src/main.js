@@ -14,7 +14,7 @@ import { state, render, TABS } from './ui/view.js';
 import { openOpfsDb, hasDatabase, setAsideOpfsDb, readStoredKeys } from './db/opfs.js';
 import { checkWalletPassphrase, connectedBackup, evmAddress, connectedRecord, restoredRecord, linkMessage, sealBackup, withAliasFor, withSubWallet, JOBS, NO_SUB_WALLETS } from './keys/index.js';
 import { subWallets, MORE } from './keys/hd.js';
-import { requestAddress, signText } from './keys/connect.js';
+import { requestAddress, derivedKeys, signText } from './keys/connect.js';
 import { openRelay, RELAYS } from './keys/relay.js';
 import { DEFAULTS as CHAIN } from './chain/config.js';
 import { same, UP, DOWN } from './chain/index.js';
@@ -971,8 +971,8 @@ const walletOps = {
 };
 
 /**
- * Connect a wallet found in this browser: its chosen account, then the link it signs (the wallet app asks the person);
- * no passphrase. Its words are in its wallet app, so there is no backup to ask for.
+ * Connect a wallet found in this browser: its chosen account, the alias and Nostr key from a Satori GO, then the link it
+ * signs (the wallet app asks the person); no passphrase. Its words are in its wallet app, so there is no backup to ask for.
  */
 const connectTo = (rdns) => setup(async () => {
   const relay = RELAYS.includes(rdns);
@@ -983,7 +983,8 @@ const connectTo = (rdns) => setup(async () => {
     const { provider, name } = relay ? await openRelay(rdns, { config: CHAIN, projectId: DEFAULTS.walletConnect, connect: true }) : w;
     state.connecting = name;
     const address = await requestAddress(provider);
-    return await connectedRecord({ address, rdns, name, signLink: (m) => signText(provider, address, m) });
+    const keys = await derivedKeys(provider, address, rdns); // Satori GO's alone; null: random ones
+    return await connectedRecord({ address, rdns, name, keys, signLink: (m) => signText(provider, address, m) });
   } finally {
     state.connecting = '';
   }
