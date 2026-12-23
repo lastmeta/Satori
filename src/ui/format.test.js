@@ -4,7 +4,7 @@ import {
   fmtCadence, shortKey, catalogTitle, relayText, relaysText, BLOCKED_NOTE, obsText, catalogMatch, predText,
   shortHash, amountText, delegationText, claimableText, gasText, batchText, checkText, claimLine, rpcText, rpcTitle, stepText, referralText, referralNote,
   storageText, playNote, modelText, historyText, daysText, lockInText, ethFeeText, engineText, openingText,
-  saleText, countsFresh, boughtText, graceText, buyerText, valueText, unitText, shareText, votesText, INVITE_EARNS, invitedNote,
+  saleText, forSaleText, countsFresh, boughtText, graceText, buyerText, valueText, unitText, shareText, votesText, INVITE_EARNS, invitedNote,
 } from './format.js';
 import { rememberOrientation } from '../chain/streamOrientation.js';
 
@@ -297,6 +297,14 @@ test('openingText: a revisit\'s wait, step by step', () => {
   expect(openingText({ step: 'download', loaded: 1_200_000, total: 5_065_391 })).toBe('Opening… downloading the engine, 1.2 of 5.1 MB');
   expect(openingText({ step: 'open' })).toBe('Opening… opening the database…');
   expect(openingText({ step: 'ready' })).toBe('Opening… starting the app…'); // the database is open; the neuron starts
+});
+
+test('forSaleText: the line over Market › Find streams for sale; with none, that no one sells yet and where the free ones are', () => {
+  expect(forSaleText({ discovering: true, count: 0, read: false })).toBe('Asking the relays…');
+  expect(forSaleText({ discovering: true, count: 3, read: true })).toBe('Asking the relays…');
+  expect(forSaleText({ discovering: false, count: 3, read: true })).toBe('3 for sale on the relays');
+  expect(forSaleText({ discovering: false, count: 0, read: false })).toBe('Refresh to see what the relays offer.');
+  expect(forSaleText({ discovering: false, count: 0, read: true })).toBe('No one is selling a stream yet. The free ones are on the Streams tab, under Prediction Streams.');
 });
 
 test('paid streams (docs/design/market.md): a sale and a buy in words', () => {

@@ -9,7 +9,7 @@ import { state } from './state.js';
 import { form, unlockPrompt } from './parts.js';
 import { listingOf, DEPOSIT_OBS } from '../neuron/market.js';
 import { watchable } from '../neuron/records.js';
-import { shortKey, saleText, boughtText, buyerText, graceText } from './format.js';
+import { shortKey, saleText, forSaleText, boughtText, buyerText, graceText } from './format.js';
 
 /** A stream's price per value when none is typed (owner, 2026-10-25), in SATORI. */
 export const DEFAULT_PRICE = '0.00001';
@@ -101,7 +101,7 @@ export function marketTab(a) {
       <div class="crows">${() => m().bought.map((b) => buyingRow(b, a).key(`${b.channel}:${b.status}:${b.left}:${b.refundable}:${b.closeAt}:${b.grace}`))}</div>
       <div class="mfind"><button class="${() => (state.forSaleOpen ? 'small-btn' : 'small-btn primary')}" data-test="market-find" aria-expanded="${() => String(state.forSaleOpen)}" @click="${() => { state.forSaleOpen = !state.forSaleOpen; if (state.forSaleOpen && !state.saleRead && !state.discovering) a.discoverSale(); }}">${() => (state.forSaleOpen ? 'Hide streams for sale' : 'Find streams for sale')}</button></div>
       <div data-test="market-for-sale" hidden="${() => !state.forSaleOpen}">
-        <div class="card-head"><p class="muted small">${() => (state.discovering ? 'Asking the relays…' : forSale().length ? `${forSale().length} for sale on the relays` : state.saleRead ? 'Nothing is for sale on the relays right now.' : 'Refresh to see what the relays offer.')}</p><button class="small-btn" data-test="market-refresh" disabled="${() => state.discovering}" @click="${a.discoverSale}">${() => (state.discovering ? 'Looking…' : 'Refresh')}</button></div>
+        <div class="card-head"><p class="muted small">${() => forSaleText({ discovering: state.discovering, count: forSale().length, read: state.saleRead })}</p><button class="small-btn" data-test="market-refresh" disabled="${() => state.discovering}" @click="${a.discoverSale}">${() => (state.discovering ? 'Looking…' : 'Refresh')}</button></div>
         ${unlockPrompt(a, 'buy', 'buy')}
         <div class="crows">${() => forSale().map((s) => saleRow(s, a).key(`${s.pubkey}:${s.stream_name}:${recordOf(s)?.markText ?? ''}`))}</div>
       </div>

@@ -154,6 +154,13 @@ export function saleText(sale) {
   return `${sale.price} SATORI each${n ? ` · ${n} buying` : ''}`;
 }
 
+/** Market › Find streams for sale: the line over the list, from what the relays were asked and gave. */
+export function forSaleText({ discovering, count, read }) {
+  if (discovering) return 'Asking the relays…';
+  if (count) return `${count} for sale on the relays`;
+  return read ? 'No one is selling a stream yet. The free ones are on the Streams tab, under Prediction Streams.' : 'Refresh to see what the relays offer.';
+}
+
 /** A channel's grace period (seconds) in days, or hours under a day. */
 export function graceText(s) {
   if (s < 86_400) return `${Math.round(s / 3600)} hour${Math.round(s / 3600) === 1 ? '' : 's'}`;
