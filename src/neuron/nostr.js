@@ -4,7 +4,8 @@
 //   hourly: refetch the relay list, reconnect (each open announces again: the same events); NIP-65 daily
 //   the track record (docs/design/track-record.md): once relays are open, then hourly at most every 6 h, the catalog is
 //   scanned for prediction streams; they and their sources are followed with the subscriptions, and a watched stream's
-//   34601 is kept (src/neuron/records.js): never forecast, never published
+//   34601 is kept (src/neuron/records.js): never forecast, never published. When a scan last worked and the relays it
+//   reached are kept (meta `nostr_watch_scan`): the next one asks those only for what was announced since
 //   paid streams (src/neuron/market.js, docs/design/market.md): a priced `_pred` is delivered encrypted to its buyers and
 //   its public 34601 is a heartbeat; 34602/34603 addressed to us go to the market; a bought stream's delivery is
 //   decrypted, paid and lands as a watched stream's; the hourly pass settles (at most once a day) and withdraws
@@ -26,7 +27,7 @@ import { AHEAD_S } from '../db/index.js';
 import { explainForecast as engineForecast } from '../engine/index.js';
 import { createWork } from './work.js';
 import { createOutbox } from './outbox.js';
-import { createWatch, followFilters, watchable, WATCH_SCAN_S, WATCH_CAP } from './records.js';
+import { createWatch, followFilters, watchable, WATCH_SCAN_S, WATCH_SLACK_S, WATCH_CAP } from './records.js';
 import { isRelayUrl, serial } from '../util.js';
 import { EPOCH } from '../central/index.js';
 import { RELAY_WINDOW, cadenceOf } from '../window.js';
@@ -95,7 +96,7 @@ export function createNostr({ db, key, aliasPubkey, central, defaults, makeRelay
   const market = createMarket({ db, key, alias, walletAddress, wallet, chain, now, onChange: () => onChange(),
     publish: (ev) => background(publish(ev)), sendKept: (events) => background(sendKept(events)) }); // idle() waits for them
   const marketLine = serial(); // the seller's 34602/34603, in order, beside the intake (each may read the chain)
-  let watchedAt = -Infinity; // when the last scan for prediction streams worked (s)
+  let watchedAt = -Infinity; // when the last scan for prediction streams that worked began (s)
   let watchInfo = { found: 0, left: 0, error: null };
   let watching = null; // the scan in flight
   let reached = new Set(); // the relays whose catalog the last scan that worked got
@@ -431,16 +432,23 @@ export function createNostr({ db, key, aliasPubkey, central, defaults, makeRelay
    * unsubscribed from (a relay may still hold its announcement until our tombstone reaches it).
    */
   const applyLine = serial();
-  const applyWatch = ({ list, gone = new Set(), reached: got = [] }) => applyLine(async () => {
+  /** What a scan saw tombstoned, and our own `_pred` of each stream we unsubscribed from or stopped predicting. */
+  async function goneWith(gone = new Set()) {
     const all = await db.relayStreams();
     const isPred = (r) => r.active && r.predict !== false;
     const live = new Set(all.filter(isPred).map((r) => r.stream_name)); // one `<name>_pred` per name: another provider's may be live
     const retired = all.filter((r) => !isPred(r) && !live.has(r.stream_name)).map((r) => `${key.pubkey}:${r.stream_name}${PRED}`);
+    return new Set([...gone, ...retired]);
+  }
+  /** `at`: when its read began; `partial`: some relay was asked only for what is new, so what it found is not all there is. */
+  const applyWatch = ({ list, gone, reached: got = [], at, partial = false }) => applyLine(async () => {
     noteDirect(list.map((x) => x.event));
-    const r = await watch.apply(list, { gone: new Set([...gone, ...retired]), bought: market.bought() });
-    watchedAt = now();
+    const r = await watch.apply(list, { gone: await goneWith(gone), bought: market.bought() });
+    watchedAt = at;
     reached = new Set(got);
-    watchInfo = { found: r.found, left: r.left, error: null };
+    watchInfo = { found: partial ? null : r.found, left: partial ? null : r.left, error: null };
+    await db.set('nostr_watch_scan', { at, reached: got, found: watchInfo.found, left: watchInfo.left });
+    await db.checkpoint(); // over a reload: not asked for again within 6 h, then only for what is new
     if (r.changed) await refollow();
     onChange();
   });
@@ -558,9 +566,9 @@ export function createNostr({ db, key, aliasPubkey, central, defaults, makeRelay
 
   /**
    * Every open relay's 34600s, paged back with `until` as discover_datastreams (client.py:809-882); `enough(fresh)`
-   * after each page: true stops there (the watch's scan: the newest only).
+   * after each page: true stops there (the watch's scan: the newest only); `since`: only what was announced from then on.
    */
-  async function pages(relay, enough = () => false) {
+  async function pages(relay, enough = () => false, since) {
     const seen = new Set();
     const out = [];
     let until;
@@ -568,11 +576,13 @@ export function createNostr({ db, key, aliasPubkey, central, defaults, makeRelay
     for (let i = 0; i < MAX_PAGES && !enough(out); i++) {
       const f = { kinds: [KIND.ANNOUNCE], limit: PAGE };
       if (until !== undefined) f.until = until;
+      if (since !== undefined) f.since = since;
       const fresh = (await relay.fetch([f])).filter((e) => e?.id && !seen.has(e.id));
       if (!fresh.length) {
         if (until === undefined || stepped) break;
         until -= 1;
         stepped = true;
+        if (since !== undefined && until < since) break;
         continue;
       }
       stepped = false;
@@ -616,7 +626,8 @@ export function createNostr({ db, key, aliasPubkey, central, defaults, makeRelay
     if (reuse && lastScan?.whole && now() - lastScan.at < SCAN_REUSE_S) return Promise.resolve(lastScan);
     scanSteps.add(step);
     scanning ??= (async () => {
-      lastScan = { ...await read((...a) => { for (const f of scanSteps) f(...a); }), at: now() };
+      const began = now();
+      lastScan = { ...await read((...a) => { for (const f of scanSteps) f(...a); }), began, at: now() };
       return lastScan;
     })().finally(() => {
       scanning = null;
@@ -667,41 +678,69 @@ export function createNostr({ db, key, aliasPubkey, central, defaults, makeRelay
    * scan() reads the whole catalog, up to MAX_PAGES × PAGE per relay). The selection takes newcomers most recently
    * announced first, at most WATCH_CAP (selectWatched), so each relay is read newest first only until WATCH_CAP
    * prediction streams we don't know are among its pages; then the current announcements of those we know (watched,
-   * bought, ours, and every one's source) by author and #d. → { list: catalog() entries, gone: tombstoned(), from, reached }
+   * bought, ours, and every one's source) by author and #d. A relay the last scan that worked reached is asked only for
+   * what was announced since it began (WATCH_SLACK_S earlier); when that leaves the choice open (selectWatched's
+   * `short`: a place free that nothing new fills) it is read as the others.
+   * → { list: catalog() entries, gone: tombstoned(), from, reached, at: when it began, partial: some relay read since }
    */
-  function watchScan(step) {
-    return (async () => {
-      const from = new Map();
-      const asked = await readable();
-      const got = [];
-      const known = new Set([...watch.pairs().map(([p, s]) => `${p}:${s}`), ...market.bought()]);
-      const tagOf = (e, n) => e?.tags?.find?.((t) => t[0] === n)?.[1];
-      const isPred = (e) => typeof tagOf(e, 'd') === 'string' && tagOf(e, 'd').endsWith(PRED) && !!tagOf(e, 'source_pubkey');
-      const enough = (out) => new Set(out.filter((e) => isPred(e) && !known.has(`${e.pubkey}:${tagOf(e, 'd')}`))
-        .map((e) => `${e.pubkey}:${tagOf(e, 'd')}`)).size >= WATCH_CAP;
+  async function watchScan(step) {
+    const at = now();
+    const asked = await readable();
+    const since = Math.floor(watchedAt - WATCH_SLACK_S);
+    const recent = new Set(Number.isFinite(watchedAt) ? asked.map((e) => e.url).filter((u) => reached.has(u)) : []);
+    const known = new Set([...watch.pairs().map(([p, s]) => `${p}:${s}`), ...market.bought()]);
+    const tagOf = (e, n) => e?.tags?.find?.((t) => t[0] === n)?.[1];
+    const isPred = (e) => typeof tagOf(e, 'd') === 'string' && tagOf(e, 'd').endsWith(PRED) && !!tagOf(e, 'source_pubkey');
+    const enough = (out) => new Set(out.filter((e) => isPred(e) && !known.has(`${e.pubkey}:${tagOf(e, 'd')}`))
+      .map((e) => `${e.pubkey}:${tagOf(e, 'd')}`)).size >= WATCH_CAP;
+    const sources = (events) => events.filter(isPred).map((x) => [tagOf(x, 'source_pubkey'), tagOf(x, 'source_stream')])
+      .filter(([p, s]) => p && s);
+    const got = new Map(); // url → its events
+
+    /** These relays' events (those `recent` asked only for what is new), into `got`; one that fails is not in it. */
+    async function ask(list) {
       let answered = 0;
-      step('ask', 0, asked.length);
-      const events = (await Promise.all(asked.map(async (e) => {
+      step('ask', 0, list.length);
+      await Promise.all(list.map(async (e) => {
         try {
-          const list = await pages(e.relay, enough);
+          const events = await pages(e.relay, enough, recent.has(e.url) ? since : undefined);
           // the ones we know and every one's source, as they are now: one filter per author (≤ MAX_FILTERS a request)
-          const pairs = [...watch.pairs(), ...[...market.bought()].map((k) => k.split(':')),
-            ...list.filter(isPred).map((x) => [tagOf(x, 'source_pubkey'), tagOf(x, 'source_stream')])].filter(([p, s]) => p && s);
-          const filters = [{ kinds: [KIND.ANNOUNCE], authors: [key.pubkey] },
-            ...followFilters(pairs).map((f) => ({ ...f, kinds: [KIND.ANNOUNCE] }))];
-          for (let i = 0; i < filters.length; i += MAX_FILTERS) list.push(...await e.relay.fetch(filters.slice(i, i + MAX_FILTERS)));
-          got.push(e.url);
-          for (const ev of list) from.set(ev.id, [...new Set([...(from.get(ev.id) ?? []), e.url])]);
-          return list;
+          const byName = async (pairs, more = []) => {
+            const filters = [...more, ...followFilters(pairs).map((f) => ({ ...f, kinds: [KIND.ANNOUNCE] }))];
+            for (let i = 0; i < filters.length; i += MAX_FILTERS) events.push(...await e.relay.fetch(filters.slice(i, i + MAX_FILTERS)));
+          };
+          const pairs = [...watch.pairs(), ...[...market.bought()].map((k) => k.split(':')).filter(([p, s]) => p && s), ...sources(events)];
+          await byName(pairs, [{ kinds: [KIND.ANNOUNCE], authors: [key.pubkey] }]);
+          // one of ours or bought, announced before `since`, came only by name just now: its source was in no page read
+          if (recent.has(e.url)) {
+            const named = new Set(pairs.map(([p, s]) => `${p}:${s}`));
+            await byName(sources(events).filter(([p, s]) => !named.has(`${p}:${s}`)));
+          }
+          got.set(e.url, events);
         } catch {
-          return [];
+          got.delete(e.url);
         } finally {
-          step('ask', ++answered, asked.length);
+          step('ask', ++answered, list.length);
         }
-      }))).flat();
-      const signed = await genuine(events, (done, total) => step('verify', done, total));
-      return { list: catalog(signed), gone: tombstoned(signed), from, reached: got };
-    })();
+      }));
+    }
+    /** What they sent, checked: the catalog, its tombstones, who sent what. */
+    async function merged() {
+      const from = new Map();
+      const read = asked.filter((e) => got.has(e.url)); // in the relays' order, whichever answered first
+      for (const { url } of read) for (const ev of got.get(url)) from.set(ev.id, [...new Set([...(from.get(ev.id) ?? []), url])]);
+      const signed = await genuine(read.flatMap((e) => got.get(e.url)), (done, total) => step('verify', done, total));
+      return { list: catalog(signed), gone: tombstoned(signed), from, reached: [...got.keys()], at,
+        partial: [...got.keys()].some((u) => recent.has(u)) };
+    }
+
+    await ask(asked);
+    const found = await merged();
+    if (!found.partial || !watch.short(found.list, { gone: await goneWith(found.gone), bought: market.bought(), readSince: since })) return found;
+    const whole = asked.filter((e) => recent.has(e.url));
+    recent.clear();
+    await ask(whole);
+    return merged();
   }
 
   const activeUuids = async () => new Set((await db.relayStreams({ active: true })).map((r) => r.uuid));
@@ -827,6 +866,12 @@ export function createNostr({ db, key, aliasPubkey, central, defaults, makeRelay
     async start() {
       ended = false;
       await watch.load(); // the watched streams are followed from the first REQ
+      const last = await db.get('nostr_watch_scan');
+      if (last && last.at <= now()) { // one stamped ahead of this clock would hold the next scan off until then
+        watchedAt = last.at;
+        reached = new Set(last.reached);
+        watchInfo = { found: last.found, left: last.left, error: null };
+      }
       ownInfo.streams = Object.keys(await ownStreams()).length; // our other streams so far
       await market.load(); // and the streams we buy
       const cfg = await Promise.resolve().then(() => central().relayConfig()).catch(() => null);
@@ -905,7 +950,7 @@ export function createNostr({ db, key, aliasPubkey, central, defaults, makeRelay
       return progress.run('discover', async (step) => {
         const scanned = await scan(step);
         const signed = await genuine(scanned.events, (done, total) => step('verify', done, total));
-        const all = { list: catalog(signed), gone: tombstoned(signed), from: scanned.from, reached: scanned.reached };
+        const all = { list: catalog(signed), gone: tombstoned(signed), from: scanned.from, reached: scanned.reached, at: scanned.began };
         background(applyWatch(all)); // the watched set, from the same catalog (it notes who takes direct links)
         return marked(all.list, all.from, await activeUuids());
       });

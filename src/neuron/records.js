@@ -1,13 +1,13 @@
 // The track record (docs/design/track-record.md): every prediction stream on the Satori Network watched on its own and
 // scored against no change from what this neuron saw arrive. Watching only reads: nothing is published.
 //
-//   selectWatched(catalog, { me, cap, watched, gone, since }) → { list, lingering, found, left }   which `_pred` streams to watch
+//   selectWatched(catalog, { me, cap, watched, gone, since, readSince }) → { list, lingering, found, left, short }   which `_pred` streams to watch
 //   watchRows(list, now) → watch_streams rows: each prediction stream and each source once
 //   followFilters([[author, stream]]) → the follow REQ's filters: one per author, its #d sorted
 //   scoreRecord({ predictions, observations, n }) → a record: the verified-order rule, the last 28, the Models tab's mark
 //   sortRecords(list) → best first
 //   createWatch({ db, me, now, onChange }) → the watched set: load, apply(catalog, { gone }), drop(pairs), has, pairs,
-//     count, intake, prune, list() (records()), one(pubkey, stream) (record(): with its pairs)
+//     count, short, intake, prune, list() (records()), one(pubkey, stream) (record(): with its pairs)
 // Pure but createWatch. Scoring takes plain { value, ts, received_at } predictions, so a paid stream's revealed value,
 // with its commitment's arrival, fits later (step 3).
 import { PRED, relayUuid, numericValue } from '../nostr/satori.js';
@@ -18,6 +18,7 @@ import { AHEAD_S } from '../db/index.js';
 
 export const WATCH_CAP = 200; // prediction streams watched at most: ours first, then the newest announced
 export const WATCH_SCAN_S = 6 * 3600; // the catalog scanned again at most this often (the hourly pass)
+export const WATCH_SLACK_S = 3600; // a later scan asks from this long before the last one began: clocks differ, and `since` is to the second
 export const WATCH_DROP_S = 7 * 86_400; // a stream no scan selected for this long goes, with its observations
 export const RECORD_N = 28; // the record: the last 28 scored, as the Models tab's backtest has 28 origins
 export const RECORD_READ = 60; // observations read per stream for a record: 28 outcomes with their baselines, and room
@@ -58,13 +59,18 @@ export const watchable = (entry) => !!entry?.stream_name?.endsWith(PRED) && !!so
  * else a day; a source not announced takes its prediction stream's. A source's name: its own announcement's, else its
  * stream id as it is, never the prediction stream's words (a predictor could name a stream it controls under another
  * key "BTC"); `announced`: whether the source has an announcement of its own in the catalog.
+ *
+ * `readSince`: the catalog holds every announcement made from then on, and older ones only of the streams asked for by
+ * author (the watched, ours, the bought). Newcomers are taken newest first, so it chooses as the whole catalog would
+ * while newcomers announced from then on fill every free place. `short`: a place is left free, or taken by one announced
+ * before, which an unread one could outrank: the whole catalog is to be read.
  * @param {object[]} entries catalog()
- * @param {{me?: string|null, cap?: number, watched?: {pubkey: string, stream: string, seen_at: number}[], gone?: Set<string>, since?: number, keep?: Set<string>}} [o]
- * @returns {{list: object[], lingering: {pubkey: string, stream: string}[], found: number, left: number}} list: from
+ * @param {{me?: string|null, cap?: number, watched?: {pubkey: string, stream: string, seen_at: number}[], gone?: Set<string>, since?: number, keep?: Set<string>, readSince?: number}} [o]
+ * @returns {{list: object[], lingering: {pubkey: string, stream: string}[], found: number, left: number, short: boolean}} list: from
  *   this catalog; lingering: watched ones kept though missing from it; found: every prediction stream that names a source
  *   (not gone); left: found and not watched (past the cap)
  */
-export function selectWatched(entries, { me = null, cap = WATCH_CAP, watched = [], gone = new Set(), since = -Infinity, keep = new Set() } = {}) {
+export function selectWatched(entries, { me = null, cap = WATCH_CAP, watched = [], gone = new Set(), since = -Infinity, keep = new Set(), readSince = -Infinity } = {}) {
   const key = (pubkey, stream) => `${pubkey}:${stream}`;
   const announced = new Map(entries.map((s) => [key(s.pubkey, s.stream_name), s]));
   const was = new Set(watched.map((w) => key(w.pubkey, w.stream)));
@@ -88,7 +94,9 @@ export function selectWatched(entries, { me = null, cap = WATCH_CAP, watched = [
   const lingering = watched.filter((w) => !here.has(key(w.pubkey, w.stream)) && !gone.has(key(w.pubkey, w.stream)) && w.seen_at >= since)
     .sort((a, b) => (b.seen_at - a.seen_at) || byKey(a, b)).slice(0, cap - firm.length).map(({ pubkey, stream }) => ({ pubkey, stream }));
   const fresh = found.filter((x) => tier(x) === 2).slice(0, Math.max(0, cap - firm.length - lingering.length));
-  return { list: [...firm, ...fresh], lingering, found: found.length, left: found.length - firm.length - fresh.length };
+  const short = readSince > -Infinity
+    && (firm.length + lingering.length + fresh.length < cap || fresh.some((x) => x.announced_at < readSince));
+  return { list: [...firm, ...fresh], lingering, found: found.length, left: found.length - firm.length - fresh.length, short };
 }
 
 /**
@@ -225,6 +233,10 @@ export function createWatch({ db, me, now = () => Date.now() / 1000, onChange = 
     for (const u of [...dirty]) if (rows.get(u)?.kind !== 'pred') dirty.delete(u);
     for (const r of preds()) if (!cache.has(r.uuid)) dirty.add(r.uuid);
   }
+  /** selectWatched over the stored set, at `at`. */
+  const choose = (entries, at, { gone = new Set(), bought = new Set(), readSince } = {}) => selectWatched(entries, {
+    me, gone, keep: bought, since: at - WATCH_DROP_S, readSince,
+    watched: preds().map((r) => ({ pubkey: r.pubkey, stream: r.stream_name, seen_at: r.seen_at })) });
   const reindex = async () => {
     await db.checkpoint(); // as the other writers do (every commit is checkpointed already: storage.md)
     index(await db.watchStreams());
@@ -269,6 +281,8 @@ export function createWatch({ db, me, now = () => Date.now() / 1000, onChange = 
     pairs: () => [...rows.values()].map((r) => [r.pubkey, r.stream_name]),
     /** How many prediction streams and sources are watched. */
     count: () => ({ streams: preds().length, sources: rows.size - preds().length }),
+    /** Whether a catalog read only since `readSince` is not enough to choose from (selectWatched's `short`); nothing is kept. */
+    short: (entries, o) => choose(entries, Math.floor(now()), o).short,
     /**
      * A scan's catalog (catalog() entries, with their events), what it saw `gone` (keys `pubkey:stream`: tombstoned,
      * or our own we unsubscribed from) and what we buy (`bought`, the same keys: ranked with ours): the selection (selectWatched: at most WATCH_CAP in all, the watched ones first)
@@ -279,8 +293,7 @@ export function createWatch({ db, me, now = () => Date.now() / 1000, onChange = 
     async apply(entries, { gone = new Set(), bought = new Set() } = {}) {
       const at = Math.floor(now());
       const was = pairsKey();
-      const { list, lingering, found, left } = selectWatched(entries, { me, gone, keep: bought, since: at - WATCH_DROP_S,
-        watched: preds().map((r) => ({ pubkey: r.pubkey, stream: r.stream_name, seen_at: r.seen_at })) });
+      const { list, lingering, found, left } = choose(entries, at, { gone, bought });
       const stay = new Set(lingering.map((x) => relayUuid(x.pubkey, x.stream)));
       const saved = watchRows(list, at).filter((r) => !(r.kind === 'source' && stay.has(r.uuid))); // a lingering pred stays a pred
       const keep = new Set([...saved.map((r) => r.uuid), ...stay, ...[...stay].map((u) => rows.get(u)?.source_uuid).filter(Boolean)]);

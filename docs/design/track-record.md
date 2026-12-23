@@ -89,6 +89,22 @@ unannounced one for what it is.
   its next open). The person's Discover and this scan share one run when
   they overlap, and a Discover also refreshes the watched set from its
   catalog.
+- **Only what is new** (2026-12-23: every load read the whole list again,
+  about 23 MB). When a scan last worked, the relays it reached and its
+  counts are kept (meta `nostr_watch_scan`), so the 6 h holds over a reload.
+  The next scan asks each of those relays only for what was announced
+  `since` that one began (`WATCH_SLACK_S`, an hour, earlier), and the ones it
+  knows by author as above; a relay it did not reach is read without
+  `since`. A time stored ahead of this clock is not believed.
+  It chooses as the whole read would, because newcomers are taken newest
+  first: while ones announced since fill every free place, anything unread
+  is older than all of them. So when a place is left free, or goes to a
+  newcomer announced before (a watched one tombstoned, ours unsubscribed or
+  one missing 7 days with nothing new to take its place; a network smaller
+  than the cap; an announcement that reaches a relay late, made before), the
+  relays are read again without `since` (`selectWatched`'s `short`).
+  After a scan that used `since`, how many are on the relays is not known:
+  `found` and `left` are null and the card says nothing of the unwatched.
 - **Dropped.** A watched stream missing from the catalog for 7 days (its
   announcement gone) is dropped with its observations. One a scan sees
   **tombstoned** goes at once, and so does our own `_pred` when we
@@ -355,9 +371,9 @@ whatever their kind. Nothing of it is built now.
 
 ## Cost
 
-- The scan is `discover()`'s: about 1,060 announcements paged and their
-  signatures checked once per page load (~5 s of slices, the page
-  responsive), at start and at most every 6 h.
+- The scan reads the list newest first, at most every 6 h: whole at a first
+  visit, after that what is new, and every signature it reads is checked
+  (in slices, the page responsive).
 - Following ~200 more streams: the REQ's catch-up is one stored event per
   stream (a few seconds of intake at start, in the intake's queue); then a
   few events a minute at satorian's cadences (15 min to a day).

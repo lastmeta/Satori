@@ -4,6 +4,12 @@ The history of what changed for agents and for people driving the page,
 newest first. The current reference is /llms.txt; read that first. An entry's
 "below" or "above" meant /llms.txt as it was then.
 
+## Changed 2026-12-23 (a load asks the relays only for new announcements)
+
+- The scan for prediction streams is kept over a reload: a reload within 6 h asks no relay for the list, and
+  `nostr().watching.at` is the last scan's. A later one asks only for what was announced since, unless a place in the
+  watched set is left to fill, so `watching.found` and `watching.left` are null after it.
+
 ## Changed 2026-12-23 (the Satori Service's values are kept for 1,000 hours)
 
 - Once a day, each Satori Service stream's values older than 1,000 hours before its newest are deleted. `streams()`'s

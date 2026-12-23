@@ -1045,8 +1045,9 @@ the page's JS context:
   prediction streams and sources watched for the track record, at most 200
   prediction streams in all (ours first, then the ones already watched,
   then the newest announced); how many the last scan found and how many of
-  those are not watched; when it last worked (s) or null, its last failure
-  or null)
+  those are not watched, both null after a scan that asked only for what was
+  announced since the one before; when it last worked (s) or null, its last
+  failure or null. It is kept over a reload and runs at most every 6 h)
   (`value` is the number taken from the observation or null; `raw` is what
   the provider sent; `observations` is how many were received, older ones
   pruned; `prediction.relays` is how many relays took our latest `_pred`;

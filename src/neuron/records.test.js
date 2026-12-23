@@ -83,6 +83,29 @@ describe('which prediction streams are watched', () => {
       .toEqual(['btc_pred', 's0_pred']);
   });
 
+  test('a catalog read only from a time chooses as the whole one does while what it announces from then on fills every free place; else it is short', () => {
+    const named = (i) => ({ pubkey: SRC_PUB, stream: `s${i}` });
+    const ann = (i, at) => predAnn(A, named(i), { at });
+    const w = (i, seen_at = 5000) => ({ pubkey: A_PUB, stream: `s${i}_pred`, seen_at });
+    const opts = { me: ME_PUB, cap: 2, since: 100 };
+    const short = (events, o) => selectWatched(catalog(events), { ...opts, readSince: 1000, ...o }).short;
+    expect(short([ann(1, 1100), ann(2, 1200)])).toBe(false); // two places, two announced since
+    expect(short([ann(1, 1100)])).toBe(true); // one place left free
+    expect(short([])).toBe(true);
+    // watched ones hold their places however old (they are asked for by author); a place beside them taken by an older one could be outranked
+    expect(short([ann(1, 10), ann(2, 20)], { watched: [w(1), w(2)] })).toBe(false);
+    expect(short([ann(1, 10), ann(2, 20)], { watched: [w(1)] })).toBe(true);
+    expect(short([ann(1, 10), ann(2, 1100)], { watched: [w(1)] })).toBe(false);
+    // one missing from the catalog holds its place for 7 days; then the place is free
+    expect(short([ann(1, 10)], { watched: [w(1), w(2)] })).toBe(false);
+    expect(short([ann(1, 10)], { watched: [w(1), w(2, 50)] })).toBe(true);
+    // a watched one gone frees its place; ours takes one however old
+    expect(short([ann(1, 10), ann(2, 20)], { watched: [w(1), w(2)], gone: new Set([`${A_PUB}:s2_pred`]) })).toBe(true);
+    expect(short([predAnn(ME, btc, { at: 5 }), ann(1, 1100)])).toBe(false);
+    // the whole catalog is never short
+    expect(selectWatched(catalog([]), opts).short).toBe(false);
+  });
+
   test("cadence: the prediction stream's, else its source's, else a day; a source unannounced takes its prediction stream's", () => {
     const events = [srcAnn('btc', { cadence: 600 }), srcAnn('eth', { cadence: null }),
       predAnn(A, btc, { at: 1, cadence: null }), predAnn(B, btc, { at: 2, cadence: 300 }),

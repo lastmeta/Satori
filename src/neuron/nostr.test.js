@@ -17,7 +17,7 @@ import { nip04Decrypt, nip04Encrypt } from '../nostr/nip04.js';
 import { deliveryEvent, subscriptionEvent, predMetadata } from '../nostr/satori.js';
 import { signBinding } from './market.js';
 import { fakeChannels } from '../../test/fake-channels.js';
-import { WATCH_SCAN_S, WATCH_DROP_S, WATCH_CAP } from './records.js';
+import { WATCH_SCAN_S, WATCH_DROP_S, WATCH_CAP, WATCH_SLACK_S } from './records.js';
 
 vi.setConfig({ testTimeout: 60_000 });
 
@@ -49,7 +49,7 @@ function fakeRelays() {
         if (r.state !== 'open') throw new Error('not connected');
         const one = (f) => r.stored.filter((e) => (!f.kinds || f.kinds.includes(e.kind)) && (!f.authors || f.authors.includes(e.pubkey))
           && (!f['#d'] || e.tags.some((t) => t[0] === 'd' && f['#d'].includes(t[1])))
-          && (f.until === undefined || e.created_at <= f.until))
+          && (f.until === undefined || e.created_at <= f.until) && (f.since === undefined || e.created_at >= f.since))
           .sort((a, b) => b.created_at - a.created_at).slice(0, f.limit ?? 500);
         return [...new Set(filters.flatMap(one))]; // any filter's (a REQ's filters are OR-ed)
       },
@@ -1029,9 +1029,17 @@ describe('the track record: watching prediction streams (docs/design/track-recor
   const predict = (stream, value, seq, timestamp = clock, secret = P) =>
     signEvent(observationEvent({ stream: `${stream}_pred`, value, seq, timestamp, now: timestamp }), secret);
   const byAuthor = (fs) => [...fs].sort((a, b) => (a.authors[0] < b.authors[0] ? -1 : 1));
-  /** How many scans of the catalog asked this relay: each one's first page (no `until`; it pages back from there). */
-  const catalogFetches = (spy) => spy.mock.calls.filter(([[f]]) => f.kinds?.includes(34600) && !f.authors && f.until === undefined).length;
+  /** How many scans read this relay's catalog whole: the first page with no `since` and no `until` (it pages back from there). With fewer
+   * streams than the cap, as here, every scan does: a place is free. */
+  const catalogFetches = (spy) => spy.mock.calls.filter(([[f]]) => f.kinds?.includes(34600) && !f.authors && f.until === undefined
+    && f.since === undefined).length;
 
+  /** Both relays up before either says so, as after the 10 s the app waits for one still connecting. */
+  const openTogether = async (urls = [CENTRAL_RELAY, USER_RELAY]) => {
+    for (const u of urls) relays.get(u).state = 'open';
+    for (const u of urls) relays.get(u).hooks.onOpen(relays.get(u));
+    await settle();
+  };
   /** Booted with each stream and a predictor's `_pred` of it announced on central's relay; the first open's scan done. */
   async function watching(streams = ['btc'], o) {
     await boot(o);
@@ -1067,12 +1075,150 @@ describe('the track record: watching prediction streams (docs/design/track-recor
     clock += WATCH_SCAN_S;
     await nostr.reconcile();
     await settle();
-    const paged = fetch.mock.calls.filter(([[f]]) => f.kinds?.includes(34600) && !f.authors);
-    expect(paged).toHaveLength(1); // 500 newest hold more than WATCH_CAP newcomers: no second page
+    const paged = fetch.mock.calls.filter(([[f]]) => f.kinds?.includes(34600) && !f.authors).map(([[f]]) => [f.since, f.until]);
+    // since the last scan, then (forged newcomers fill no place) whole: each one page, as 500 newest hold more than WATCH_CAP newcomers
+    expect(paged).toEqual([[clock - WATCH_SCAN_S - WATCH_SLACK_S, undefined], [undefined, undefined]]);
     expect(WATCH_CAP).toBeLessThan(500);
     const targeted = fetch.mock.calls.flatMap(([fs]) => fs).filter((f) => f.authors);
     expect(targeted).toEqual(expect.arrayContaining([expect.objectContaining({ kinds: [34600], authors: [P_PUB], '#d': ['btc_pred'] })]));
     expect((await nostr.status()).watching).toMatchObject({ streams: 1, sources: 1 }); // still watched, found by its key
+  });
+
+  describe('after a reload: only what is new is read', () => {
+    const keys = Array.from({ length: WATCH_CAP + 1 }, (_, i) => (i + 1).toString(16).padStart(64, '0'));
+    let many; // 201 predictors of btc, the newest first, signed once: one more than the cap
+    const predictors = (at) => (many ??= keys.map((k, i) => predAnnounce('btc', {}, at - 2 * 86_400 - i, k))); // days ago
+    let asked; // every filter a relay was asked since the reload
+    const pages = (url) => asked.filter((f) => f.kinds?.includes(34600) && !f.authors && (!url || f.url === url));
+    const sinces = (url) => [...new Set(pages(url).map((f) => f.since))];
+    const watchedKeys = () => new Set([FOLLOW_ID, `${FOLLOW_ID}-2`].flatMap((id) => relays.get(CENTRAL_RELAY).subs.get(id) ?? [])
+      .map((f) => f.authors[0]));
+    /** A reload: a second createNostr on the same database; the relays hold what they held. */
+    async function reload() {
+      await settle();
+      const held = new Map([...relays.all.values()].map((r) => [r.url, r.stored]));
+      nostr.stop();
+      relays = fakeRelays();
+      asked = [];
+      const make = (url, hooks) => {
+        const r = relays.make(url, hooks);
+        r.stored = held.get(url);
+        const fetch = r.fetch;
+        r.fetch = async (filters) => {
+          asked.push(...filters.map((f) => ({ url, ...f })));
+          return fetch(filters);
+        };
+        return r;
+      };
+      nostr = createNostr({ db, key: { secret: ME, pubkey: ME_PUB }, aliasPubkey: ALIAS, central: () => central,
+        makeRelay: make, now, defaults: { relays: [USER_RELAY], centralWrite: false }, setInterval: () => 0, clearInterval: () => {},
+        openWaitMs: 0 });
+      await nostr.start();
+      await settle();
+    }
+    /** Booted, `events` on central's relay, both relays open (or `urls`), the first scan done → when it was. */
+    async function scanned(events, urls) {
+      await boot();
+      relays.get(CENTRAL_RELAY).stored.push(...events);
+      await openTogether(urls);
+      return clock;
+    }
+    const full = () => [announce('btc'), ...predictors(clock)];
+    const status = async () => (await nostr.status()).watching;
+
+    test('a reload within 6 h asks no relay for the list and keeps the set and its counts', async () => {
+      const t0 = await scanned([announce('btc'), predAnnounce('btc')]);
+      clock += 3600;
+      await reload();
+      await openTogether();
+      expect(asked.filter((f) => f.kinds?.includes(34600))).toEqual([]);
+      expect(await status()).toEqual({ streams: 1, sources: 1, found: 1, left: 0, at: t0, error: null });
+      expect(relays.get(CENTRAL_RELAY).subs.get(FOLLOW_ID)).toHaveLength(2);
+    });
+
+    test('6 h on, a full set: only what was announced since, the watched ones by author; the counts not known then', async () => {
+      const t0 = await scanned(full());
+      expect(await status()).toMatchObject({ streams: 200, found: 201, left: 1 });
+      const before = watchedKeys();
+      clock += WATCH_SCAN_S;
+      await reload();
+      await openTogether();
+      expect(pages().length).toBeGreaterThan(0);
+      expect(sinces()).toEqual([t0 - WATCH_SLACK_S]);
+      expect(watchedKeys()).toEqual(before);
+      expect(await status()).toEqual({ streams: 200, sources: 1, found: null, left: null, at: clock, error: null });
+    }, 120_000);
+
+    test('a place freed (a tombstone) is taken by one announced since, with no older one read', async () => {
+      const t0 = await scanned(full());
+      const c = relays.get(CENTRAL_RELAY);
+      c.stored = c.stored.filter((e) => e.pubkey !== nostrPubkey(keys[0]));
+      const late = '9'.repeat(64);
+      c.stored.push(signEvent(tombstoneEvent('btc_pred', nostrPubkey(keys[0]), clock + 60), keys[0]),
+        predAnnounce('btc', {}, clock + 60, late));
+      clock += WATCH_SCAN_S;
+      await reload();
+      await openTogether();
+      expect(sinces()).toEqual([t0 - WATCH_SLACK_S]);
+      expect(watchedKeys()).toContain(nostrPubkey(late));
+      expect(watchedKeys()).not.toContain(nostrPubkey(keys[0]));
+      expect((await status()).streams).toBe(200);
+    }, 120_000);
+
+    test('a place freed with nothing new to take it: read whole, and the older one left out takes it', async () => {
+      await scanned(full());
+      const c = relays.get(CENTRAL_RELAY);
+      expect(watchedKeys()).not.toContain(nostrPubkey(keys[200]));
+      c.stored = c.stored.filter((e) => e.pubkey !== nostrPubkey(keys[0]));
+      c.stored.push(signEvent(tombstoneEvent('btc_pred', nostrPubkey(keys[0]), clock + 60), keys[0]));
+      clock += WATCH_SCAN_S;
+      await reload();
+      await openTogether();
+      expect(sinces(CENTRAL_RELAY)).toContain(undefined);
+      expect(watchedKeys()).toContain(nostrPubkey(keys[200]));
+      expect(await status()).toMatchObject({ streams: 200, found: 200, left: 0 });
+    }, 120_000);
+
+    test('a place free and an announcement made before the last scan that reached the relay after it: taken, as a whole read would', async () => {
+      await scanned([announce('btc'), predAnnounce('btc')]);
+      // announced (by the publisher's clock, or first signed: it is sent again unchanged) two days ago
+      relays.get(CENTRAL_RELAY).stored.push(announce('eth'), predAnnounce('eth', {}, clock - 2 * 86_400));
+      clock += WATCH_SCAN_S;
+      await reload();
+      await openTogether();
+      expect(await status()).toMatchObject({ streams: 2, sources: 2, found: 2, left: 0 });
+    });
+
+    test('one of ours from before the last scan takes its place (ours first), its source named as a whole read would', async () => {
+      await scanned(full());
+      // our `eth_pred` and its source, on the relay only now, both made days ago
+      relays.get(CENTRAL_RELAY).stored.push(announce('eth', {}, clock - 2 * 86_400), predAnnounce('eth', {}, clock - 2 * 86_400, ME));
+      clock += WATCH_SCAN_S;
+      await reload();
+      await openTogether();
+      expect(sinces()).not.toContain(undefined);
+      expect((await nostr.records()).find((r) => r.mine).source).toMatchObject({ name: 'ETH', announced: true });
+      expect((await status()).streams).toBe(200);
+    }, 120_000);
+
+    test('a relay the last scan did not reach is read whole, the one it did only since', async () => {
+      const t0 = await scanned(full(), [CENTRAL_RELAY]);
+      clock += 60;
+      await reload();
+      await openTogether([CENTRAL_RELAY]);
+      expect(asked.filter((f) => f.kinds?.includes(34600))).toEqual([]);
+      await openTogether([USER_RELAY]);
+      expect(sinces(CENTRAL_RELAY)).toEqual([t0 - WATCH_SLACK_S]);
+      expect(sinces(USER_RELAY)).toEqual([undefined]);
+    }, 120_000);
+
+    test('a stored time ahead of the clock is not believed: read whole', async () => {
+      await scanned([announce('btc'), predAnnounce('btc')]);
+      clock -= 3 * 86_400; // the clock was fast then, and is put right
+      await reload();
+      await openTogether();
+      expect(sinces()).toEqual([undefined]);
+    });
   });
 
   test('again in the hourly pass only 6 h after the last, not at a reconnect before; the same set sends no new REQ, a new one does', async () => {
@@ -1165,8 +1311,7 @@ describe('the track record: watching prediction streams (docs/design/track-recor
     const c = relays.get(CENTRAL_RELAY);
     const keys = Array.from({ length: 205 }, (_, i) => (i + 1).toString(16).padStart(64, '0'));
     c.stored.push(announce('btc'), ...keys.map((k, i) => predAnnounce('btc', {}, clock - 50 - i, k)));
-    openAll();
-    await settle();
+    await openTogether(); // one scan of both: a relay opening during it would be scanned after, and a later scan counts nothing
     expect((await nostr.status()).watching).toMatchObject({ streams: 200, sources: 1, found: 205, left: 5 });
     expect(c.subs.get(FOLLOW_ID)).toHaveLength(200); // 201 authors: 200 filters and 1
     expect(c.subs.get(`${FOLLOW_ID}-2`)).toHaveLength(1);
