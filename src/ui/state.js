@@ -57,6 +57,7 @@ export const state = reactive({
   backupAt: null, // when the wallet's backup was confirmed (meta.backup_at), or null
   backupSkipped: false, // Create's word check was skipped (meta.backup_skipped_at): Home asks for the backup until it is confirmed
   copied: '',
+  shareSaid: false, // Share copied the invite link: the line saying what it earns (view.js)
   // health (docs/design/health.md): the activity log's revision, and Home's answer
   activityRev: 0,
   health: null,

@@ -196,7 +196,11 @@ registers it, as part of Stake.
   paid into `unclaimedRewards[wallet]`, which Claim already collects. The
   Wallet tab shows the link with a Copy button, and the header's **Share**
   (top right, on every tab once the neuron runs) sends it to the device's share
-  sheet, or copies it where there is none (a computer without one).
+  sheet, or copies it where there is none (a computer without one): the button
+  then reads "Invite link copied", in three small lines in its own 44 px so the
+  header never moves, and for 6 s a line under the header says what the link
+  earns (`share-said`; the Referral card's own sentence, `INVITE_EARNS`). The
+  Game's screen shrinks by the line's height, so its buttons stay in reach.
 - **Said before it happens.** The Wallet tab's Referral fact reads "Invited by
   0x… (set when you stake)" while one is held, the address once set, else "None".
 - **Not built:** the dapp's earnings and "You've referred" lists, which read an

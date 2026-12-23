@@ -110,6 +110,8 @@ code.block { display: block; margin-top: 8px; padding: 8px 10px; background: var
 .lock-in { white-space: nowrap; }
 /* a phone, unlocked: "Locks in 4 min" on two short lines, so Lock, Share and the theme fit beside the name */
 @media (max-width: 520px) { .lock-in { white-space: normal; max-width: 4.5em; text-align: right; line-height: 1.2; } .top { gap: 8px; } .top-actions { gap: 2px; } }
+/* Share's "Invite link copied": three small lines in the icon's own 44 px, so nothing in the header moves at any width */
+.flash { width: 38px; margin: -4px -6px; font-size: 0.7rem; line-height: 1.1; }
 .topnav { display: none; gap: 4px; margin-left: auto; }
 .topnav a, .tabbar a { text-decoration: none; color: var(--muted); }
 .topnav a { font-size: 0.9rem; padding: 10px 14px; border-radius: 10px; min-height: 44px; display: inline-flex; align-items: center; }
@@ -125,7 +127,7 @@ code.block { display: block; margin-top: 8px; padding: 8px 10px; background: var
 .tabbar a[aria-current="page"] { color: var(--accent); font-weight: 600; }
 /* the Game tab (src/ui/game.js): the stream, its line and the two buttons fill the screen between the header and the
    tab bar; greyed out under the switch while the app plays on its own */
-.game { display: flex; flex-direction: column; height: calc(100dvh - 60px - 4px - var(--bar) - env(safe-area-inset-bottom, 0px)); min-height: 380px; }
+.game { display: flex; flex-direction: column; height: calc(100dvh - 60px - 4px - var(--bar) - env(safe-area-inset-bottom, 0px) - var(--said, 0px)); min-height: calc(380px - var(--said, 0px)); }
 body[data-tab="game"] #app { padding-bottom: calc(4px + var(--bar) + env(safe-area-inset-bottom, 0px)); } /* the game reaches down to the bar */
 .game-stage { position: relative; display: grid; flex: 1; min-height: 0; }
 .game-board { min-height: 0; display: grid; position: relative; overflow: hidden; margin: 0 -16px; padding: 0 16px 8px; /* edge to edge: a stream slides off the screen */ transition: opacity 0.3s ease, filter 0.3s ease; }
@@ -261,6 +263,11 @@ details.card > summary { color: var(--text); font-weight: 600; }
 .notice { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
   background: var(--accent-soft); border: 1px solid var(--line); border-radius: var(--radius); padding: 8px 12px; margin: 0 0 14px; }
 .notice > span { overflow-wrap: anywhere; } /* it may name an address or a file */
+/* Share's line (view.js), eased open and shut, never a jump: hidden while shut. The Game's screen shrinks by it. */
+.said { display: grid; grid-template-rows: 0fr; opacity: 0; visibility: hidden; transition: grid-template-rows 0.3s ease, opacity 0.25s ease, visibility 0.3s; }
+.said[data-open="true"] { grid-template-rows: 1fr; opacity: 1; visibility: visible; }
+.said > div { min-height: 0; overflow: hidden; }
+@media (prefers-reduced-motion: reduce) { .said { transition: none; } }
 .tab-page { max-width: 880px; margin: 0 auto; }
 .badge {
   display: inline-block; margin-right: 6px; padding: 1px 8px; border-radius: 99px;

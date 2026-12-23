@@ -4,6 +4,11 @@ The history of what changed for agents and for people driving the page,
 newest first. The current reference is /llms.txt; read that first. An entry's
 "below" or "above" meant /llms.txt as it was then.
 
+## Changed 2026-12-23 (invite links)
+
+- Without a share sheet, Share (`share`) reads "Invite link copied" (was "Link copied"), and a line under the header
+  (`share-said`) says for 6 s what the link earns, the sentence the Referral card (`contract-referral-card`) says.
+
 ## Changed 2026-12-23 (the Satori phone app: the keys come back with the wallet)
 
 - `connect()` to a wallet with rdns `io.satorinet.go` asks it, between the account and the link, for the alias and the

@@ -3,6 +3,7 @@
 // wallet first; the neuron's own invite link names the wallet.
 import { expect, test } from '@playwright/test';
 import { fakeSatori, E18 } from '../test/fake-satori.js';
+import { INVITE_EARNS } from '../src/ui/format.js';
 import { openApp, LOAD_TIMEOUT } from './load.js';
 import { stubCentral } from './stub.js';
 
@@ -40,7 +41,7 @@ test('an invite link: held on the visit, registered by the wallet at Stake; the 
   await page.evaluate(() => { navigator.share = undefined; });
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await page.locator('[data-test=share]').click();
-  await expect(page.locator('[data-test=share]')).toHaveText('Link copied');
+  await expect(page.locator('[data-test=share]')).toHaveText('Invite link copied');
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(base.inviteLink);
 
   rpc.eth[I] = 10n ** 17n;
@@ -70,8 +71,29 @@ test('an invite link: held on the visit, registered by the wallet at Stake; the 
   expect((await page.evaluate(() => window.satori.base())).pendingReferrer).toBeNull();
 
   const size = page.viewportSize();
-  await page.setViewportSize({ width: 390, height: 844 });
   const box = (sel) => page.locator(sel).first().boundingBox();
+  // Share with no share sheet also says, for a few seconds, what the link earns: the header keeps its height (a computer,
+  // and a narrow window, the wallet unlocked), and the Game's screen gives the line its room, its buttons above the bar
+  await expect(page.locator('[data-test=contract-referral-card]')).toContainText(INVITE_EARNS);
+  const said = page.locator('[data-test=share-said]');
+  for (const [width, height] of [[1280, 720], [1100, 720], [360, 740]]) {
+    await page.setViewportSize({ width, height });
+    await go(page, 'game');
+    await expect(said).toBeHidden({ timeout: 10_000 });
+    const before = (await box('header.top')).height;
+    await page.locator('[data-test=share]').click();
+    await expect(page.locator('[data-test=share]')).toHaveText('Invite link copied');
+    await expect(said).toHaveText(INVITE_EARNS);
+    expect((await box('header.top')).height, `header at ${width}`).toBe(before);
+    if (width === 360) {
+      await page.waitForTimeout(500); // eased in
+      const [game, bar] = [await box('.game'), await box('nav.tabbar')];
+      expect(game.y + game.height).toBeLessThanOrEqual(bar.y + 0.5);
+    }
+    await expect(said).toBeHidden({ timeout: 10_000 });
+  }
+
+  await page.setViewportSize({ width: 390, height: 844 });
   const [h1, top, share] = [await box('header.top h1'), await box('header.top'), await box('[data-test=share]')];
   expect(h1.height).toBeLessThan(40); // "Satori app" on one line, with Lock and Share beside it
   expect(share.x + share.width).toBeLessThanOrEqual(top.x + top.width + 0.5);

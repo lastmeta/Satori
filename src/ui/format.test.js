@@ -4,7 +4,7 @@ import {
   fmtCadence, shortKey, catalogTitle, relayText, relaysText, BLOCKED_NOTE, obsText, catalogMatch, predText,
   shortHash, amountText, delegationText, claimableText, gasText, batchText, checkText, claimLine, rpcText, rpcTitle, stepText, referralText, referralNote,
   storageText, playNote, modelText, historyText, daysText, lockInText, ethFeeText, engineText, openingText,
-  saleText, countsFresh, boughtText, graceText, buyerText, valueText, unitText, shareText, votesText,
+  saleText, countsFresh, boughtText, graceText, buyerText, valueText, unitText, shareText, votesText, INVITE_EARNS,
 } from './format.js';
 import { rememberOrientation } from '../chain/streamOrientation.js';
 
@@ -373,4 +373,8 @@ test('countsFresh: the card\'s counts are those of the search in the box, not th
   expect(countsFresh({ query: '' }, 'temperature')).toBe(false); // typed, not read yet: the open's counts are not its
   expect(countsFresh({ query: 'temperature' }, 'temperature ')).toBe(true);
   expect(countsFresh({ query: 'temperature' }, '')).toBe(false);
+});
+
+test('what an invite link earns: one sentence, said by Share and by the Referral card', () => {
+  expect(INVITE_EARNS).toBe('Whoever opens it and stakes with their own app becomes your referral: you earn 5% of the rewards they earn, and it costs them nothing.');
 });

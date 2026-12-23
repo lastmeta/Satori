@@ -6,7 +6,7 @@ import { html, watch } from '@arrow-js/core';
 import { MIN_PASSPHRASE } from '../keys/index.js';
 import { state } from './state.js';
 import { form, wordList } from './parts.js';
-import { lockInText, engineText, openingText, shortHash, WHAT_IS } from './format.js';
+import { lockInText, engineText, openingText, shortHash, INVITE_EARNS, WHAT_IS } from './format.js';
 import { home } from './home.js';
 import { gameTab } from './game.js';
 import { streamsTab } from './streams.js';
@@ -228,11 +228,12 @@ export function render(root, a) {
       <span class="muted small lock-in" data-test="lock-in" hidden="${() => state.screen !== 'home' || !state.unlocked}">${() => lockInText(state.lockAt, state.lockNow)}</span>
       <button class="small-btn" data-test="lock" hidden="${() => state.screen !== 'home' || !state.unlocked}" @click="${a.lock}">Lock</button>
       <a class="app-wallet muted small" href="#wallet" data-test="app-wallet" title="${() => state.wallet ?? ''}" hidden="${() => state.screen !== 'home' || !appWallet()}" @click="${(e) => { e.preventDefault(); a.go('wallet'); }}">${appWallet}</a>
-      <button class="small-btn icon-btn bare" data-test="share" aria-label="Share" title="Share your invite link" hidden="${() => state.screen !== 'home' || !state.base.inviteLink}" @click="${a.share}">${() => (state.copied === 'share' ? 'Link copied' : SHARE())}</button>
+      <button class="small-btn icon-btn bare" data-test="share" aria-label="Share" title="Share your invite link" hidden="${() => state.screen !== 'home' || !state.base.inviteLink}" @click="${a.share}">${() => (state.copied === 'share' ? html`<span class="flash">Invite link copied</span>` : SHARE())}</button>
       <button class="small-btn icon-btn bare" data-test="theme-toggle" aria-label="${() => (isDark() ? 'Light mode' : 'Dark mode')}" title="${() => (isDark() ? 'Light mode' : 'Dark mode')}" @click="${() => a.setTheme(isDark() ? 'light' : 'dark')}">${() => (isDark() ? SUN() : MOON())}</button>
     </div>
   </header>
   <main>
+    <div class="said" data-open="${() => String(state.shareSaid)}"><div><p class="notice small" role="status" data-test="share-said">${INVITE_EARNS}</p></div></div>
     <div class="notice small" role="status" data-test="notice" hidden="${() => !state.recovered || state.noticeDismissed}">
       <span title="${() => `Kept in this site's storage as ${state.recovered}`}">${RECOVERED_NOTICE}</span>
       <button class="small-btn" @click="${a.dismissNotice}">Dismiss</button>
@@ -320,6 +321,9 @@ export function render(root, a) {
   addEventListener('click', (e) => { if (state.menuOpen && !e.target.closest?.('.tabmenu')) state.menuOpen = false; });
   addEventListener('keydown', (e) => { if (e.key === 'Escape') state.menuOpen = false; });
   watchModelWidth(root);
+  // the Game's screen gives Share's line its room as it eases open and shut, so its buttons stay above the bar
+  const said = root.querySelector('.said');
+  new ResizeObserver(() => root.style.setProperty('--said', `${said.offsetHeight}px`)).observe(said);
   // The activity feed is open on a computer, a tap away on a phone.
   const wide = matchMedia('(min-width: 1024px)');
   const feed = root.querySelector('[data-test=activity]');

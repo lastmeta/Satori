@@ -1499,8 +1499,10 @@ out (15 s)`). An error's text is data: it may quote what a server said.
   no route the app opens to the game if it was entered last and not left
   since (kept on this device, `satori-game`: `in`/`out`), else Home. The header has Lock and "Locks in 4 min" while
   unlocked, and Update (a reload icon and the word; `update`) when a new version waits; on Home a
-  share icon (`share`: the invite link, "Link copied" without a share
-  sheet; shared from the Game tab it ends in `#game`, so it opens the game); everywhere a sun or moon (`theme-toggle`: to Light in dark, to Dark
+  share icon (`share`: the invite link; without a share sheet it is copied,
+  the button reads "Invite link copied" and `share-said` says for 6 s what
+  the link earns; shared from the Game tab it ends in `#game`, so it opens the
+  game); everywhere a sun or moon (`theme-toggle`: to Light in dark, to Dark
   in light, as Settings → Appearance).
 - **Home** answers "is my neuron predicting every day on its own, and is
   anything broken?" at a glance (`health()`'s object, drawn): the hero (an

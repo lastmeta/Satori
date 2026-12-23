@@ -10,7 +10,7 @@ import { state } from './state.js';
 import { fact, form, idRow, preloadNow, unlockPrompt } from './parts.js';
 import {
   amountText, figure, claimParts, delegationText, gasText, batchText, checkText, shortHash, rpcText, rpcTitle, playNote, ethFeeText,
-  referralText, referralNote, REFERRAL_PCT,
+  referralText, referralNote, INVITE_EARNS,
 } from './format.js';
 import { BUY_URL, DEFAULTS, SATORI_DAILY_URL } from '../chain/config.js';
 import { qrDataUrl } from './contract.js';
@@ -72,7 +72,7 @@ export function referralCard(a) {
     <dl class="facts">${fact('Referral', 'base-referral', () => referralText(b()))}</dl>
     <div hidden="${() => !b().inviteLink}">
       ${idRow('Invite link', 'base-invite', () => b().inviteLink, a)}
-      <p class="muted small">Whoever opens it and stakes with their own app becomes your referral: you earn a residual ${REFERRAL_PCT}% bonus.</p>
+      <p class="muted small">${INVITE_EARNS}</p>
     </div>
   </section>`;
 }

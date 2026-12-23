@@ -51,6 +51,7 @@ export function createActions(app) {
 
   const SEARCH_PAUSE_MS = 300;
   let searchTimer = 0;
+  let saidTimer = 0;
   let browsing = 0; // the newest Network Streams read: an older answer arriving later is dropped
   /** The card's list: its search's first matches, not prediction streams unless sold on the Market; no search, the newest. */
   async function browseCard(reuse) {
@@ -318,6 +319,9 @@ export function createActions(app) {
       if (await shareLink(sharedLink(state.base.inviteLink, state.tab)) !== 'copied') return;
       state.copied = 'share';
       setTimeout(() => (state.copied = ''), 1500);
+      state.shareSaid = true; // what it earns, long enough to read
+      clearTimeout(saidTimer);
+      saidTimer = setTimeout(() => (state.shareSaid = false), 6000);
     },
     pollNow: () => pollNow().catch((err) => console.error('[satori] poll', err)),
     install: () => install().catch((err) => console.warn('[satori] install', err)),
