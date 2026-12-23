@@ -869,6 +869,17 @@ describe('keepHistorySpan: a Satori Service stream keeps what a newcomer is give
     expect(await times(db, 'u-stopped')).toEqual(hoursTo(T - 90 * D, 1001));
   });
 
+  test("a database from before, whose history_at is the device's clock past the rows: still the span of each stream's own newest row", async () => {
+    const conn = await memoryConn();
+    db = await openDb(conn);
+    await hourly(conn, 'u-ahead', 1500);
+    await hourly(conn, 'u-stopped', 1001, T - 90 * D); // stopped, and asked for again since
+    await conn.query(`UPDATE streams SET history_at = CASE uuid WHEN 'u-ahead' THEN ${T + 100 * D} ELSE ${T} END`);
+    expect(await db.keepHistorySpan(span())).toBe(1500 - 1001);
+    expect(await times(db, 'u-ahead')).toEqual(hoursTo(T, 1001));
+    expect(await times(db, 'u-stopped')).toEqual(hoursTo(T - 90 * D, 1001));
+  });
+
   test('a stream with fewer rows than the span loses none', async () => {
     const conn = await memoryConn();
     db = await openDb(conn);
