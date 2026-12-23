@@ -244,6 +244,19 @@ test('a wallet staked with another address (another app\'s alias): Home offers S
 });
 
 const GO = { rdns: SATORI_GO, name: 'Satori GO' };
+/** As a phone's web view answers: storage is never kept. */
+const neverKept = (context) => context.addInitScript(() => { navigator.storage.persist = navigator.storage.persisted = async () => false; });
+// Settings › This device: the storage line, how Satori runs, why there is no reminder (src/ui/phone.js)
+const IN_THE_APP = ['Storage: the phone may clear it; your alias and Nostr keys come back with your wallet',
+  "Satori works while it's open. Leave it open and it predicts on its own.", "This app can't wake Satori with a notification."];
+const IN_A_BROWSER = ['Storage: the browser may clear it; install Satori or back up your words',
+  "Satori works while it's open. Leave it open, or install it, and it predicts on its own.", "This browser can't wake Satori with a notification."];
+async function deviceSays(page, [storage, runs, reminder]) {
+  const card = page.locator('#settings-device');
+  await expect(card.locator('[data-test=storage]')).toContainText(storage);
+  await expect(card.locator('[data-test=runs-while-open]')).toHaveText(runs);
+  await expect(card.locator('[data-test=reminder-text]')).toHaveText(reminder);
+}
 const setupError = (page) => page.locator('[data-test=connect-step] [role=alert]');
 const connectGo = (page) => page.getByRole('button', { name: 'Connect Satori GO' }).click();
 const screen = (page) => page.evaluate(() => document.body.dataset.screen);
@@ -257,6 +270,7 @@ test('the Satori phone app: the keys asked of it at Connect come back with the w
   const made = keysFromWallet(keyFromText(KEY).secret); // what the phone app makes: this app's own rule
   const pair = { alias: bytesToHex(made.alias), nostr: made.nostr };
   await installWallet(context, app, GO);
+  await neverKept(context);
 
   expect(await openApp(page)).toBe('setup');
   await page.locator('[data-test=connect-wallet]').click();
@@ -290,6 +304,7 @@ test('the Satori phone app: the keys asked of it at Connect come back with the w
   await go(page, 'settings');
   await expect(page.locator('[data-test=keys-note]')).toHaveText('The alias and the Nostr key come from your wallet: connecting it again brings them back, so there is no need to back them up, but you can see them here.');
   await shot(page, page.locator('#settings-backup'), 'satori-go-backup-phone');
+  await deviceSays(page, IN_THE_APP);
 
   // Clear storage, or this browser's own key gone: the wallet is the way back, not keys the person saved
   await page.goto('/e2e/store/');
@@ -312,6 +327,7 @@ test('a Satori GO that does not know the ask (the extension, an older app): rand
   await stubCentral(context, { rpc });
   const app = fakeWallet({ key: `0x${'6b'.repeat(32)}`, transport: rpc.transport });
   await installWallet(context, app, GO);
+  await neverKept(context);
 
   expect(await openApp(page)).toBe('setup');
   await page.locator('[data-test=connect-wallet]').click();
@@ -321,6 +337,7 @@ test('a Satori GO that does not know the ask (the extension, an older app): rand
   expect((await status(page)).keysFrom).toBe('random');
   await go(page, 'settings');
   await expect(page.locator('[data-test=keys-note]')).toHaveText('The alias and the Nostr key are random: back them up too.');
+  await deviceSays(page, IN_A_BROWSER);
 
   await page.goto('/e2e/store/');
   await dropDeviceKey(page);
