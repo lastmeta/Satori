@@ -82,7 +82,7 @@ export const MIGRATIONS = [
   // evolved after each poll (docs/design/engine.md#bvar-a-model-per-central-stream-unique-to-each-neuron):
   // spec = JSON {companions, lambda1, lambda2}; score = its backtest error (null
   // until 5 origins); generation = mutations proposed; accepted = mutations kept.
-  // streams.history_at: when central's history was fetched for the stream (null = not yet).
+  // streams.history_at: how far central's history is fetched for the stream, a row's time (null = never fetched).
   `CREATE TABLE model_specs (target_uuid VARCHAR PRIMARY KEY, spec VARCHAR NOT NULL, score DOUBLE,
      generation INTEGER NOT NULL DEFAULT 0, accepted INTEGER NOT NULL DEFAULT 0, updated_at BIGINT NOT NULL);
    ALTER TABLE streams ADD COLUMN history_at BIGINT;`,

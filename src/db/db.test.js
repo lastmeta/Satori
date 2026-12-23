@@ -367,7 +367,7 @@ describe('bvar: specs and central history (migration 6)', () => {
     await conn.query(`INSERT INTO observations VALUES ('u-btc', 1000, 1)`);
     const up = await openDb(conn);
     expect(up.version).toBe(MIGRATIONS.length);
-    expect(await up.needHistory()).toEqual(['u-btc']);
+    expect(await up.needHistory()).toEqual([{ uuid: 'u-btc', since: null, newest: 1000 }]);
     expect(await up.specs()).toEqual(new Map());
     expect(await up.streams()).toMatchObject([{ uuid: 'u-btc', observations: 1, spec: null, history_at: null }]);
   });
@@ -439,11 +439,12 @@ describe('bvar: specs and central history (migration 6)', () => {
     const rows = [{ ts: 3000, value: 30 }, { ts: 4000, value: 40 }, { ts: 5000, value: 99 }, { ts: 6000, value: 60 }];
     expect(await db.addHistories([{ uuid: 'u-btc', rows }], 7000)).toBe(2);
     expect(await db.history('u-btc')).toEqual([{ ts: 3000, value: 30 }, { ts: 4000, value: 40 }, { ts: 5000, value: 50 }]);
-    expect(await db.needHistory()).toEqual(['u-eth']);
+    expect(await db.needHistory()).toEqual([{ uuid: 'u-eth', since: null, newest: 1000 }]);
     expect(await db.addHistories([{ uuid: 'u-btc', rows }], 7001)).toBe(0); // again: ignored
     // the next poll brings 6000: new, so it is forecast
     expect(await db.addObservations([obs({ ts: 6000, value: 60 })])).toEqual(['u-btc']);
-    expect((await db.streams())[0]).toMatchObject({ uuid: 'u-btc', history_at: 7001, observations: 4 });
+    // history_at: the newest row the stream had then (central's time); the clock (7001) only for a stream with no rows
+    expect((await db.streams())[0]).toMatchObject({ uuid: 'u-btc', history_at: 5000, observations: 4 });
   });
 
   test('addHistories: several streams in one transaction, each only older than its own newest row; one with no rows is marked fetched', async () => {
@@ -453,7 +454,7 @@ describe('bvar: specs and central history (migration 6)', () => {
     expect(await db.history('u-btc')).toEqual([{ ts: 2000, value: 20 }, { ts: 4000, value: 40 }, { ts: 5000, value: 1 }]);
     expect(await db.history('u-eth')).toEqual([{ ts: 2000, value: 20 }, { ts: 3000, value: 1 }]);
     expect(await db.needHistory()).toEqual([]);
-    expect((await db.streams()).map((r) => r.history_at)).toEqual([9000, 9000, 9000]);
+    expect((await db.streams()).map((r) => [r.name, r.history_at])).toEqual([['bitcoin', 4000], ['eth', 3000], ['sol', 1000]]);
     expect(await db.addHistories([], 9001)).toBe(0);
   });
 

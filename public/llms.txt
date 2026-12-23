@@ -844,8 +844,8 @@ the page's JS context:
   median backtest error on the same origins as `score`), `influence` (JSON
   text: a bvar forecast's shares, the stream itself first, then each
   companion; null otherwise), `generation`, `accepted`, `spec_at` (when the
-  spec was last stored); and `history_at` (when its history came from
-  central; null: not yet).
+  spec was last stored); and `history_at` (the time of the newest row its
+  history was fetched to, from central; null: not yet).
 - `await satori.models()` → every model the neuron runs
   (docs/design/models.md), central's first, then Base's, then Nostr's:
   ```

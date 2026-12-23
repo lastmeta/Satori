@@ -144,12 +144,13 @@ test('Nostr: each _pred a relay took, merged per hour', async () => {
   expect(a.rows().filter((r) => r.kind === 'nostr').map((r) => [r.data.published, r.count])).toEqual([[2, 2], [1, 1]]);
 });
 
-test('history (only a run that loaded or failed; a central without the route is not news), wallet actions, errors', async () => {
+test('history (only a run that loaded a stream for the first time, or failed; a top-up and a central without the route are not news), wallet actions, errors', async () => {
   const a = make();
   await a.start();
-  await a.history({ at: T, streams: 83, rows: 83000, error: null });
-  await a.history({ at: T, streams: 0, rows: 0, error: 'central 404: Not Found', retryAt: T + 86400 });
-  await a.history({ at: T, streams: 3, rows: 30, left: 80, error: 'central unreachable: Failed to fetch' });
+  await a.history({ at: T, streams: 83, first: 83, rows: 83000, error: null });
+  await a.history({ at: T, streams: 83, first: 0, rows: 913, error: null }); // what came since the last fetch, at every poll
+  await a.history({ at: T, streams: 0, first: 0, rows: 0, error: 'central 404: Not Found', retryAt: T + 86400 });
+  await a.history({ at: T, streams: 3, first: 3, rows: 30, left: 80, error: 'central unreachable: Failed to fetch' });
   await a.history(null);
   await a.wallet('stake', 'Staked with this app');
   await a.error('nostr', new Error('IO Error'));

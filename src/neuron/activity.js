@@ -109,9 +109,12 @@ export function createActivity({ db, now = () => Date.now() / 1000, onChange = (
       await add('central', good ? 'ok' : 'bad', data, { at: poll.at });
     }),
 
-    /** A history run (backfillHistory's result): one that loaded streams, or failed (not a central without the route). */
+    /**
+     * A history run (backfillHistory's result): one that loaded streams for the first time, or failed (not a central
+     * without the route). What came since a stream's last fetch, at every poll, is not news.
+     */
     history: safely(async (r) => {
-      if (r?.streams > 0 && !r.error) return void (await add('history', 'ok', { streams: r.streams, rows: r.rows }));
+      if (r?.first > 0 && !r.error) return void (await add('history', 'ok', { streams: r.first, rows: r.rows }));
       if (r?.error && !r.retryAt) await add('history', 'warn', { streams: r.streams ?? 0, rows: r.rows ?? 0, error: r.error });
     }),
 

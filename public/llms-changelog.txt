@@ -4,6 +4,13 @@ The history of what changed for agents and for people driving the page,
 newest first. The current reference is /llms.txt; read that first. An entry's
 "below" or "above" meant /llms.txt as it was then.
 
+## Changed 2026-12-23 (the Satori Service's history is kept whole)
+
+- A poll fetches each stream's history from where it was last fetched, so the hours the app was closed are filled in:
+  forecasts after a day away are no longer the latest value. In `streams()`, `history_at` is now the time of the newest
+  row the history was fetched to, not the time of the fetch. `status().central.history` has `first` (streams never
+  fetched before), and `needed` counts the streams waiting for a fetch.
+
 ## Changed 2026-12-23 (invite links)
 
 - Without a share sheet, Share (`share`) reads "Invite link copied" (was "Link copied"), and a line under the header

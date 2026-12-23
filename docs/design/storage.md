@@ -271,8 +271,8 @@ additive; a later build keeps `schema_min` current.
    updated_at)`, each central target's champion spec as JSON
    (`{companions: [uuid, …], lambda1, lambda2}`), its backtest score (null
    below 5 origins), the mutations proposed and the ones kept; and
-   `streams.history_at`, when central's history was fetched for the stream
-   (null: not yet, so every stream is fetched once after the update;
+   `streams.history_at`, how far central's history was fetched for the stream:
+   a row's time (null: not yet, so every stream is fetched after the update;
    [central.md](central.md#history-an-addition-beyond-lite)).
 7. **Own key format** (2026-10-16, a function): `meta.wallet_yaml`,
    `vault_yaml` and `nostr_yaml` (Docker's texts) become one record,

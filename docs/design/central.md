@@ -11,7 +11,7 @@ at `:65`).
 ```
 page load ─▶ register (alias-pubkey, the wallet's link)         once per start
          └─▶ schedule: first poll at once (a stored time still ahead is kept), then every 11 h
-poll ─▶ GET observations/batch ─▶ store (insert or ignore) ─▶ history for new streams ─▶ forecast streams not predicted yet
+poll ─▶ GET observations/batch ─▶ store (insert or ignore) ─▶ history ─▶ forecast streams not predicted yet
      ─▶ queue {value: t2, t1_value: t1, observed_at, hash} ─▶ login (alias) ─▶ POST predictions/batch
 ```
 
@@ -79,17 +79,29 @@ rows. Central is adding `GET /api/v1/observations/history` (2026-10-15):
 exclusive), answering `[{id, stream_uuid, observed_at, value, ts}]` oldest to
 newest. `src/neuron/history.js`:
 
-- **Which streams**: those with `streams.history_at` null: a stream first seen
-  in a poll, and on load every stream that has never been fetched (all of
-  them, the first time a neuron runs this version). Once per stream per
-  central; another central (Settings) fetches again.
+- **Which streams**: those never fetched (`streams.history_at` null: a stream
+  first seen in a poll; all of them after another central is chosen in
+  Settings), and those with a newest row over an hour past `history_at`.
+  `history_at` is the newest row the stream had when its fetch was stored (the
+  fetch's own newest, if a poll stored a newer one meanwhile): central's time
+  against central's time, no device clock. So the hours a closed app missed,
+  and those between two 11 h polls, are fetched by the next poll. Without
+  them every series' first lag is 0 after a day away (engine.md: a lag over
+  24 h old), so every forecast is the latest value, the chart has a hole and
+  the older forecasts are never scored. It costs one call per stream with new
+  rows, at each poll (about 100), each some 11 rows. A database from before
+  holds the device's clock in `history_at`: its next fetch starts at the
+  newest stored row at or before it.
 - **When**: on load (in the background), and in each poll right after its
   rows are stored, before the forecasts, so the first poll of a new neuron
   already forecasts from history. One run at a time; a call during a run
   gets one more run after it.
-- **The call**: `limit=1000&since=<now − 1,000 h>`. Central observes hourly
-  (`central/scheduler.py:76`), so that is the last ~41 days whether the route
-  counts `limit` from `since` forward or back from now. At most 8 calls at a
+- **The call**: `limit=1000&since=…`. A stream never fetched: now − 1,000 h.
+  Central observes hourly (`central/scheduler.py:76`), so that is the last ~41
+  days. A stream fetched before: the newest stored row at or before
+  `history_at`, at most 1,000 h before its newest row. Past `limit` rows the
+  route keeps the newest (`central/src/main.py`, `observations_history_get`),
+  so a fetch always ends with the newest hours. At most 8 calls at a
   time: a call takes about 0.3 s on central2, so about 25 calls a second,
   under central's nginx limit (50 r/s per address, burst 100,
   `central/nginx.conf`). It was 4.
@@ -108,8 +120,9 @@ newest. `src/neuron/history.js`:
 - **Failures** never break the poll. A stream central doesn't know (404
   `Stream not found: <uuid>`, a stream deleted on central or a malformed
   uuid; `central` bc043d2) is done with no rows, and the others go on. Any
-  other failure stops the run; the streams not fetched wait for the next run
-  (the next poll or load). A **404 with any other detail** (FastAPI's `Not
+  other failure stops the run; the streams not fetched are not marked and wait
+  for the next run (the next poll or load); until then a forecast after a day
+  away is the latest value. A **404 with any other detail** (FastAPI's `Not
   Found`) means the route is missing on this central: it is quiet (no
   warning) and remembered for a day (`meta.central_history.retryAt`), then
   asked again. (Before, one deleted stream failed first every day and held
@@ -117,7 +130,9 @@ newest. `src/neuron/history.js`:
 - **Shown**: the Streams tab's Satori Service card has, under its Details, a History line ("Oct 16, 09:30 · 83
   streams, 81,234 rows", or "Not on this central (central 404: Not Found);
   next try …"); `status().central.history` = the last run `{at, url, streams,
-  rows, left, error, retryAt}` and `needed` (streams with no history yet).
+  first, rows, left, error, retryAt}` (`first`: of `streams`, those never
+  fetched before; only such a run, or a failed one, is in Home's activity) and
+  `needed` (streams waiting for a fetch).
 
 ## Login signature
 

@@ -7,7 +7,7 @@
 //   await db.centralHistories() → Map(uuid → [{ts, value}]) / db.histories(uuids) / db.specs() / db.saveSpecs(map, at)
 //   await db.saveFits(list, at) → how many: the training pass's scores (src/neuron/train.js)
 //   await db.setRetrain(uuid, value) / db.saveRetrained(row, at) → how many: Retrain's request and result (src/neuron/retrain.js)
-//   await db.needHistory() → uuids / db.addHistories([{uuid, rows}], at) → rows added (older than the newest polled only)
+//   await db.needHistory() → [{uuid, since, newest}] / db.addHistories([{uuid, rows}], at) → rows added (older than the newest polled only)
 //   await db.unpredicted() → uuids whose latest observation has no prediction made from it
 //   await db.addPredictions(list) → ids / db.pending() / db.pendingCount() / db.markSent(ids, at) / db.dropPending(before)
 //   await db.resetCentral()                  // the central URL changed
@@ -28,6 +28,8 @@ import { DEFAULT_CADENCE_S } from '../window.js';
 
 /** How far ahead of its arrival an observation's timestamp may be: max(its stream's cadence, this) s (docs/design/nostr.md#data-growth). */
 export const AHEAD_S = 300;
+/** A central stream whose newest row is more than this past what its history was last fetched to has a hole: fetched again. */
+export const HISTORY_STALE_S = 3600;
 
 const plain = (v) => (typeof v === 'bigint' ? Number(v) : v);
 /**
@@ -253,12 +255,22 @@ export async function openDb(conn, closeDb = async () => conn.close()) {
       for (let i = 0; i < t.numRows; i++) out.get(u[i]).push({ ts: ts[i], value: values[i] });
       return out;
     }),
-    /** Central streams whose history has not been fetched yet. */
-    needHistory: inOrder(async () => (await rows('SELECT uuid FROM streams WHERE history_at IS NULL ORDER BY uuid')).map((r) => r.uuid)),
+    /**
+     * Central streams whose history to fetch: never fetched (history_at null), or with a newest row over HISTORY_STALE_S
+     * past history_at. since: the newest stored row at or before history_at (null: none), where it is whole to; not
+     * history_at itself, which a database from before holds as the device's clock. newest: its newest row's time.
+     */
+    needHistory: inOrder(() => rows(`SELECT s.uuid, max(o.ts) FILTER (WHERE o.ts <= s.history_at) AS since, max(o.ts) AS newest
+      FROM streams s LEFT JOIN observations o ON o.stream_uuid = s.uuid
+      GROUP BY s.uuid, s.history_at
+      HAVING s.history_at IS NULL OR max(o.ts) > s.history_at + ${HISTORY_STALE_S}
+      ORDER BY s.uuid`)),
     /**
      * Streams' history from central, [{ uuid, rows: [{ts, value}] }], in one commit (each commit is a checkpoint:
      * storage.md): for each, insert or ignore the rows older than its newest stored (polled) one, so a backfill
-     * never pre-empts a poll's new row; mark them fetched. → how many rows were added
+     * never pre-empts a poll's new row; mark them fetched: history_at = the stream's newest row then, or the fetch's
+     * newest if older (a row stored meanwhile is past what was fetched). Central's time; `at`, the clock, only for a
+     * stream with no rows, so one central does not know is not asked again. → how many rows were added
      */
     addHistories: inOrder(async (list, at) => {
       if (!list.length) return 0;
@@ -276,7 +288,12 @@ export async function openDb(conn, closeDb = async () => conn.close()) {
           part.map(({ rows: xs }) => nums(xs.map((o) => o.ts))).join(','), part.map(({ rows: xs }) => nums(xs.map((o) => o.value))).join(','));
           added += Number(Count);
         }
-        await run(`UPDATE streams SET history_at = ? WHERE uuid IN (SELECT ${TXT('c0')} FROM ${rowsOf(1)})`, at, texts(list.map((x) => x.uuid)));
+        const newest = list.map((x) => (x.rows.length ? x.rows.reduce((m, o) => Math.max(m, o.ts), -Infinity) : null));
+        await run(`UPDATE streams SET history_at = x.t FROM (SELECT f.u,
+              CASE WHEN max(o.ts) IS NULL THEN ? WHEN f.newest < max(o.ts) THEN f.newest ELSE max(o.ts) END AS t
+            FROM (SELECT ${TXT('c0')} AS u, ${NUM('c1', 'BIGINT')} AS newest FROM ${rowsOf(2)}) f
+            LEFT JOIN observations o ON o.stream_uuid = f.u GROUP BY f.u, f.newest) x
+          WHERE streams.uuid = x.u`, at, texts(list.map((x) => x.uuid)), nums(newest));
         await run('COMMIT');
       } catch (err) {
         await run('ROLLBACK');

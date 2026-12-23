@@ -1,6 +1,6 @@
 // The neuron's flow, as Satori Lite runs it (docs/design/central.md):
 //   page load → register with central, then poll at once (a stored time still ahead is kept), then every 11 h:
-//   poll ─▶ store (insert or ignore) ─▶ history for new streams ─▶ forecast each stream whose latest observation has no
+//   poll ─▶ store (insert or ignore) ─▶ history ─▶ forecast each stream whose latest observation has no
 //   prediction yet (a new row, or one an interrupted cycle stored) ─▶ send everything pending
 // The forecasts: each target's own bvar spec, evolved after each poll (docs/design/engine.md).
 import { normalizeObservation, predictionItem } from '../central/index.js';
@@ -96,7 +96,7 @@ async function pollAndSubmit({ db, central, engine, now, at, seed, backfill, rep
   }
   const rows = batch.map(normalizeObservation).filter(Boolean);
   const fresh = await db.addObservations(rows);
-  await backfill({ onProgress: (done, total) => report('history', done, total) }); // a stream first seen gets its past now (never throws; its rows are never new)
+  await backfill({ onProgress: (done, total) => report('history', done, total) }); // a stream first seen gets its past now, one with a hole the hours missed (never throws; its rows are never new)
   const poll = { at, streams: rows.length, new: fresh.length, predicted: 0 };
   // each stream in the batch whose latest observation has no prediction yet: a new row, or one a cycle cut off
   // (a reload, a local failure) stored and never forecast

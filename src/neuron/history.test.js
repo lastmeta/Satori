@@ -1,7 +1,10 @@
 // Central's history (docs/design/central.md#history-an-addition-beyond-lite):
 // the backfill against a mocked fetch through the real client.
 import { beforeEach, describe, expect, test, vi } from 'vitest';
-import { memoryDb } from '../../test/memory-db.js';
+import { memoryConn, memoryDb } from '../../test/memory-db.js';
+import { openDb } from '../db/index.js';
+import { modelDetail } from './models.js';
+import { chartOf } from '../ui/drill.js';
 import { createCentral } from '../central/index.js';
 import { backfillHistory, HISTORY_LIMIT, HISTORY_SPAN_S, HISTORY_CONCURRENCY, HISTORY_RETRY_S, HISTORY_BATCH } from './history.js';
 import { cycle } from './index.js';
@@ -26,7 +29,7 @@ function fakeCentral({ history = () => json(404, { detail: 'Not Found' }), delay
       f.maxInFlight = Math.max(f.maxInFlight, f.inFlight);
       await new Promise((r) => setTimeout(r, delayMs));
       f.inFlight--;
-      const r = history(u.searchParams.get('stream_uuid'));
+      const r = history(u.searchParams.get('stream_uuid'), u.searchParams);
       return r instanceof Response ? r : json(200, r);
     }
     if (u.pathname === '/api/v1/observations/batch') return json(200, f.batch);
@@ -53,20 +56,26 @@ beforeEach(async () => {
 const polled = (uuids, at = T) => db.addObservations(uuids.map((u) => ({ stream_uuid: u, name: u, meta: null, ts: at, value: 100 })));
 
 describe('backfillHistory', () => {
-  test('200: up to 1,000 rows per stream since 1,000 h ago, normalized as poll rows, stored older than the newest polled row; once per stream', async () => {
+  test('200: up to 1,000 rows per stream since 1,000 h ago, normalized as poll rows, stored older than the newest polled row; a stream again only once a newer row is over an hour past it', async () => {
     await polled(['u-a', 'u-b']);
     const f = fakeCentral({ history: (u) => [row(u, T - 7200.9, 98), row(u, T - 3600, 99, { observed_at: null, ts: new Date((T - 3600) * 1000).toISOString().slice(0, -1) }), row(u, T, 1), row(u, T + 60, 101)] });
     const r = await backfillHistory({ db, central: f.central, now });
     expect(f.calls).toEqual(['u-a', 'u-b'].map((u) => ({ stream_uuid: u, limit: String(HISTORY_LIMIT), since: String(T - HISTORY_SPAN_S) })));
-    expect(r).toEqual({ at: T + 0.5, url: BASE, streams: 2, rows: 4, left: 0, error: null, retryAt: null });
+    expect(r).toEqual({ at: T + 0.5, url: BASE, streams: 2, first: 2, rows: 4, left: 0, error: null, retryAt: null });
     expect(await db.get('central_history')).toEqual(r);
     expect(await db.history('u-a')).toEqual([{ ts: T - 7201, value: 98 }, { ts: T - 3600, value: 99 }, { ts: T, value: 100 }]);
     expect(await db.needHistory()).toEqual([]);
     await backfillHistory({ db, central: f.central, now });
-    expect(f.calls).toHaveLength(2); // once per stream
+    expect(f.calls).toHaveLength(2); // nothing newer: not asked again
     await polled(['u-c'], T + 3600); // a stream first seen later
     await backfillHistory({ db, central: f.central, now });
     expect(f.calls.map((c) => c.stream_uuid)).toEqual(['u-a', 'u-b', 'u-c']);
+    await polled(['u-a'], T + 3600); // exactly an hour past what is stored: the rhythm of central's own rows, not a hole
+    await backfillHistory({ db, central: f.central, now });
+    expect(f.calls).toHaveLength(3);
+    await polled(['u-a'], T + 3601);
+    expect(await backfillHistory({ db, central: f.central, now })).toMatchObject({ streams: 1, first: 0 });
+    expect(f.calls[3]).toMatchObject({ stream_uuid: 'u-a', since: String(T) }); // from where its last fetch left it whole
   });
 
   test(`at most ${HISTORY_CONCURRENCY} calls at a time`, async () => {
@@ -116,7 +125,7 @@ describe('backfillHistory', () => {
     const f = fakeCentral();
     const warn = vi.spyOn(console, 'warn');
     const r = await backfillHistory({ db, central: f.central, now });
-    expect(r).toEqual({ at: T + 0.5, url: BASE, streams: 0, rows: 0, left: 9, error: 'Satori Service 404: Not Found', retryAt: T + 0.5 + HISTORY_RETRY_S });
+    expect(r).toEqual({ at: T + 0.5, url: BASE, streams: 0, first: 0, rows: 0, left: 9, error: 'Satori Service 404: Not Found', retryAt: T + 0.5 + HISTORY_RETRY_S });
     expect(f.calls.length).toBe(HISTORY_CONCURRENCY); // the first ones in flight, nothing after
     expect(warn).not.toHaveBeenCalled();
     clock += HISTORY_RETRY_S - 10;
@@ -155,7 +164,7 @@ describe('backfillHistory', () => {
     expect(r).toMatchObject({ streams: 2, rows: 2, left: 1, error: 'Satori Service 500: boom', retryAt: null });
     expect(await db.history('u-a')).toEqual([{ ts: T - 3600, value: 7 }, { ts: T, value: 100 }]);
     expect(await db.history('u-z')).toEqual([]);
-    expect(await db.needHistory()).toEqual(['u-b']);
+    expect(await db.needHistory()).toEqual([{ uuid: 'u-b', since: null, newest: T }]);
     const ok = fakeCentral({ history: (u) => [row(u, T - 3600, 7)] });
     expect(await backfillHistory({ db, central: ok.central, now })).toMatchObject({ streams: 1, left: 0, error: null });
   });
@@ -164,7 +173,7 @@ describe('backfillHistory', () => {
     await polled(['u-a']);
     const f = fakeCentral({ history: () => json(200, { detail: 'odd' }) });
     expect(await backfillHistory({ db, central: f.central, now })).toMatchObject({ streams: 0, error: 'the Satori Service sent no list of observations' });
-    expect(await db.needHistory()).toEqual(['u-a']);
+    expect(await db.needHistory()).toEqual([{ uuid: 'u-a', since: null, newest: T }]);
   });
 
   test('never throws (a database failure is logged and returned)', async () => {
@@ -191,7 +200,8 @@ describe('in the cycle', () => {
     f.batch = [entry('u-a', 'a', T + 7200, 999)];
     clock += 7200;
     expect((await cycle({ db, central: f.central, now, seed: 'id' })).poll).toMatchObject({ new: 1, predicted: 1 });
-    expect(f.calls.map((c) => c.stream_uuid)).toEqual(['u-a', 'u-old']); // once per stream
+    // u-a again from where it was whole (its new row is 2 h past it); u-old has nothing newer: not asked again
+    expect(f.calls.map((c) => [c.stream_uuid, c.since])).toEqual([['u-a', String(T - HISTORY_SPAN_S)], ['u-old', String(T - HISTORY_SPAN_S)], ['u-a', String(T)]]);
   });
 
   test('a history route that 404s never breaks the poll', async () => {
@@ -201,5 +211,165 @@ describe('in the cycle', () => {
     expect(r.poll).toMatchObject({ new: 1, predicted: 1 });
     expect(r.submit).toMatchObject({ successful: 1 });
     expect(await db.get('central_history')).toMatchObject({ error: 'Satori Service 404: Not Found', retryAt: T + 0.5 + HISTORY_RETRY_S });
+  });
+});
+
+const H = 3600;
+const wave = (i, t) => 100 + i * 3 + 10 * Math.sin((t - T) / (19 * H) + i) + 2 * Math.sin((t - T) / (5 * H));
+
+/**
+ * A central whose streams have a row every hour from T - 400 h, as of `clock`: the batch each one's latest, the history
+ * as central's route (the newest `limit` observed after `since`, oldest first: central/src/main.py
+ * observations_history_get). poll(t): the app open at t. since(): what each history call asked from, since the last ask.
+ * down: the history route fails while the batch answers.
+ */
+function hourly(uuids = ['u-a', 'u-b', 'u-c', 'u-d']) {
+  const at = (t) => T + Math.floor((t - T) / H) * H; // the newest row's time at t
+  const f = fakeCentral({ history: (u, q) => {
+    if (f.down) return json(500, { detail: 'boom' });
+    const rows = [];
+    for (let t = Math.max(T - 400 * H, at(Number(q.get('since'))) + H); t <= clock; t += H) rows.push(row(u, t, wave(uuids.indexOf(u), t)));
+    return rows.slice(-Number(q.get('limit')));
+  } });
+  f.poll = (t, o) => {
+    clock = t + 0.5;
+    f.batch = uuids.map((u, i) => entry(u, u, at(t), wave(i, at(t))));
+    return cycle({ db, central: f.central, now, seed: 'id', ...o });
+  };
+  f.since = () => f.calls.splice(0).map((c) => Number(c.since));
+  return f;
+}
+const flat = async () => (await db.streams()).map((r) => r.t2 === r.obs_value);
+const historyAt = async () => (await db.streams()).map((r) => r.history_at);
+/** The hours stored after `from`, up to `to`, with none missing? */
+const whole = async (from, to) => {
+  const ts = (await db.history('u-a')).map((r) => r.ts).filter((t) => t > from && t <= to);
+  expect(ts).toEqual(Array.from({ length: (to - from) / H }, (_, k) => from + (k + 1) * H));
+};
+/** The drill-in's history line: how many pieces it is drawn in (a lone point is its own, and draws nothing). */
+const pieces = async () => {
+  const d = await modelDetail({ db, id: 'u-a', streams: await db.streams() });
+  return chartOf(d.outputs[0]).line.split('M').filter(Boolean).length;
+};
+
+describe('an app that was closed, and one left open', () => {
+  test('back after three days: the hours away are stored, and no forecast is just the latest value', async () => {
+    const f = hourly();
+    await f.poll(T);
+    f.since();
+    await f.poll(T + 72 * H);
+    expect(f.since()).toEqual([T, T, T, T]);
+    await whole(T - 100 * H, T + 72 * H);
+    expect(await flat()).toEqual([false, false, false, false]);
+    expect(await historyAt()).toEqual(Array(4).fill(T + 72 * H)); // central's time, the newest row's: no device clock
+  });
+
+  test('the forecast made before leaving is scored, and the chart has no hole', async () => {
+    const f = hourly();
+    await f.poll(T);
+    await f.poll(T + 72 * H);
+    const d = await modelDetail({ db, id: 'u-a', streams: await db.streams() });
+    expect(d.outputs[0].outcomes.map((o) => o.ts)).toEqual([T + 25 * H]); // the first row once it was due
+    expect(await pieces()).toBe(1);
+  });
+
+  test('left open, polling every 11 h: one unbroken chart line', async () => {
+    const f = hourly();
+    for (const h of [0, 11, 22, 33]) await f.poll(T + h * H);
+    await whole(T - 100 * H, T + 33 * H);
+    expect(await pieces()).toBe(1);
+  });
+
+  test.each([['a right clock', 40], ['a clock 5 h fast', 5 * H]])(
+    'a database from before (history_at: the device\'s clock when it fetched; %s) is healed by its next poll, and the gap is asked for once', async (_, skew) => {
+      const conn = await memoryConn();
+      db = await openDb(conn);
+      const f = hourly();
+      await f.poll(T);
+      await conn.query(`UPDATE streams SET history_at = ${T + skew}`);
+      f.since();
+      clock = T + 72 * H + 0.5;
+      await backfillHistory({ db, central: f.central, now }); // the load, before the poll: nothing newer is stored yet
+      expect(f.since()).toEqual([]);
+      await f.poll(T + 72 * H);
+      expect(f.since()).toEqual([T, T, T, T]); // from its newest row at that fetch, not from the clock then
+      await whole(T - 100 * H, T + 72 * H);
+      await backfillHistory({ db, central: f.central, now });
+      expect(f.since()).toEqual([]);
+    });
+
+  test('a database the old app left with a hole (closed, then polled before the update) is healed at its next load', async () => {
+    const conn = await memoryConn();
+    db = await openDb(conn);
+    const f = hourly();
+    await f.poll(T);
+    await f.poll(T + 72 * H, { backfill: () => {} }); // the old app's return: the poll's row, and no history
+    await conn.query(`UPDATE streams SET history_at = ${T + 40}`);
+    f.since();
+    await backfillHistory({ db, central: f.central, now });
+    expect(f.since()).toEqual([T, T, T, T]);
+    await whole(T - 100 * H, T + 72 * H);
+    await backfillHistory({ db, central: f.central, now });
+    expect(f.since()).toEqual([]);
+    await f.poll(T + 83 * H);
+    expect(f.since()).toEqual(Array(4).fill(T + 72 * H)); // the rhythm's own, never the hole again
+  });
+
+  test('back after 60 days: a new app\'s fetch and no more, ending with the newest hours', async () => {
+    const f = hourly();
+    await f.poll(T);
+    f.since();
+    const back = T + 60 * 24 * H;
+    await f.poll(back);
+    expect(f.since()).toEqual(Array(4).fill(back - HISTORY_SPAN_S)); // what a new app asks then
+    const ts = (await db.history('u-a')).map((r) => r.ts).filter((t) => t > T);
+    expect(ts).toEqual(Array.from({ length: HISTORY_LIMIT }, (_, k) => back - (HISTORY_LIMIT - 1 - k) * H));
+    expect(await flat()).toEqual([false, false, false, false]);
+  });
+
+  test('a device clock weeks fast asks for the same hours: what is fetched again is bounded by the newest row, not the clock', async () => {
+    const f = hourly(['u-a']);
+    await f.poll(T);
+    await db.addObservations([{ stream_uuid: 'u-a', name: 'u-a', meta: null, ts: T + 72 * H, value: wave(0, T + 72 * H) }]);
+    clock = T + 72 * H + 0.5;
+    f.since();
+    await backfillHistory({ db, central: f.central, now: () => clock + HISTORY_SPAN_S });
+    expect(f.since()).toEqual([T]);
+    await whole(T - 100 * H, T + 72 * H);
+  });
+
+  test('the history fails while the batch answers: flat as for any closed tab, nothing marked fetched, the next poll fetches it', async () => {
+    const f = hourly();
+    await f.poll(T);
+    const was = await historyAt();
+    f.down = true;
+    const r = await f.poll(T + 72 * H);
+    expect(r.poll).toMatchObject({ new: 4, predicted: 4 });
+    expect(r.poll.error).toBeUndefined();
+    expect(await flat()).toEqual([true, true, true, true]);
+    expect(await historyAt()).toEqual(was);
+    expect(await db.needHistory()).toHaveLength(4);
+    expect(await db.get('central_history')).toMatchObject({ streams: 0, left: 4, error: 'Satori Service 500: boom', retryAt: null });
+    f.down = false;
+    f.since();
+    await f.poll(T + 83 * H);
+    expect(f.since()).toEqual([T, T, T, T]);
+    await whole(T - 100 * H, T + 83 * H);
+    expect(await flat()).toEqual([false, false, false, false]);
+  });
+
+  test('a newer row stored between a stream\'s fetch and its write does not mark the hours between as fetched', async () => {
+    const f = hourly(['u-a']);
+    await f.poll(T);
+    const polledRow = (t) => db.addObservations([{ stream_uuid: 'u-a', name: 'u-a', meta: null, ts: t, value: wave(0, t) }]);
+    await polledRow(T + 20 * H);
+    clock = T + 20 * H + 0.5;
+    const slept = { ...db, addHistories: async (...a) => { await polledRow(T + 50 * H); return db.addHistories(...a); } }; // the device slept in between
+    await backfillHistory({ db: slept, central: f.central, now });
+    clock = T + 50 * H + 0.5;
+    f.since();
+    await backfillHistory({ db, central: f.central, now });
+    expect(f.since()).toEqual([T + 20 * H]);
+    await whole(T - 100 * H, T + 50 * H);
   });
 });

@@ -310,7 +310,7 @@ async function registerWith(c) {
 }
 
 /**
- * Central's history for the streams that have none (src/neuron/history.js): at
+ * Central's history for the streams that need it (src/neuron/history.js): at
  * load and in each poll, one run at a time (a call during a run gets one more
  * run after it). Never throws. The screen is read again by the caller (the
  * cycle does at its end), not here: the poll waits for this.
@@ -438,7 +438,7 @@ async function startNeuron() {
   // register, as Lite does, then the schedule: a new neuron or a due poll polls at once, a time still ahead is kept
   registerWith(c).catch((err) => console.error('[satori] register', err))
     .then(() => poller.start()).catch((err) => console.error('[satori] poll schedule', err)).finally(() => signIn?.end());
-  backfill().then(refresh).catch((err) => console.error('[satori] history', err)); // streams with no history yet get it now, not at the first poll
+  backfill().then(refresh).catch((err) => console.error('[satori] history', err)); // streams still needing history get it now, not at the first poll
   nostr.start().catch((err) => console.error('[satori] nostr start', err));
   base.start();
   startReminder().catch((err) => console.warn('[satori] reminder', err));

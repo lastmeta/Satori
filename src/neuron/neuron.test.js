@@ -624,7 +624,7 @@ test('centralStatus: the URL, the register result, the last poll and submission,
   const registration = { at: T, ok: true, peer_id: 7 };
   expect(await centralStatus({ db, central, registration, poller: { next: T + 60, running: false, failures: 0 } })).toEqual({
     url: 'https://central2.example', registration, lastPoll: r.poll, nextPoll: T + 60, polling: false, failures: 0, lastSubmit: r.submit, pending: 1, paused: false,
-    history: { at: clock, url: 'https://central2.example', streams: 0, rows: 0, left: 1, error: 'Satori Service 404: Not Found',
+    history: { at: clock, url: 'https://central2.example', streams: 0, first: 0, rows: 0, left: 1, error: 'Satori Service 404: Not Found',
       retryAt: clock + 86_400, needed: 1 },
   });
   expect(await centralStatus({ db })).toMatchObject({ url: null, nextPoll: null, polling: false });
