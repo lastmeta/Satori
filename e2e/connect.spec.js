@@ -257,6 +257,27 @@ async function deviceSays(page, [storage, runs, reminder]) {
   await expect(card.locator('[data-test=runs-while-open]')).toHaveText(runs);
   await expect(card.locator('[data-test=reminder-text]')).toHaveText(reminder);
 }
+/** A second wallet added and a third left not set up; Remove asked of the connected one, then of the third: what the page asks. */
+async function removalSays(page, address, said) {
+  const reloading = async (fn) => {
+    const next = page.waitForEvent('load', { timeout: LOAD_TIMEOUT });
+    await fn();
+    await next;
+    await loaded(page);
+  };
+  await reloading(() => page.evaluate(() => window.satori.addWallet()));
+  await page.evaluate(() => window.satori.setup({ passphrase: 'a long test passphrase' }));
+  await reloading(() => page.evaluate(() => window.satori.addWallet()));
+  await reloading(() => page.locator('[data-test=wallet-back]').nth(1).click()); // back to the second: the third is left unfinished
+  await page.evaluate(() => { location.hash = '#wallet'; });
+  const rows = page.locator('[data-test=wallet-row]');
+  const asks = page.locator('[data-test=wallet-remove-confirm] p');
+  await rows.nth(0).locator('[data-test=wallet-remove]').click();
+  await expect(asks).toHaveText(`Remove ${address.slice(0, 6)}…${address.slice(-4)}? It leaves this list${said}`, { timeout: 30_000 }); // its file is read first
+  await expect(page.locator('[data-test=wallet-remove-pass]')).toBeHidden();
+  await rows.nth(2).locator('[data-test=wallet-remove]').click();
+  await expect(asks).toHaveText('Remove this wallet? It leaves this list: this app holds no keys for it.', { timeout: 30_000 });
+}
 const setupError = (page) => page.locator('[data-test=connect-step] [role=alert]');
 const connectGo = (page) => page.getByRole('button', { name: 'Connect Satori GO' }).click();
 const screen = (page) => page.evaluate(() => document.body.dataset.screen);
@@ -319,10 +340,11 @@ test('the Satori phone app: the keys asked of it at Connect come back with the w
   const back = await status(page);
   expect([back.alias, back.wallet, back.keysFrom]).toEqual([alias, app.address, 'wallet']);
   expect((await page.evaluate(() => window.satori.nostr())).pubkey).toBe(nostrPubkey(pair.nostr));
+  await removalSays(page, app.address, ', and connecting it again brings back its alias and Nostr keys. Its file stays set aside on this phone, never deleted.');
 });
 
 test('a Satori GO that does not know the ask (the extension, an older app): random keys, and its card asks for the saved ones', async ({ context, page }) => {
-  test.setTimeout(180_000);
+  test.setTimeout(240_000);
   const { rpc } = fakeSatori({ round: ROUND, hour: 9 });
   await stubCentral(context, { rpc });
   const app = fakeWallet({ key: `0x${'6b'.repeat(32)}`, transport: rpc.transport });
@@ -343,4 +365,10 @@ test('a Satori GO that does not know the ask (the extension, an older app): rand
   await dropDeviceKey(page);
   expect(await openApp(page)).toBe('fatal');
   await expect(page.locator('[data-test=key-gone]')).toHaveText('Connect the wallet again, then put back the alias and Nostr keys you saved (Settings › Restore keys). The keys this browser could not open are kept.');
+  await page.getByRole('button', { name: 'Import the wallet again' }).click();
+  await page.locator('[data-test=connect-wallet]').click();
+  await connectGo(page);
+  await expect.poll(() => screen(page), { timeout: LOAD_TIMEOUT }).toBe('home');
+  expect((await status(page)).keysFrom).toBe('random');
+  await removalSays(page, app.address, ', and connecting it again does not bring back its alias and Nostr keys. To keep them, with any ETH on the alias, save them first (switch to it, then Settings › Backup); Settings › Restore keys puts them back. Its file stays set aside in this browser, never deleted.');
 });
