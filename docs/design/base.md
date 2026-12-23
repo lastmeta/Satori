@@ -180,8 +180,9 @@ registers it, as part of Stake.
 - **Capture.** `?ref=<0x address>` on any URL of the app is kept in `meta`
   (`referrer`), checked as an address; the newest link wins. Nothing is sent on
   the visit, no transaction; Set up's card says who invited, under what Satori
-  is (`setup-invited`: "You were invited by 0xabab…abab. When you earn, they
-  earn a 5% bonus, and it costs you nothing."), and no other screen does.
+  is (`setup-invited`: "You were invited by 0xabab…abab. When the Satori
+  contract pays you, they earn a 5% bonus, and it costs you nothing."), and no
+  other screen does.
 - **Register.** [Stake](#stake-with-this-neuron-unlock) sends
   `setReferral(referrer)` from the wallet when `referral(wallet)` is zero, then
   forgets the held referrer; when the wallet already has a referral (set once,

@@ -283,7 +283,7 @@ export function delegationText(v) {
 export const REFERRAL_PCT = 5;
 
 /** What an invite link earns whoever shares it: said after Share copies it, and on the Referral card. */
-export const INVITE_EARNS = `Whoever opens it and stakes with their own app becomes your referral: you earn ${REFERRAL_PCT}% of the rewards they earn, and it costs them nothing.`;
+export const INVITE_EARNS = `Whoever opens it and stakes with their own app becomes your referral: you earn ${REFERRAL_PCT}% of what the Satori contract pays them, and it costs them nothing.`;
 
 /** Who invited this wallet: registered on the contract, held until Stake, or no one. */
 export function referralText(b) {
@@ -293,10 +293,10 @@ export function referralText(b) {
 }
 
 /** What Stake also does when an invite is held, said before it does it. */
-export const referralNote = (ref) => `Invited by ${ref}. Staking, or your first prediction in the Game tab, registers them as your referral, once and for good: ${REFERRAL_PCT}% of the rewards your wallet earns goes to them instead of to the project, and you earn the same either way.`;
+export const referralNote = (ref) => `Invited by ${ref}. Staking, or your first prediction in the Game tab, registers them as your referral, once and for good: ${REFERRAL_PCT}% of the rewards the Satori contract pays your wallet goes to them instead of to the project, and you earn the same either way.`;
 
 /** Set up's line when the app was opened from an invite link (`ref`): who invited, and what that means for them. */
-export const invitedNote = (ref) => `You were invited by ${shortHash(ref)}. When you earn, they earn a ${REFERRAL_PCT}% bonus, and it costs you nothing.`;
+export const invitedNote = (ref) => `You were invited by ${shortHash(ref)}. When the Satori contract pays you, they earn a ${REFERRAL_PCT}% bonus, and it costs you nothing.`;
 
 /** The alias's gas: its ETH and about how many daily batches it pays for. */
 export function gasText(id) {

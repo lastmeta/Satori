@@ -319,7 +319,7 @@ test('Referral: registered, held until Stake, or none; the note says what Stake 
   expect(referralText({ wallet: { referral: R }, pendingReferrer: '0x' + 'cd'.repeat(20) })).toBe(shortHash(R)); // set once: the held one is moot
   expect(referralText({ wallet: { referral: null }, pendingReferrer: R })).toBe(`Invited by ${shortHash(R)}, registered when you stake`);
   expect(referralText({ wallet: { referral: null }, pendingReferrer: null })).toBe('None');
-  expect(referralNote('0xabab…abab')).toBe('Invited by 0xabab…abab. Staking, or your first prediction in the Game tab, registers them as your referral, once and for good: 5% of the rewards your wallet earns goes to them instead of to the project, and you earn the same either way.');
+  expect(referralNote('0xabab…abab')).toBe('Invited by 0xabab…abab. Staking, or your first prediction in the Game tab, registers them as your referral, once and for good: 5% of the rewards the Satori contract pays your wallet goes to them instead of to the project, and you earn the same either way.');
   expect(stepText('setReferral(referrer)')).toBe('Wallet: registers who invited you');
 });
 
@@ -376,9 +376,9 @@ test('countsFresh: the card\'s counts are those of the search in the box, not th
 });
 
 test('what an invite link earns: one sentence, said by Share and by the Referral card', () => {
-  expect(INVITE_EARNS).toBe('Whoever opens it and stakes with their own app becomes your referral: you earn 5% of the rewards they earn, and it costs them nothing.');
+  expect(INVITE_EARNS).toBe('Whoever opens it and stakes with their own app becomes your referral: you earn 5% of what the Satori contract pays them, and it costs them nothing.');
 });
 
 test('invitedNote: who invited, the address short, and what it costs', () => {
-  expect(invitedNote(`0x${'ab'.repeat(20)}`)).toBe('You were invited by 0xabab…abab. When you earn, they earn a 5% bonus, and it costs you nothing.');
+  expect(invitedNote(`0x${'ab'.repeat(20)}`)).toBe('You were invited by 0xabab…abab. When the Satori contract pays you, they earn a 5% bonus, and it costs you nothing.');
 });

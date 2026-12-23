@@ -11,7 +11,7 @@ import { stubCentral } from './stub.js';
 const PASS = 'correct horse battery';
 const ROUND = 20741;
 const REFERRER = '0x' + 'ab'.repeat(20);
-const INVITED = 'You were invited by 0xabab…abab. When you earn, they earn a 5% bonus, and it costs you nothing.';
+const INVITED = 'You were invited by 0xabab…abab. When the Satori contract pays you, they earn a 5% bonus, and it costs you nothing.';
 
 const fact = (page, name) => page.locator(`[data-test=base-${name}]`);
 const go = (page, tab) => page.evaluate((t) => window.satori.go(t), tab);
