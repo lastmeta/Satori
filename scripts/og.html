@@ -1,0 +1,24 @@
+<!--
+  public/og.png, the picture a chat shows for the app's link (index.html og:image). Make it again, from the repo's root:
+    npx playwright screenshot --channel chrome --viewport-size=1200,630 scripts/og.html public/og.png
+  Its colours and faces are the app's own (src/style.css, public/fonts, public/icon-512.png).
+-->
+<!doctype html>
+<meta charset="utf-8">
+<link rel="stylesheet" href="../src/style.css">
+<style>
+  /* style.css names the fonts from the server's root, which a file has not: the same two files from here */
+  @font-face { font-family: "Zen Maru Gothic"; font-weight: 400 500; font-display: block; src: url(../public/fonts/zen-maru-gothic-500-latin.woff2) format("woff2"); }
+  @font-face { font-family: "Zen Maru Gothic"; font-weight: 600 900; font-display: block; src: url(../public/fonts/zen-maru-gothic-900-latin.woff2) format("woff2"); }
+  /* white, as the icon's own ground is */
+  :root, body { background: var(--card); }
+  body { width: 1200px; height: 630px; overflow: hidden; display: grid; place-content: center; justify-items: center;
+    text-align: center; font-family: "Zen Maru Gothic", sans-serif; }
+  img { width: 250px; height: 250px; }
+  h1 { font-size: 104px; line-height: 1.2; margin: 4px 0 0; }
+  /* narrower than the picture is high: a chat that crops it to a square keeps every word */
+  p { font-weight: 500; font-size: 46px; line-height: 1.35; max-width: 600px; margin: 8px 0 0; color: var(--accent); text-wrap: balance; }
+</style>
+<img src="../public/icon-512.png" alt="">
+<h1>Satori</h1>
+<p>Get paid for predicting the future well</p>

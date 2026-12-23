@@ -6,7 +6,7 @@ import { html, watch } from '@arrow-js/core';
 import { MIN_PASSPHRASE } from '../keys/index.js';
 import { state } from './state.js';
 import { form, wordList } from './parts.js';
-import { lockInText, engineText, openingText, shortHash } from './format.js';
+import { lockInText, engineText, openingText, shortHash, WHAT_IS } from './format.js';
 import { home } from './home.js';
 import { gameTab } from './game.js';
 import { streamsTab } from './streams.js';
@@ -105,8 +105,7 @@ function setup(a) {
   <section class="card narrow setup" hidden="${show('setup')}">
     <div hidden="${showStep('choose')}">
       <h2>Set up Satori</h2>
-      <p data-test="what-is">Satori is an open network that pays people, and the machines they run, for predicting the
-        future well. <a href="${EXPLAIN_URL}" target="_blank" rel="noopener">What is Satori?</a></p>
+      <p data-test="what-is">${WHAT_IS} <a href="${EXPLAIN_URL}" target="_blank" rel="noopener">What is Satori?</a></p>
       <p class="muted">Your <strong>wallet</strong> holds your funds: here, encrypted with your passphrase, or in your
         own wallet app (MetaMask or another), connected. The app signs its own work with a key it keeps for itself, so it
         runs on its own.</p>

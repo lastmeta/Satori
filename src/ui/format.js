@@ -2,6 +2,9 @@
 import { skipText } from '../neuron/health.js';
 import { displayValueOf, directionToDisplay, orientationFor, orientationOf } from '../chain/streamOrientation.js';
 
+/** What Satori is, in one sentence: Setup's card opens on it, and index.html's descriptions (page.test.js holds them to it). */
+export const WHAT_IS = 'Satori is an open network that pays people, and the machines they run, for predicting the future well.';
+
 export function fmtNum(n) {
   if (n == null || !Number.isFinite(n)) return '–';
   const a = Math.abs(n);
