@@ -6,10 +6,15 @@ import { expect, test } from '@playwright/test';
 import { randomBytes } from 'node:crypto';
 import { recoverMessageAddress } from 'viem';
 import { privateKeyToAddress } from 'viem/accounts';
+import { bytesToHex } from '@noble/hashes/utils';
 import { nostrPubkey } from '../src/nostr/event.js';
+import { DECLINED, NO_KEYS, SATORI_GO } from '../src/keys/connect.js';
+import { keysFromWallet } from '../src/keys/derive.js';
+import { keyFromText } from '../src/keys/keys.js';
 import { fakeSatori, E18 } from '../test/fake-satori.js';
-import { fakeWallet } from '../test/fake-wallet.js';
+import { fakeWallet, refusing } from '../test/fake-wallet.js';
 import { loaded, openApp, LOAD_TIMEOUT } from './load.js';
+import { dropDeviceKey } from './opfs.js';
 import { stubCentral } from './stub.js';
 
 const ROUND = 20741;
@@ -27,7 +32,7 @@ async function shot(page, locator, name) {
 }
 
 /** The wallet app, as an extension shows it to every page: announced on request, unless localStorage.noWallet. */
-async function installWallet(context, app) {
+async function installWallet(context, app, { rdns = 'test.wallet', name = 'TestWallet' } = {}) {
   await context.exposeFunction('__walletRequest', async (args) => {
     try {
       return { result: await app.provider.request(args) };
@@ -35,7 +40,7 @@ async function installWallet(context, app) {
       return { error: { code: err.code ?? -32603, message: err.message } };
     }
   });
-  await context.addInitScript(() => {
+  await context.addInitScript(([rdns, name]) => {
     const provider = {
       async request(args) {
         const r = await window.__walletRequest(args);
@@ -43,12 +48,12 @@ async function installWallet(context, app) {
         return r.result;
       },
     };
-    const info = Object.freeze({ uuid: 'test-wallet', name: 'TestWallet', icon: 'data:,', rdns: 'test.wallet' });
+    const info = Object.freeze({ uuid: 'test-wallet', name, icon: 'data:,', rdns });
     window.addEventListener('eip6963:requestProvider', () => {
       if (localStorage.getItem('noWallet')) return;
       window.dispatchEvent(new CustomEvent('eip6963:announceProvider', { detail: Object.freeze({ info, provider }) }));
     });
-  });
+  }, [rdns, name]);
 }
 
 test('Connect a wallet: the link it signs; Stake, Send, Backup asked of its wallet app; a no; the app without it', async ({ browser, context, page }) => {
@@ -236,4 +241,89 @@ test('a wallet staked with another address (another app\'s alias): Home offers S
   await expect(page.locator('[data-test=action]')).toBeHidden({ timeout: 60_000 });
   expect(s.delegateOf[W]).toBe(alias.toLowerCase());
   expect(rpc.sent.filter((t) => t.from === W).map((t) => t.functionName)).toEqual(['delegatePredictionPower']); // no Unstake first
+});
+
+const GO = { rdns: SATORI_GO, name: 'Satori GO' };
+const setupError = (page) => page.locator('[data-test=connect-step] [role=alert]');
+const connectGo = (page) => page.getByRole('button', { name: 'Connect Satori GO' }).click();
+const screen = (page) => page.evaluate(() => document.body.dataset.screen);
+
+test('Satori GO on a phone: the keys asked of it at Connect come back with the wallet; an error or a bad answer connects nothing', async ({ context, page }) => {
+  test.setTimeout(240_000);
+  const { rpc } = fakeSatori({ round: ROUND, hour: 9 });
+  const central = await stubCentral(context, { rpc });
+  const KEY = '5a'.repeat(32);
+  const app = fakeWallet({ key: `0x${KEY}`, transport: rpc.transport });
+  const made = keysFromWallet(keyFromText(KEY).secret); // what the phone app makes: this app's own rule
+  const pair = { alias: bytesToHex(made.alias), nostr: made.nostr };
+  await installWallet(context, app, GO);
+
+  expect(await openApp(page)).toBe('setup');
+  await page.locator('[data-test=connect-wallet]').click();
+  // locked or slow, a refusal, an answer of another shape: said, nothing signed, nothing set up
+  for (const [answer, said] of [[refusing(4100, 'Unlock your wallet, then try again.'), NO_KEYS],
+    [refusing(4001), DECLINED], [() => ({ alias: pair.alias }), NO_KEYS]]) {
+    app.state.derivedKeys = answer;
+    app.calls.length = 0;
+    await connectGo(page);
+    await expect(setupError(page)).toHaveText(said);
+    expect(app.calls).toEqual(['eth_requestAccounts', 'satori_derivedKeys']);
+    expect(await screen(page)).toBe('setup');
+    await expect(page.getByRole('button', { name: 'Connect Satori GO' })).toBeEnabled();
+  }
+  expect(central.registered).toHaveLength(0);
+
+  // answered: the account, the keys, then the one signature
+  app.state.derivedKeys = () => pair;
+  app.calls.length = 0;
+  await connectGo(page);
+  await expect.poll(() => screen(page), { timeout: LOAD_TIMEOUT }).toBe('home');
+  expect(app.calls.slice(0, 3)).toEqual(['eth_requestAccounts', 'satori_derivedKeys', 'personal_sign']);
+  expect(app.calls.filter((m) => m === 'personal_sign')).toHaveLength(1);
+  expect(app.keyAsks.at(-1)).toEqual([app.address]);
+  const st = await status(page);
+  const alias = privateKeyToAddress(`0x${pair.alias}`);
+  expect([st.alias, st.wallet, st.keysFrom]).toEqual([alias, app.address, 'wallet']);
+  expect((await page.evaluate(() => window.satori.nostr())).pubkey).toBe(nostrPubkey(pair.nostr));
+  await expect.poll(() => central.registered.length).toBe(1);
+  expect(Buffer.from(central.registered[0]['wallet-link'], 'base64').toString('utf8')).toContain(`alias: ${alias}\nwallet: ${app.address}\n`);
+  await go(page, 'settings');
+  await expect(page.locator('[data-test=keys-note]')).toHaveText('The alias and the Nostr key come from your wallet: connecting it in Satori GO on your phone brings them back, so there is no need to back them up, but you can see them here.');
+  await shot(page, page.locator('#settings-backup'), 'satori-go-backup-phone');
+
+  // Clear storage, or this browser's own key gone: the wallet is the way back, not keys the person saved
+  await page.goto('/e2e/store/');
+  await dropDeviceKey(page);
+  expect(await openApp(page)).toBe('fatal');
+  await expect(page.locator('[data-test=key-gone]')).toHaveText('Connect the wallet again in Satori GO on your phone: its alias and Nostr keys come back with it. The keys this browser could not open are kept.');
+  await shot(page, page.locator('[data-test=fatal]').locator('..'), 'satori-go-key-gone-phone');
+  await page.getByRole('button', { name: 'Import the wallet again' }).click();
+  await page.locator('[data-test=connect-wallet]').click();
+  await connectGo(page);
+  await expect.poll(() => screen(page), { timeout: LOAD_TIMEOUT }).toBe('home');
+  const back = await status(page);
+  expect([back.alias, back.wallet, back.keysFrom]).toEqual([alias, app.address, 'wallet']);
+  expect((await page.evaluate(() => window.satori.nostr())).pubkey).toBe(nostrPubkey(pair.nostr));
+});
+
+test('a Satori GO that does not know the ask (the extension, an older app): random keys, and its card asks for the saved ones', async ({ context, page }) => {
+  test.setTimeout(180_000);
+  const { rpc } = fakeSatori({ round: ROUND, hour: 9 });
+  await stubCentral(context, { rpc });
+  const app = fakeWallet({ key: `0x${'6b'.repeat(32)}`, transport: rpc.transport });
+  await installWallet(context, app, GO);
+
+  expect(await openApp(page)).toBe('setup');
+  await page.locator('[data-test=connect-wallet]').click();
+  await connectGo(page);
+  await expect.poll(() => screen(page), { timeout: LOAD_TIMEOUT }).toBe('home');
+  expect(app.calls.slice(0, 3)).toEqual(['eth_requestAccounts', 'satori_derivedKeys', 'personal_sign']);
+  expect((await status(page)).keysFrom).toBe('random');
+  await go(page, 'settings');
+  await expect(page.locator('[data-test=keys-note]')).toHaveText('The alias and the Nostr key are random: back them up too.');
+
+  await page.goto('/e2e/store/');
+  await dropDeviceKey(page);
+  expect(await openApp(page)).toBe('fatal');
+  await expect(page.locator('[data-test=key-gone]')).toHaveText('Connect the wallet again, then put back the alias and Nostr keys you saved (Settings › Restore keys). The keys this browser could not open are kept.');
 });

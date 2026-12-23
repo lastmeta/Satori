@@ -1423,7 +1423,8 @@ async function boot() {
     if (err?.keyGone) {
       const w = session.unopened?.wallet;
       state.keyGone = { wallet: w?.address ?? (w?.pubkey ? evmAddress(w.pubkey) : null), connected: w?.kind === 'connected',
-        unlock: typeof w?.data === 'string' }; // a sealed wallet: its passphrase makes the keys again (session.unlock)
+        unlock: typeof w?.data === 'string', // a sealed wallet: its passphrase makes the keys again (session.unlock)
+        from: session.unopened?.from }; // 'wallet', on a connected one: its wallet app gives them again at Connect
     }
     state.fatal = err?.dbFile ? `The database file could not be opened: ${err?.message ?? err}` : `The app did not start: ${err?.message ?? err}`;
     Object.assign(state, { screen: err?.dbFile ? 'damaged' : 'fatal', cached: null });

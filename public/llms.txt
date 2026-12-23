@@ -78,6 +78,9 @@ browser where the person connected their wallet:
 `await satori.exportBackup(passphrase)`, in that page's console if nothing
 else is driving it. In this way you predict, and the person alone does
 anything that moves funds (Stake, Send, Claim), from their wallet app.
+The one exception is Satori GO on a phone, which makes the two keys from the
+wallet: `status().keysFrom` is then `'wallet'`, and connecting it there again
+brings them back.
 
 **The models, either way.** The models the Satori Service's predictions come
 from are improved a little every day, and a wiped browser starts them over. So
@@ -248,7 +251,7 @@ Every method is below; `await satori.status()` shows everything at once.
   wallet in the app (docs/design/wallets.md#derived-keys: BIP-32 from its 24
   words' seed, the alias at m/44'/60'/1'/0'/0', the Nostr key NIP-06), so the
   wallet's words bring all three back. A connected wallet's are random: back
-  them up. Stored, the alias and the Nostr key are sealed
+  them up (but Satori GO on a phone makes them from the wallet, the same way). Stored, the alias and the Nostr key are sealed
   with this browser's own non-extractable key (IndexedDB) where the browser
   keeps one, else in hex (docs/design/keys.md#at-rest). A Docker install's wallet file is imported
   (read and translated), never written. An earlier version's stored keys
@@ -370,7 +373,7 @@ Every method is below; `await satori.status()` shows everything at once.
   stream uuids); the list refills with the next poll.
 
 - Nostr key: a third key, stored like the alias: from a wallet in the app's
-  words, random for a connected wallet. It signs the neuron's Nostr events;
+  words, random for a connected wallet but a phone's Satori GO. It signs the neuron's Nostr events;
   its 64-hex pubkey is sent to central on register (`nostr-pubkey`). Backup
   shows it as `nsec` and hex.
 - Relays: central's list (`GET /api/v1/peer/relays`, today
@@ -624,7 +627,7 @@ the page's JS context:
   database; the keys are, as setup checkpoints them). `fatal`: why the app did
   not start (the `fatal` or `damaged` screen), else null; nothing was deleted, and a reload tries again. But "The app
   did not start: This app's keys are sealed with this browser's own key, and it is gone." means a reload can't help:
-  `unlock(passphrase)` (the wallet's; a connected wallet's keys were random, so it has none), else `importAgain()`.
+  `unlock(passphrase)` (the wallet's; a connected wallet has no secret here, so it has none), else `importAgain()`.
 - `await satori.health()` → Home's answer, read fresh (docs/design/health.md):
   `{ status, tone, title, line, action, checkIn, days, channels, feed, reasons, work, notices }`.
   - `checkIn: true`: *Was asleep* and waiting for the next poll ("Catching up in 36 min."); Home shows **Check in
@@ -767,7 +770,11 @@ the page's JS context:
   and `walletconnect` when no wallet is in the browser), then
   `await satori.connect(rdns)` → status (the wallet app asks the person for
   the account, then to sign the link). Then `status().keysFrom` is `'random'`
-  (back them up), and `status().walletKind` is
+  (back them up). Satori GO on a phone
+  (rdns `io.satorinet.go`) is also asked for the two keys, between the account
+  and the link (`satori_derivedKeys`), and `keysFrom` is then `'wallet'`: they
+  come back with the wallet. If it refuses, errors or answers anything else,
+  nothing is connected (only one that does not know the ask gets random keys), and `status().walletKind` is
   `'connected'` and `status().connected` `{ name, found, relay }` (found: its
   wallet app is in this browser, or its relay session is still on; relay:
   MetaMask Connect or WalletConnect, whose ended session the person
@@ -1338,7 +1345,7 @@ the page's JS context:
   24 h.
 - `await satori.restoreKeys({ alias, nostr })` or `restoreKeys({ backup, passphrase })`: a connected wallet's alias
   (private key or 24 words) and Nostr key (nsec or hex), either left out to keep it, or both from this wallet's
-  `exportBackup()` file. Its wallet app signs the new link; the keys replaced stay as earlier keys; the page reloads.
+  `exportBackup()` file. Its wallet app signs the new link; the keys replaced stay as earlier keys; `status().keysFrom` is then `'random'`; the page reloads.
   Only on the person's request. An in-app wallet's come from its words: refused.
 - `await satori.setServiceAlias(alias, { passphrase })` and `await satori.setContractAlias(alias, { passphrase })` →
   `{ serviceAlias, contractAlias }` (only on the person's request): another alias for one job, given by its private

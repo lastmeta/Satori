@@ -4,6 +4,14 @@ The history of what changed for agents and for people driving the page,
 newest first. The current reference is /llms.txt; read that first. An entry's
 "below" or "above" meant /llms.txt as it was then.
 
+## Changed 2026-12-23 (Satori GO on a phone: the keys come back with the wallet)
+
+- `connect()` to a wallet with rdns `io.satorinet.go` asks it, between the account and the link, for the alias and the
+  Nostr key it makes from the wallet (`satori_derivedKeys`). Given, `status().keysFrom` is `'wallet'` and connecting it
+  there again brings them back. One that does not know the ask (the extension) gets random keys, as before; a refusal,
+  any other error or any other answer connects nothing. No other wallet is asked.
+- After `restoreKeys`, `status().keysFrom` is `'random'`.
+
 ## Changed 2026-12-20 (this browser's own key gone)
 
 - `status()` has `fatal`: why the app did not start, else null. When this browser's own key is gone (the alias and the

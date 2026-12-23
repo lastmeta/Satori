@@ -192,6 +192,6 @@ export const state = reactive({
   recovered: null,
   setAside: null, // the name a database file that would not open was set aside under ("Set aside and start again"), this page load
   setAsideError: '',
-  keyGone: null, // this browser's own key gone, its keys sealed with it ("Import the wallet again"): { wallet, connected, unlock }, this page load
+  keyGone: null, // this browser's own key gone, its keys sealed with it ("Import the wallet again"): { wallet, connected, unlock, from }, this page load
   noticeDismissed: false,
 });
