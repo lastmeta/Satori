@@ -60,7 +60,7 @@ function backup(a) {
     <p class="muted small" hidden="${() => !!state.connected}">The wallet is 24 words.</p>
     <p class="muted small" hidden="${() => !state.connected}">${() => (state.connected ? `Your wallet is backed up in ${state.connected.name}. Showing a key asks ${state.connected.name} to confirm.` : '')}</p>
     <p class="muted small" data-test="keys-note">${() => (state.keysFrom === 'random' ? "The alias and the Nostr key are random: back them up too."
-      : state.connected ? "The alias and the Nostr key come from your wallet: connecting it in Satori GO on your phone brings them back, so there is no need to back them up, but you can see them here."
+      : state.connected ? "The alias and the Nostr key come from your wallet: connecting it again brings them back, so there is no need to back them up, but you can see them here."
         : "The alias and the Nostr key are derived from your wallet: no need to back them up, but you can see them here.")}</p>
     <div class="backup-row">
       <button class="small-btn" hidden="${() => !!state.connected}" @click="${() => a.askBackup('wallet')}">Wallet words</button>

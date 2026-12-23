@@ -261,7 +261,7 @@ export function render(root, a) {
         ? "The wallet's passphrase makes them again. Forgot it? Import the wallet again."
         : state.keyGone?.connected
           ? (state.keyGone.from === 'wallet'
-            ? 'Connect the wallet again in Satori GO on your phone: its alias and Nostr keys come back with it.'
+            ? 'Connect the wallet again: its alias and Nostr keys come back with it.'
             : 'Connect the wallet again, then put back the alias and Nostr keys you saved (Settings › Restore keys).')
           : "The wallet's 24 words or private key, or its Docker files, bring them back.")} The keys this browser could not open are kept.</p>
       <form class="unlock" hidden="${() => !state.keyGone?.unlock}" @submit="${(e) => a.finishUpdate(form(e), e.target)}">
@@ -279,8 +279,8 @@ export function render(root, a) {
       <p class="error" data-test="damaged-error">${() => state.fatal}</p>
       <p class="muted small">It may be damaged. You can set it aside and start again: the file is kept in this browser's
         storage for this site under another name, never deleted. Your keys are in it too, so you then import
-        your wallet again from its 24 words or private key, or import the Docker files, or connect it again: in Satori GO
-        on your phone its alias and Nostr keys come back with it; otherwise put back the ones you saved (Settings ›
+        your wallet again from its 24 words or private key, or import the Docker files, or connect it again: in the Satori
+        phone app its alias and Nostr keys come back with it; otherwise put back the ones you saved (Settings ›
         Restore keys). Reload first if you want to try again.</p>
       <div class="actions">
         <button class="primary" data-test="set-aside" disabled="${() => state.busy === 'setAside'}" @click="${a.setAside}">${() => (state.busy === 'setAside' ? 'Setting aside…' : 'Set aside and start again')}</button>

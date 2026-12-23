@@ -16,7 +16,7 @@ addresses ([wallets.md](wallets.md#sub-wallets)).
 |---|---|---|---|
 | **alias** | its 32-byte secret, hex | no, on purpose | everything the neuron does on its own: central's register and login ([central.md](central.md)); its pubkey is the `alias_pubkey` of our Nostr announcements; the daily Base batch ([base.md](base.md)) |
 | **wallet** | its secret sealed with the passphrase; its public key in clear | yes | holds the funds: stake, claims and sends on Base. Only while unlocked. |
-| Nostr key | its secret, hex | no, on purpose | signs the neuron's Nostr events ([nostr.md](nostr.md)); not one of the two keys above; derived from a wallet in the app, random for a connected one but Satori GO on a phone ([wallets.md](wallets.md#derived-keys)) |
+| Nostr key | its secret, hex | no, on purpose | signs the neuron's Nostr events ([nostr.md](nostr.md)); not one of the two keys above; derived from a wallet in the app, random for a connected one but the Satori phone app's ([wallets.md](wallets.md#derived-keys)) |
 
 The alias and the Nostr key are unencrypted on purpose: the neuron must
 run after a page load with nobody there to type a passphrase. The wallet holds
@@ -148,7 +148,7 @@ secrets, 64 bytes) in place of `alias` and `nostr`.
   **Import the wallet again** (`importAgain()`), for a forgotten passphrase:
   Setup, with the wallet's words, private key or Docker files. A connected
   wallet has no secret here to derive them from: its card offers only Import
-  the wallet again. Where Satori GO on a phone gave them, Connect there gets
+  the wallet again. Where the Satori phone app gave them, Connect there gets
   the same two again; random ones come from its backup (connect, then
   Settings › Restore keys). Either way the record it could not open, with what else it
   sealed (earlier keys, an alias for a job), is kept whole as meta
@@ -361,7 +361,7 @@ unencrypted, but they are private keys). It shows:
   brings the key back, as does the private key) and the private key in `0x` hex, which imports into a
   Base wallet (the words don't, [above](#one-key-one-secret)).
 - **Nostr key**: its `nsec` (NIP-19) and its hex secret. An in-app wallet's
-  words bring it back, as does connecting a phone's Satori GO that gave it; a
+  words bring it back, as does connecting the wallet again where the Satori phone app gave it; a
   connected wallet's random one is restored in
   [Settings › Restore keys](wallets.md#restoring-a-connected-wallets-keys).
 - **Earlier keys** (only when the record has some,

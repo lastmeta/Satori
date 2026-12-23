@@ -57,7 +57,7 @@ describe('the wallet app: its account, its checked signatures', () => {
 
 const PAIR = { alias: 'a1'.repeat(32), nostr: 'b2'.repeat(32) };
 
-describe('the keys a Satori GO wallet makes for this app (docs/design/wallets.md#derived-keys)', () => {
+describe('the keys the Satori phone app makes for this app (docs/design/wallets.md#derived-keys)', () => {
   const goWith = (answer) => {
     const app = appOf('41');
     app.state.derivedKeys = answer;

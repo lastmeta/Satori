@@ -248,7 +248,7 @@ const setupError = (page) => page.locator('[data-test=connect-step] [role=alert]
 const connectGo = (page) => page.getByRole('button', { name: 'Connect Satori GO' }).click();
 const screen = (page) => page.evaluate(() => document.body.dataset.screen);
 
-test('Satori GO on a phone: the keys asked of it at Connect come back with the wallet; an error or a bad answer connects nothing', async ({ context, page }) => {
+test('the Satori phone app: the keys asked of it at Connect come back with the wallet; an error or a bad answer connects nothing', async ({ context, page }) => {
   test.setTimeout(240_000);
   const { rpc } = fakeSatori({ round: ROUND, hour: 9 });
   const central = await stubCentral(context, { rpc });
@@ -288,14 +288,14 @@ test('Satori GO on a phone: the keys asked of it at Connect come back with the w
   await expect.poll(() => central.registered.length).toBe(1);
   expect(Buffer.from(central.registered[0]['wallet-link'], 'base64').toString('utf8')).toContain(`alias: ${alias}\nwallet: ${app.address}\n`);
   await go(page, 'settings');
-  await expect(page.locator('[data-test=keys-note]')).toHaveText('The alias and the Nostr key come from your wallet: connecting it in Satori GO on your phone brings them back, so there is no need to back them up, but you can see them here.');
+  await expect(page.locator('[data-test=keys-note]')).toHaveText('The alias and the Nostr key come from your wallet: connecting it again brings them back, so there is no need to back them up, but you can see them here.');
   await shot(page, page.locator('#settings-backup'), 'satori-go-backup-phone');
 
   // Clear storage, or this browser's own key gone: the wallet is the way back, not keys the person saved
   await page.goto('/e2e/store/');
   await dropDeviceKey(page);
   expect(await openApp(page)).toBe('fatal');
-  await expect(page.locator('[data-test=key-gone]')).toHaveText('Connect the wallet again in Satori GO on your phone: its alias and Nostr keys come back with it. The keys this browser could not open are kept.');
+  await expect(page.locator('[data-test=key-gone]')).toHaveText('Connect the wallet again: its alias and Nostr keys come back with it. The keys this browser could not open are kept.');
   await shot(page, page.locator('[data-test=fatal]').locator('..'), 'satori-go-key-gone-phone');
   await page.getByRole('button', { name: 'Import the wallet again' }).click();
   await page.locator('[data-test=connect-wallet]').click();

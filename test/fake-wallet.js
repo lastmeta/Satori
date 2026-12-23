@@ -2,7 +2,7 @@
 // its own. It signs and sends its transactions to `transport` (a fake chain's), and says no when told to.
 //   const app = fakeWallet({ key: '0x…', transport })   // app.provider: { request }
 //   app.state: { chainId, knowsChain, reject, accounts, typedData, derivedKeys }   app.calls: every method asked, in order
-//   (derivedKeys: Satori GO's satori_derivedKeys, (address) => its answer, or what it throws (refusing(code)); null, a
+//   (derivedKeys: the Satori phone app's satori_derivedKeys, (address) => its answer, or what it throws (refusing(code)); null, a
 //   wallet that does not know the ask. app.keyAsks: each such ask's params)
 //   (typedData: false, a wallet app that can't sign EIP-712 typed data: eth_signTypedData_v4 is unsupported, 4200)
 import { createWalletClient, hexToBigInt, hexToNumber } from 'viem';

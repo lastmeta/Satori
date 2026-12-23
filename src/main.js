@@ -971,7 +971,7 @@ const walletOps = {
 };
 
 /**
- * Connect a wallet found in this browser: its chosen account, the alias and Nostr key from a Satori GO, then the link it
+ * Connect a wallet found in this browser: its chosen account, the alias and Nostr key from the Satori phone app, then the link it
  * signs (the wallet app asks the person); no passphrase. Its words are in its wallet app, so there is no backup to ask for.
  */
 const connectTo = (rdns) => setup(async () => {
@@ -983,7 +983,7 @@ const connectTo = (rdns) => setup(async () => {
     const { provider, name } = relay ? await openRelay(rdns, { config: CHAIN, projectId: DEFAULTS.walletConnect, connect: true }) : w;
     state.connecting = name;
     const address = await requestAddress(provider);
-    const keys = await derivedKeys(provider, address, rdns); // Satori GO's alone; null: random ones
+    const keys = await derivedKeys(provider, address, rdns); // the Satori phone app's alone; null: random ones
     return await connectedRecord({ address, rdns, name, keys, signLink: (m) => signText(provider, address, m) });
   } finally {
     state.connecting = '';

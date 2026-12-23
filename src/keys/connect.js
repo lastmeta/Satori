@@ -1,11 +1,11 @@
 // A connected wallet (docs/design/wallets.md#a-connected-wallet): the person's own wallet app, reached through its
 // EIP-1193 provider, as the dapp connects one (contract/satori-ui/src/hooks/useWallet.ts). No secret of the wallet's
-// is ever in the app: each signature is asked of the wallet app, which asks the person. Satori GO alone also gives the
-// alias and the Nostr key it makes from that secret.
+// is ever in the app: each signature is asked of the wallet app, which asks the person. The Satori phone app alone also gives
+// the alias and the Nostr key it makes from that secret.
 //   const found = await findWallets()                 // [{ rdns, name, provider }]: EIP-6963, else window.ethereum
 //   const address = await requestAddress(provider)    // eth_requestAccounts: the wallet's chosen account
 //   const signature = await signText(provider, address, text)   // personal_sign, checked: it recovers to `address`
-//   const keys = await derivedKeys(provider, address, rdns)     // Satori GO alone: { alias, nostr }, else null
+//   const keys = await derivedKeys(provider, address, rdns)     // the Satori phone app's alone: { alias, nostr }, else null
 //   const wallet = connectedWallet({ address, name, provider })  // what the chain module signs with (chain/index.js)
 import { getAddress, isAddress, recoverMessageAddress, toHex } from 'viem';
 import { hexToBytes } from '@noble/hashes/utils';
@@ -14,9 +14,9 @@ import { nostrPubkey } from '../nostr/event.js';
 
 export const INJECTED = 'injected';
 export const DECLINED = 'Declined in the wallet app.';
-/** Satori GO (the phone app's Satori tab, and the extension): the one wallet asked for this app's alias and Nostr key. */
+/** The rdns of the Satori phone app's wallet, and of the Satori GO extension: the one wallet asked for the alias and Nostr key. */
 export const SATORI_GO = 'io.satorinet.go';
-export const NO_KEYS = 'Satori GO did not give the keys, so nothing was connected. Unlock it, with the same account open, then connect again.';
+export const NO_KEYS = 'Your wallet did not give the keys, so nothing was connected. Unlock it, with the same account open, then connect again.';
 /** A wallet app's no (EIP-1193 4001) in one line; anything else as it was. */
 const ask = (provider, args) => provider.request(args).catch((err) => {
   throw err?.code === 4001 ? Object.assign(new Error(DECLINED), { code: 4001 }) : err;
@@ -62,7 +62,7 @@ export async function signText(provider, address, text) {
 }
 
 /**
- * The alias and the Nostr key a Satori GO wallet makes for its open account, from that private key, as derive.js makes
+ * The alias and the Nostr key the Satori phone app makes for its open account, from that private key, as derive.js makes
  * them for a wallet in the app (docs/design/wallets.md#derived-keys). No other wallet is sent the ask. → { alias, nostr },
  * 64 hex each, or null: another wallet, or one that does not know the ask (random keys then). A refusal, any other
  * error and any other answer throw: a locked or slow app must never get random keys, which would not come back.

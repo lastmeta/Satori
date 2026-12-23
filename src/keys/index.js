@@ -3,7 +3,7 @@
 // alias  — not behind the passphrase on purpose: the app signs on its own (central's login, the Base batch);
 // nostr  — the same: it signs the Nostr events on its own;
 // from   - where those two came from (docs/design/wallets.md#derived-keys): 'wallet' (derived from the wallet: one in
-//          the app, or by a connected Satori GO), 'random' (any other connected wallet, never from a signature; keys
+//          the app, or by the Satori phone app for its own), 'random' (any other connected wallet, never from a signature; keys
 //          restored by hand or from a backup; an earlier record, until its next Unlock);
 // wallet — sealed with the passphrase (wallet.js), holds the funds; its public key in clear,
 //          so its Base address shows while locked;
@@ -153,8 +153,8 @@ export const NO_SUB_WALLETS = 'This wallet was not imported from words: it has n
 /**
  * A connected wallet's record (docs/design/wallets.md#a-connected-wallet): its alias and Nostr key, the wallet's address
  * and how to find it again (its EIP-6963 rdns and name), and the link the wallet signs now: `signLink(message)` → the
- * signature (the wallet app asks the person; src/keys/connect.js signText checks it). `keys`: the two a Satori GO wallet
- * made from its secret (connect.js derivedKeys); none, random ones (no secret can come from a signature: any site can ask
+ * signature (the wallet app asks the person; src/keys/connect.js signText checks it). `keys`: the two the Satori phone app
+ * made from its wallet's secret (connect.js derivedKeys); none, random ones (no secret can come from a signature: any site can ask
  * for the same one).
  */
 export async function connectedRecord({ address, rdns, name, keys = null, signLink }) {

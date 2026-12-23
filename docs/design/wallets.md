@@ -11,7 +11,7 @@ and sealed.
 | Word | What it is |
 |---|---|
 | **wallet** | The person's key: their identity, and it holds the funds. Either **in the app**, sealed with their passphrase, or **connected**: kept in an outside wallet (MetaMask or another) that the app asks. |
-| **alias** | The wallet's automated signing key. Derived from a wallet in the app, random for a connected one but [Satori GO on a phone](#derived-keys), kept on this device and used freely, so the app works with nobody present. It acts for the wallet with the Satori Service, on the relays and in the daily Base batch. App-level: people meet it only on the Wallet tab (its gas, and its private key for the rare case funds were sent to it). |
+| **alias** | The wallet's automated signing key. Derived from a wallet in the app, random for a connected one but [the Satori phone app's](#derived-keys), kept on this device and used freely, so the app works with nobody present. It acts for the wallet with the Satori Service, on the relays and in the daily Base batch. App-level: people meet it only on the Wallet tab (its gas, and its private key for the rare case funds were sent to it). |
 | **Nostr key** | The third key: made like the alias, signs the app's Nostr events ([nostr.md](nostr.md)). |
 
 These are the only names, in the UI, the code, the stored record,
@@ -57,7 +57,7 @@ Each way adds a wallet to the list (the first one too):
 | **Create** | new words, sealed with a new passphrase | new | new |
 | **Import** | its 12 or 24 words or its private key, sealed with a new passphrase; words kept too, for their [sub-wallets](#sub-wallets) | its words or private key when given, else new | the nsec or hex when given, else new |
 | **Import Docker files** | the wallet file and its password, sealed with a new passphrase | the alias file | the Nostr file when given, else new |
-| **Connect a wallet** | not in the app: the outside wallet's address | new ([Satori GO on a phone](#derived-keys): the wallet's) | new (the same) |
+| **Connect a wallet** | not in the app: the outside wallet's address | new ([the Satori phone app](#derived-keys): the wallet's) | new (the same) |
 
 Docker files: an install from before the rename keeps `wallet.yaml` (the
 alias) and `vault.yaml` (the wallet); a newer one writes `alias.yaml` and
@@ -100,10 +100,10 @@ importing the wallet brings them back with nothing else to keep.
   random, made at Connect, and the wallet signs only the link. A new device
   gets a new alias and Nostr key: Stake again there, or keep Backup's copies.
   [Restoring](#restoring-a-connected-wallets-keys) puts backed-up ones back.
-- **The one exception: Satori GO on a phone.** Its Satori tab is this site in
-  the app's own web view, the app's wallet connected, and the web view's
+- **The one exception: the Satori phone app.** Its Satori tab is this site in
+  its own web view, its wallet connected, and the web view's
   storage goes with an uninstall or Clear storage: random keys would be lost
-  although the person kept their wallet's words. The app holds the secret
+  although the person kept their wallet's words. The phone app holds the secret
   itself, and no signature makes these keys, so it gives them: at Connect,
   after the account and before the link, a wallet whose rdns is
   `io.satorinet.go` is asked `{ method: 'satori_derivedKeys', params:
@@ -116,8 +116,8 @@ importing the wallet brings them back with nothing else to keep.
   back. No other wallet is sent the ask.
 - **The record says where they came from**: `from: 'wallet' | 'random'`. Settings › Backup shows every key: the wallet's
   words, the alias's and the Nostr key's private keys (derived: "no need to
-  back them up, but you can see them here", and for a connected Satori GO that
-  connecting it there brings them back; random: "back them up too").
+  back them up, but you can see them here", saying for a connected wallet that
+  connecting it again brings them back; random: "back them up too").
 - **Earlier records** (random keys): an in-app wallet's next Unlock derives
   its keys and replaces them, with a new link. The old ones are kept as the
   record's `retired` keys ([keys are never lost](#keys-are-never-lost)). The wallet then shows as staked elsewhere until Stake (one
@@ -365,8 +365,8 @@ works on a private address (a LAN IP, localhost): said so, as the dapp does.
 - **Connect** (Setup's fourth way, `src/keys/connect.js`, `src/keys/relay.js`):
   one button per wallet found in the browser ("Connect MetaMask"); with none
   found, as the dapp: "MetaMask" (opens the app to approve) and "Other
-  wallet" (WalletConnect). Connecting makes the alias and the Nostr key (random, or a
-  phone's Satori GO's own: [derived keys](#derived-keys)), and the wallet signs the link to the alias once
+  wallet" (WalletConnect). Connecting makes the alias and the Nostr key (random, or the
+  Satori phone app's own: [derived keys](#derived-keys)), and the wallet signs the link to the alias once
   (`personal_sign`, checked: it must recover to the wallet's address). Nothing is encrypted and there is no
   passphrase.
 - **The record**: `wallet: { kind: 'connected', address, rdns, name }` (the

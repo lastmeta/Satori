@@ -35,7 +35,7 @@ describe('derived keys', () => {
 // two keys itself for a connected wallet (satori_derivedKeys, src/keys/connect.js), so a change on either side gives
 // people other keys than the ones they have. The private key is the first account of BIP-39's test words ("abandon"
 // eleven times, "about"), published and worthless.
-test('the pair the Satori GO phone app gives for a private key is the one made here for it', () => {
+test('the pair the Satori phone app gives for a private key is the one made here for it', () => {
   const PRIVATE_KEY = '1ab42cc412b618bdea3a599e3c9bae199ebf030895b039e9db1e30dafb12b727';
   for (const text of [PRIVATE_KEY, `${'abandon '.repeat(11)}about`]) {
     const { alias, nostr } = keysFromWallet(keyFromText(text).secret);
