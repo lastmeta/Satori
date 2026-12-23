@@ -127,6 +127,9 @@ newest. `src/neuron/history.js`:
   warning) and remembered for a day (`meta.central_history.retryAt`), then
   asked again. (Before, one deleted stream failed first every day and held
   all the others with it.)
+- **Kept**: the span up to the stream's newest row, no more: the hourly relay
+  pass deletes what is older, once a day
+  ([nostr.md](nostr.md#data-growth), `db.keepHistorySpan`).
 - **Shown**: the Streams tab's Satori Service card has, under its Details, a History line ("Oct 16, 09:30 · 83
   streams, 81,234 rows", or "Not on this central (central 404: Not Found);
   next try …"); `status().central.history` = the last run `{at, url, streams,

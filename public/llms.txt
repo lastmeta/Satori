@@ -1411,8 +1411,10 @@ the page's JS context:
   wallet not staked anywhere gets `{ id: 'stake', state: 'wait', fix: 'stake' }` (each play asks for its
   passphrase until it stakes with this app).
 - `await satori.day('2026-10-24')` → one day of Home's strip: `{ date, network: { sent, first, last, marks },
-  contract: { batches, skipped }, open }`. A batch's `calls` say each `direction` as shown (a price stream's: its
-  price's, as `game()`).
+  contract: { batches, skipped }, open }`; `marks`: `{ better, tie, worse, waiting, none }`. A batch's `calls` say
+  each `direction` as shown (a price stream's: its price's, as `game()`). A Satori Service stream keeps the 1,000 hours
+  (about 41 days) up to its newest value: a prediction made before them can't be marked, and counts in `none`, not
+  `waiting`.
 - `satori.dismiss('install' | 'next-step' | 'notice')`: put away Home's Install card, its next-step card (for 3 days),
   or the recovered-database notice.
 - `await satori.setPlay(mode)` → `base()` (only on the person's request):

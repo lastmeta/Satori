@@ -8,6 +8,8 @@ import { chartOf } from '../ui/drill.js';
 import { createCentral } from '../central/index.js';
 import { backfillHistory, HISTORY_LIMIT, HISTORY_SPAN_S, HISTORY_CONCURRENCY, HISTORY_RETRY_S, HISTORY_BATCH } from './history.js';
 import { cycle } from './index.js';
+import { createActivity } from './activity.js';
+import { feedOf } from './health.js';
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 }); // DuckDB's wasm starts in the first beforeEach: slow on a busy box
 
@@ -325,6 +327,25 @@ describe('an app that was closed, and one left open', () => {
     const ts = (await db.history('u-a')).map((r) => r.ts).filter((t) => t > T);
     expect(ts).toEqual(Array.from({ length: HISTORY_LIMIT }, (_, k) => back - (HISTORY_LIMIT - 1 - k) * H));
     expect(await flat()).toEqual([false, false, false, false]);
+  });
+
+  test("back after more than the span, the pass falling between the poll's store and its fetch: asked from the newest row minus the span by central's time, and Home's feed says no History loaded", async () => {
+    const f = hourly();
+    await f.poll(T);
+    f.since();
+    const back = T + 60 * 24 * H;
+    const fast = () => clock + 5 * H; // this device's clock, 5 h fast
+    const activity = createActivity({ db, now: fast });
+    await activity.start();
+    await f.poll(back, { now: fast, backfill: async () => {
+      await db.keepHistorySpan({ span: HISTORY_SPAN_S }); // the hourly pass, on its own timer
+      await activity.history(await backfillHistory({ db, central: f.central, now: fast }));
+    } });
+    expect.soft(f.since()).toEqual(Array(4).fill(back - HISTORY_SPAN_S));
+    expect.soft((await db.get('central_history')).first).toBe(0);
+    expect.soft(feedOf(activity.rows()).map((x) => x.text).filter((t) => t.startsWith('History'))).toEqual([]);
+    await db.keepHistorySpan({ span: HISTORY_SPAN_S }); // the next day's pass: what was held for the fetch goes
+    expect((await db.history('u-a')).map((r) => r.ts)).toEqual(Array.from({ length: HISTORY_LIMIT }, (_, k) => back - (HISTORY_LIMIT - 1 - k) * H));
   });
 
   test('a device clock weeks fast asks for the same hours: what is fetched again is bounded by the newest row, not the clock', async () => {

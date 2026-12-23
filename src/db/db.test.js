@@ -7,6 +7,9 @@ import { MIGRATIONS, ADDITIVE } from './schema.js';
 import { openDb } from './index.js';
 import { loadKeys, unlockWallet, wordsOf } from '../keys/index.js';
 import { nostrPubkey } from '../nostr/event.js';
+import { networkMark } from '../neuron/day.js';
+import { HISTORY_SPAN_S } from '../neuron/history.js';
+import { outcomePairs } from '../neuron/outcomes.js';
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 }); // DuckDB's wasm starts in the first beforeEach: slow on a busy box
 
@@ -841,4 +844,82 @@ test('a day opened on Home: the predictions sent in it, and the observations aro
   expect(o.get('u-btc')).toEqual([{ ts: 1100, value: 7 }, { ts: 5000, value: obs().value }]);
   expect(o.get('u-none')).toEqual([]);
   expect(await db.observationsBetween([], 0, 1)).toEqual(new Map());
+});
+
+describe('keepHistorySpan: a Satori Service stream keeps what a newcomer is given, the rows within the history span of its newest', () => {
+  const T = 1_792_000_000;
+  const H = 3600;
+  const D = 24 * H;
+  /** `n` hourly rows up to `newest`, the stream's history whole to there, straight into the tables. */
+  const hourly = async (conn, uuid, n, newest = T) => {
+    await conn.query(`INSERT INTO streams (uuid, name, history_at) VALUES ('${uuid}', '${uuid}', ${newest})`);
+    await conn.query(`INSERT INTO observations SELECT '${uuid}', ${newest} - k * ${H}, 100 + 10 * sin(k / 19.0) FROM range(${n}) t(k)`);
+  };
+  const times = async (d, uuid) => (await d.history(uuid)).map((r) => r.ts);
+  const span = () => ({ span: HISTORY_SPAN_S });
+  const hoursTo = (newest, n) => Array.from({ length: n }, (_, k) => newest - (n - 1 - k) * H);
+
+  test('a year of hourly rows is down to the span after the pass, each stream by its own newest row', async () => {
+    const conn = await memoryConn();
+    db = await openDb(conn);
+    await hourly(conn, 'u-a', 8760);
+    await hourly(conn, 'u-stopped', 8760, T - 90 * D); // a stream that stopped keeps its own last span
+    expect(await db.keepHistorySpan(span())).toBe(2 * (8760 - 1001)); // over one batch of 10,000
+    expect(await times(db, 'u-a')).toEqual(hoursTo(T, 1001));
+    expect(await times(db, 'u-stopped')).toEqual(hoursTo(T - 90 * D, 1001));
+  });
+
+  test('a stream with fewer rows than the span loses none', async () => {
+    const conn = await memoryConn();
+    db = await openDb(conn);
+    await hourly(conn, 'u-new', 500);
+    await hourly(conn, 'u-just', 1001); // the oldest exactly the span back
+    expect(await db.keepHistorySpan(span())).toBe(0);
+    expect([(await times(db, 'u-new')).length, (await times(db, 'u-just')).length]).toEqual([500, 1001]);
+  });
+
+  test('the pass with nothing to do writes nothing: the database file stays byte for byte', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'satori-db-'));
+    try {
+      const path = join(dir, 'n.duckdb');
+      const conn = await memoryConn(path);
+      const d = await openDb(conn);
+      await hourly(conn, 'u-a', 500);
+      await d.checkpoint();
+      const before = readFileSync(path);
+      expect(await d.keepHistorySpan(span())).toBe(0);
+      expect(readFileSync(path).equals(before)).toBe(true);
+      expect(existsSync(`${path}.wal`) ? statSync(`${path}.wal`).size : 0).toBe(0);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test("the last 14 days' forecasts are still scored; a day past the span has no marks to come", async () => {
+    const conn = await memoryConn();
+    db = await openDb(conn);
+    await hourly(conn, 'u-a', 8760);
+    const made = [...Array.from({ length: 30 }, (_, k) => T - 14 * D + k * 11 * H), T - 60 * D];
+    const ids = await db.addPredictions(made.map((made_at) => pred({ stream_uuid: 'u-a', made_at, t2: 101 })));
+    await db.markSent(ids, T);
+    /** As a day opened on Home reads them (main.js dayDetail), and as the drill-in pairs them. */
+    const scored = async () => {
+      const sent = await db.sentBetween(T - 61 * D, T + 1);
+      const marks = [];
+      for (const p of sent) {
+        const [a, b] = [p.made_at - D, p.made_at + 2 * D];
+        marks.push(networkMark(p, (await db.observationsBetween(['u-a'], a, b)).get('u-a')));
+      }
+      const pairs = outcomePairs(made.filter((t) => t > T - 15 * D).map((at) => ({ at, value: 101 })), await db.history('u-a'), D);
+      return { old: marks[0], recent: marks.slice(1), pairs };
+    };
+    const before = await scored();
+    expect(before.recent.filter((m) => m != null).length).toBeGreaterThan(25);
+    expect(before.old).toMatch(/better|tie|worse/);
+    await db.keepHistorySpan(span());
+    const after = await scored();
+    expect(after.recent).toEqual(before.recent);
+    expect(after.pairs).toEqual(before.pairs);
+    expect(after.old).toBe('none');
+  });
 });

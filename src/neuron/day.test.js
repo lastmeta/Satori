@@ -21,6 +21,16 @@ describe('a network prediction against no change', () => {
   });
 });
 
+describe('a day past the history span: the values its forecasts were made from are no longer kept', () => {
+  test("none, the strip's word for nothing there: not waiting for a score that cannot come", () => {
+    expect(networkMark({ made_at: 100, t2: 1 }, [{ ts: 2 * D, value: 3 }])).toBe('none'); // nothing as old as the forecast
+    expect(networkMark({ made_at: 100, t2: 1 }, [])).toBe('none');
+    const [a] = dayRange('2026-10-24');
+    const d = dayOf({ date: '2026-10-24', rows: [], predictions: [{ made_at: a + 100, mark: 'none' }, { made_at: a + 200, mark: null }] });
+    expect(d.network.marks).toEqual({ better: 0, tie: 0, worse: 0, waiting: 1, none: 1 });
+  });
+});
+
 describe('a contract call, as the engine scores it', () => {
   const hourly = [{ hour: 99, value: 10n }, { hour: 100, value: 12n }, { hour: 110, value: 11n }, { hour: 124, value: 15n }];
   test('hourly: the value at the call\'s hour against the first 24 h on; strictly', () => {
@@ -49,7 +59,7 @@ test('a day: its network predictions with their marks, its batches with their ca
   const predictions = [{ made_at: a + 100, mark: 'better' }, { made_at: a + 200, mark: 'worse' }, { made_at: a + 300, mark: null },
     { made_at: a - 1, mark: 'better' }];
   const d = dayOf({ date: '2026-10-20', rows, predictions });
-  expect(d.network).toEqual({ sent: 3, first: a + 100, last: a + 300, marks: { better: 1, tie: 0, worse: 1, waiting: 1 } });
+  expect(d.network).toEqual({ sent: 3, first: a + 100, last: a + 300, marks: { better: 1, tie: 0, worse: 1, waiting: 1, none: 0 } });
   expect(d.contract).toEqual({ batches: [{ at: a + 7200, games: 2, calls: [{ streamId: 1, direction: 'up' }] }], skipped: null });
   expect(d.open).toBe(true);
   expect(dayOf({ date: '2026-10-20', rows: rows.slice(0, 2), predictions: [] }).contract).toEqual({ batches: [], skipped: 'gas above the ceiling: …' });

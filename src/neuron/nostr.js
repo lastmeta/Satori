@@ -30,6 +30,7 @@ import { createWatch, followFilters, watchable, WATCH_SCAN_S, WATCH_CAP } from '
 import { isRelayUrl, serial } from '../util.js';
 import { EPOCH } from '../central/index.js';
 import { RELAY_WINDOW, cadenceOf } from '../window.js';
+import { HISTORY_SPAN_S } from './history.js';
 
 export const MAX_STREAMS = 100; // network_db.py:14-36, until central says (relay-config)
 export const RECONCILE_S = 3600; // start.py:292
@@ -408,8 +409,9 @@ export function createNostr({ db, key, aliasPubkey, central, defaults, makeRelay
   }
 
   /**
-   * At most daily, in the hourly pass: each stream's observations older than its window go (db.pruneRelay, batched),
-   * the watched streams' too (db.pruneWatch).
+   * At most daily, in the hourly pass, two rules. A relay stream and a watched one keep their window: older
+   * observations go (db.pruneRelay, db.pruneWatch, batched). A Satori Service stream keeps the history span
+   * (db.keepHistorySpan).
    */
   async function prune() {
     if (now() - prunedAt < RELAY_LIST_S) return;
@@ -418,6 +420,8 @@ export function createNostr({ db, key, aliasPubkey, central, defaults, makeRelay
     if (n) console.info(`[satori] relay observations pruned to each stream's window: ${n}`);
     const w = await watch.prune();
     if (w) console.info(`[satori] watched streams' observations pruned to each stream's window: ${w}`);
+    const h = await db.keepHistorySpan({ span: HISTORY_SPAN_S });
+    if (h) console.info(`[satori] Satori Service observations older than the history span removed: ${h}`);
   }
 
   // ── the track record (docs/design/track-record.md) ──

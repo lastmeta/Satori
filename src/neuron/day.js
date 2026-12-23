@@ -13,13 +13,16 @@ export function dayRange(date) {
 /**
  * A network prediction against no change: its 24 h forecast (t2) and no change (the stream's last value when it was
  * made) against the stream's first value 24 h on (up to a day late: a stream that stopped scores nothing).
- * obs: the stream's observations, oldest first, [{ ts, value }]. → 'better' | 'tie' | 'worse' | null (not yet)
+ * obs: the stream's observations, oldest first, [{ ts, value }]. → 'better' | 'tie' | 'worse' | null (not yet) |
+ * 'none': no value from when it was made or before, which none arriving later can fill (a day past the history span
+ * the app keeps: docs/design/nostr.md#data-growth).
  */
 export function networkMark(p, obs) {
   const at = p.made_at + DAY_S;
   const base = obs.findLast((o) => o.ts <= p.made_at);
   const actual = obs.find((o) => o.ts >= at && o.ts < at + DAY_S);
-  if (!base || !actual) return null;
+  if (!base) return 'none';
+  if (!actual) return null;
   const err = Math.abs(p.t2 - actual.value);
   const none = Math.abs(base.value - actual.value);
   if (!(none > 0)) return err > 0 ? 'worse' : 'tie';
@@ -55,7 +58,7 @@ export function dayOf({ date, rows, predictions }) {
   const [a, b] = dayRange(date);
   const inDay = (r) => r.at >= a && r.at < b;
   const sent = predictions.filter((p) => p.made_at >= a && p.made_at < b);
-  const marks = { better: 0, tie: 0, worse: 0, waiting: 0 };
+  const marks = { better: 0, tie: 0, worse: 0, waiting: 0, none: 0 };
   for (const p of sent) marks[p.mark ?? 'waiting'] += 1;
   const times = sent.map((p) => p.made_at);
   const batches = rows.filter((r) => r.kind === 'base' && inDay(r) && r.level === 'ok' && r.data?.games);

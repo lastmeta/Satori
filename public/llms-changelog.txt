@@ -4,6 +4,12 @@ The history of what changed for agents and for people driving the page,
 newest first. The current reference is /llms.txt; read that first. An entry's
 "below" or "above" meant /llms.txt as it was then.
 
+## Changed 2026-12-23 (the Satori Service's values are kept for 1,000 hours)
+
+- Once a day, each Satori Service stream's values older than 1,000 hours before its newest are deleted. `streams()`'s
+  `observations` counts what is kept. `day()`'s `marks` has `none`: predictions whose values are no longer kept (before,
+  they would have counted in `waiting`).
+
 ## Changed 2026-12-23 (the Satori Service's history is kept whole)
 
 - A poll fetches each stream's history from where it was last fetched, so the hours the app was closed are filled in:

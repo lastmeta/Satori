@@ -8,6 +8,7 @@
 //   await db.saveFits(list, at) → how many: the training pass's scores (src/neuron/train.js)
 //   await db.setRetrain(uuid, value) / db.saveRetrained(row, at) → how many: Retrain's request and result (src/neuron/retrain.js)
 //   await db.needHistory() → [{uuid, since, newest}] / db.addHistories([{uuid, rows}], at) → rows added (older than the newest polled only)
+//   await db.keepHistorySpan({ span }) → how many central observations older than the span went
 //   await db.unpredicted() → uuids whose latest observation has no prediction made from it
 //   await db.addPredictions(list) → ids / db.pending() / db.pendingCount() / db.markSent(ids, at) / db.dropPending(before)
 //   await db.resetCentral()                  // the central URL changed
@@ -158,16 +159,28 @@ export async function openDb(conn, closeDb = async () => conn.close()) {
         WHERE coalesce(o.ts, o.received_at) < c.cutoff OR o.ts > c.ahead LIMIT ?)`, buckets, Math.floor(now), AHEAD_S, Math.floor(now), batch);
     return Number(Count);
   });
+  /** One batch of keepHistorySpan. */
+  const keepSpanBatch = inOrder(async (span, batch) => {
+    const [{ Count }] = await rows(`DELETE FROM observations WHERE rowid IN (
+        SELECT o.rowid FROM observations o JOIN (
+          SELECT s.uuid, least(coalesce(s.history_at, n.newest), n.newest) - ? AS cutoff
+          FROM streams s JOIN (SELECT stream_uuid, max(ts) AS newest FROM observations GROUP BY stream_uuid) n
+            ON n.stream_uuid = s.uuid) c ON c.uuid = o.stream_uuid
+        WHERE o.ts < c.cutoff LIMIT ?)`, span, batch);
+    return Number(Count);
+  });
   const pruneWatchBatch = pruneBatch('watch_observations', 'watch_streams');
   const pruneRelayBatch = pruneBatch('relay_observations', 'relay_streams');
-  const prune = async (batchOf, { buckets, batch = 10_000, now = Date.now() / 1000 }) => {
+  /** A batch's DELETE (`one`, its own call in the queue) until one takes fewer than `batch`. → how many went */
+  const inBatches = async (batch, one) => {
     let total = 0;
     for (;;) {
-      const n = await batchOf(buckets, batch, now);
+      const n = await one();
       total += n;
       if (n < batch) return total;
     }
   };
+  const prune = (batchOf, { buckets, batch = 10_000, now = Date.now() / 1000 }) => inBatches(batch, () => batchOf(buckets, batch, now));
 
   return {
     version,
@@ -301,6 +314,13 @@ export async function openDb(conn, closeDb = async () => conn.close()) {
       }
       return added;
     }),
+    /**
+     * Each central stream keeps what a newcomer is given: the rows within `span` seconds of its newest; older ones go,
+     * `batch` at a time. Central's times only, no clock. While the history is not fetched up to the newest row, counted
+     * from history_at: a poll after a long absence stores one row far ahead of the rest, and needHistory reads where
+     * to fetch from in them. → how many went
+     */
+    keepHistorySpan: ({ span, batch = 10_000 }) => inBatches(batch, () => keepSpanBatch(span, batch)),
     /** Each target's champion spec: Map(uuid → {spec, score, persist, influence, generation, accepted, updated_at, fit_key, retrain}). */
     specs: inOrder(async () => new Map((await rows('SELECT * FROM model_specs')).map((r) =>
       [r.target_uuid, { spec: JSON.parse(r.spec), score: r.score, persist: r.persist ?? null,

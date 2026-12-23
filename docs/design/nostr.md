@@ -263,6 +263,23 @@ file grew without end. Now (`RELAY_WINDOW`, `src/neuron/nostr.js`):
   (`db.pruneRelay`; a row with no time of its own by its arrival), 10,000 to
   a statement, each its own call in the database's queue so a poll's writes go
   between them. The stream's count (`observations`) stays what was received.
+- **The Satori Service's streams** (`db.keepHistorySpan`, the same pass, its
+  own rule): each keeps what a newcomer is given, the rows within 1,000 h
+  (`HISTORY_SPAN_S`, [central.md](central.md#history-an-addition-beyond-lite))
+  of its newest; older ones are deleted. Central's times only, no clock.
+  While the history is not yet fetched up to the newest row, the span is
+  counted back from `history_at`: a poll after a long absence stores one row
+  far ahead of the rest, and the fetch that fills the gap starts from them.
+  Forecasts fit no worse without the older rows (2026-12-23, the engine on
+  central's real rows, 15,430 forecasts each way: median error against no
+  change 1.0000 with the span, 1.0028 with up to 10 months). What goes with
+  them: "How it did" points older than the span, for an app seldom opened,
+  and the marks of a day that old (`satori.day`: `none`). DuckDB keeps the
+  freed space for later writes, so a database grown before this keeps about
+  its size (a year's backlog in Chrome: 65 MB to 61, in 17 s, a batch at a
+  time); giving it back would take rebuilding the file, and none holds a year.
+  From one at the span, a year of hourly rows added and deleted stayed at
+  15-22 MB (11 at the start).
 
 **Measured** (2026-10-19, Chrome on OPFS through the app's own opener and
 schema, this shared box at load ~7.5: one 1-minute stream seeded for a year

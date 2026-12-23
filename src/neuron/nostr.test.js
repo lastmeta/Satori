@@ -673,6 +673,20 @@ describe('subscribe → follow → intake → `_pred`', () => {
     expect(await db.relayHistory(uuid)).toHaveLength(RELAY_WINDOW + 1);
   });
 
+  test('the hourly pass keeps each Satori Service stream to the history span, at most daily', async () => {
+    await boot();
+    openAll();
+    await settle();
+    await db.addObservations([0, 1, 2].map((k) => ({ stream_uuid: 'c-1', name: 'btc', meta: null, ts: clock - k * 600 * 3600, value: k })));
+    await nostr.reconcile(); // within a day of the start's pass: not again
+    await settle();
+    expect(await db.history('c-1')).toHaveLength(3);
+    clock += 86_400;
+    await nostr.reconcile();
+    await settle();
+    expect((await db.history('c-1')).map((p) => p.value)).toEqual([1, 0]); // the row 1,200 h behind the newest went
+  });
+
   test('intake skips: the same event from another relay, the same seq again, unsubscribed streams, bad signatures, heartbeats', async () => {
     await subscribed('btc');
     const u = relays.get(USER_RELAY);
