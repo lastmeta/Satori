@@ -1243,6 +1243,36 @@ describe('the track record: watching prediction streams (docs/design/track-recor
       expect(pages()).toEqual([]);
     }, 120_000);
 
+    test("discover()'s list counts from when its read began, not from when it was taken in", async () => {
+      await scanned([announce('btc'), predAnnounce('btc')]);
+      clock += 60;
+      const began = clock;
+      const c = relays.get(CENTRAL_RELAY);
+      const fetch = c.fetch;
+      c.fetch = async (filters) => {
+        const out = await fetch(filters);
+        clock = began + 2 * WATCH_SLACK_S; // the read took this long
+        return out;
+      };
+      await nostr.discover();
+      await settle();
+      clock += WATCH_SCAN_S;
+      await reload();
+      await openTogether();
+      expect(sinces()).toContain(began - WATCH_SLACK_S);
+    });
+
+    test('a discover() read cut off, places left free: that relay is read whole at the next load', async () => {
+      await scanned([announce('btc'), predAnnounce('btc')]);
+      silent(relays.get(CENTRAL_RELAY));
+      await nostr.discover();
+      await settle();
+      clock += 60;
+      await reload();
+      await openTogether();
+      expect(sinces(CENTRAL_RELAY)).toEqual([undefined]);
+    });
+
     test('a stored time ahead of the clock is not believed: read whole', async () => {
       await scanned([announce('btc'), predAnnounce('btc')]);
       clock -= 3 * 86_400; // the clock was fast then, and is put right
