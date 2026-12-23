@@ -181,7 +181,7 @@ function setup(a) {
         </div>
       </div>
       <div class="actions">${() => (state.connectFound ?? []).map((w) => html`<button class="primary" data-test="connect-to" data-rdns="${w.rdns}" disabled="${() => !!state.connecting}" @click="${() => a.connect(w.rdns)}">${`Connect ${w.name}`}</button>`.key(w.rdns))}</div>
-      <p class="muted small" hidden="${() => !state.connecting}">${() => `Waiting for ${state.connecting}: approve the account, then three signatures (twice for this app's keys, once for the link).`}</p>
+      <p class="muted small" hidden="${() => !state.connecting}">${() => `Waiting for ${state.connecting}: approve the account, then one signature, which links it to this app.`}</p>
       ${errorLine()}
       <div class="actions"><button type="button" @click="${() => a.goStep('choose')}">Back</button></div>
     </div>
@@ -260,7 +260,7 @@ export function render(root, a) {
       <p class="muted small" data-test="key-gone" hidden="${() => !state.keyGone}">${() => (state.keyGone?.unlock
         ? "The wallet's passphrase makes them again. Forgot it? Import the wallet again."
         : state.keyGone?.connected
-          ? 'Connect the wallet again, then its backup file brings them back (Settings › Restore keys).'
+          ? 'Connect the wallet again, then put back the alias and Nostr keys you saved (Settings › Restore keys).'
           : "The wallet's 24 words or private key, or its Docker files, bring them back.")} The keys this browser could not open are kept.</p>
       <form class="unlock" hidden="${() => !state.keyGone?.unlock}" @submit="${(e) => a.finishUpdate(form(e), e.target)}">
         <input name="pass" type="password" aria-label="Wallet passphrase to make the keys again" placeholder="Wallet passphrase" autocomplete="current-password" required>
@@ -277,7 +277,8 @@ export function render(root, a) {
       <p class="error" data-test="damaged-error">${() => state.fatal}</p>
       <p class="muted small">It may be damaged. You can set it aside and start again: the file is kept in this browser's
         storage for this site under another name, never deleted. Your keys are in it too, so you then import
-        your wallet again from its 24 words or private key (and the Nostr key from Backup), or import the Docker files.
+        your wallet again from its 24 words or private key, or connect it again and put back the alias and Nostr keys
+        you saved (Settings › Restore keys), or import the Docker files.
         Reload first if you want to try again.</p>
       <div class="actions">
         <button class="primary" data-test="set-aside" disabled="${() => state.busy === 'setAside'}" @click="${a.setAside}">${() => (state.busy === 'setAside' ? 'Setting aside…' : 'Set aside and start again')}</button>
