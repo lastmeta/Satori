@@ -199,12 +199,15 @@ test('a pool by call and on Settings: the open pools, stake with one, unstake (d
   test.setTimeout(180_000);
   const stub = await stubCentral(context);
   const [big, cheap] = fx.vectors.map((v) => v.ethAddress);
-  stub.pools = [{ address: big, pool_name: 'big pool', commission: 40 }, { address: cheap, pool_name: '', commission: 5 }];
+  const own = `0x${'11'.repeat(20)}`; // keeps every reward: open by the call, never offered on the page
+  stub.pools = [{ address: big, pool_name: 'big pool', commission: 40 }, { address: cheap, pool_name: '', commission: 5 },
+    { address: own, pool_name: 'its own', commission: 100 }];
   await openApp(page);
   await call(page, 'setup', { passphrase: PASS });
   await expect(page.locator('body')).toHaveAttribute('data-screen', 'home', { timeout: LOAD_TIMEOUT });
   expect(await call(page, 'pool')).toMatchObject({ address: null, isPool: false });
-  expect(await call(page, 'openPools')).toEqual([{ address: cheap, name: null, commission: 5 }, { address: big, name: 'big pool', commission: 40 }]);
+  expect(await call(page, 'openPools')).toEqual([{ address: cheap, name: null, commission: 5 }, { address: big, name: 'big pool', commission: 40 },
+    { address: own, name: 'its own', commission: 100 }]);
   await expect(call(page, 'stakeWithPool', '0x123')).rejects.toThrow('A pool address is a Base address');
   expect(await call(page, 'stakeWithPool', cheap.toLowerCase())).toMatchObject({ address: cheap, commission: 5 });
   expect(stub.poolCalls.at(-1)).toEqual({ method: 'POST', body: { pool_address: cheap } });
@@ -212,6 +215,8 @@ test('a pool by call and on Settings: the open pools, stake with one, unstake (d
   // on the Satori Service page: what it stakes with now; pick another from the list; unstake
   await call(page, 'go', 'service');
   await expect(page.locator('[data-test=pool-now]')).toContainText('5% fee');
+  await expect(page.locator('[data-test=pool-pick]')).toHaveCount(2);
+  await expect(page.locator('[data-test=pool-open]')).not.toContainText('its own');
   await page.locator('[data-test=pool-pick]', { hasText: 'big pool' }).click();
   await expect(page.locator('[data-test=pool-input]')).toHaveValue(big);
   await page.click('[data-test=pool-stake]');

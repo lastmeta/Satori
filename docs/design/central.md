@@ -189,7 +189,10 @@ rewards with it. The app does the same in **Service › Pool**:
   pool this wallet stakes with, or none.
 - **Open pools**: `GET /api/v1/pool/open` → `{pools: [{address, pool_name,
   commission}]}` (no token), listed by fee, lowest first; pick one or paste
-  an address.
+  an address. A pool that keeps 90% or more is not listed to pick (a fee of
+  1 to 100 is what opens a pool, so such a one is its owner's own, and a
+  stake there earns next to nothing); its pasted address still stakes, and
+  `openPools()` tells every open one with its fee.
 - **Stake with pool**: `POST /api/v1/lender/lend` `{"pool_address": "0x…"}`,
   signed in by the alias (Bearer): one pool at a time, so another replaces it.
   **Unstake**: `DELETE /api/v1/lender/lend`. Central's refusals are shown as

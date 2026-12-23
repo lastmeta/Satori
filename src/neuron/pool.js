@@ -5,6 +5,7 @@
 // (GET and DELETE /pool/membership, signed in by the alias).
 //   checkPoolAddress(input, { wallet, alias }) → checksummed, or throws in plain words (before any call)
 //   createPool({ central, wallet, alias }) → { status, known, read(), stake(address), unstake(), leave(), reset() }
+//   offered(status.open) → the ones the page lists to pick
 import { getAddress, isAddress, zeroAddress } from 'viem';
 
 export const NOT_BASE = 'A pool address is a Base address: 0x and 40 hex characters.';
@@ -16,6 +17,11 @@ export const NOT_WORKER = 'No pool lists this app as its worker.';
 const HEX40 = /^0x[0-9a-fA-F]{40}$/;
 const nowS = () => Date.now() / 1000;
 const same = (a, b) => !!a && !!b && a.toLowerCase() === b.toLowerCase();
+
+/** The open pools the page offers to pick: one that keeps 90% or more of the rewards is left out. A fee of 1 to 100 is
+ *  what opens a pool, so such a pool is its owner's own, and a stake there earns next to nothing; its address still
+ *  stakes with it when pasted. */
+export const offered = (open) => open.filter((p) => (p.commission ?? 0) < 90);
 
 /** A pool address typed or given → it, EIP-55 checksummed; refused: not 0x and 40 hex, a bad checksum, zero, this app's own. */
 export function checkPoolAddress(input, { wallet = null, alias = null } = {}) {

@@ -8,6 +8,7 @@ import { state } from './state.js';
 import { backupPanel, form, idRow, servicePause } from './parts.js';
 import { storageText, relayText, BLOCKED_NOTE, shortHash, timeOfDay } from './format.js';
 import { ADD_TO } from '../neuron/health.js';
+import { offered } from '../neuron/pool.js';
 
 /** The wallet in use's name (docs/design/wallets.md#names), shown under its address. */
 const walletName = () => state.wallets.wallets.find((w) => w.active)?.name ?? '';
@@ -159,7 +160,7 @@ export function rewardCard(a) {
 
 /**
  * The pool this wallet stakes with for off-chain scoring (docs/design/central.md#the-pool), as Satori Lite's Stake page:
- * one of the open pools picked, or an address pasted. Read when Settings opens; signed in by the alias (no wallet, no gas).
+ * one of the open pools picked (those that keep under 90%: pool.js offered), or an address pasted. Read when Settings opens; signed in by the alias (no wallet, no gas).
  */
 export function poolCard(a) {
   const p = () => state.pool;
@@ -174,9 +175,9 @@ export function poolCard(a) {
         : p().address ? `${p().name ? `${p().name} · ` : ''}${shortHash(p().address)}${p().commission != null ? ` · ${fee(p())}` : ''}` : 'No pool')}</span></div>
       <p class="muted small" data-test="pool-is-pool" hidden="${() => !p().isPool}">This wallet runs a pool, so it can't stake with another.</p>
       <p class="error small" role="alert" data-test="pool-read-error" hidden="${() => !p().error}">${() => p().error ?? ''} <button class="small-btn" type="button" disabled="${() => p().reading}" @click="${a.readPool}">Try again</button></p>
-      <div class="pool-list" data-test="pool-open" hidden="${() => !p().open.length}">
+      <div class="pool-list" data-test="pool-open" hidden="${() => !offered(p().open).length}">
         <span class="label">Open pools</span>
-        ${() => p().open.map((x) => html`<button type="button" class="small-btn pool-pick" data-test="pool-pick" title="${x.address}" @click="${() => a.pickPool(x.address)}">${x.name || shortHash(x.address)} · ${fee(x)}</button>`.key(x.address))}
+        ${() => offered(p().open).map((x) => html`<button type="button" class="small-btn pool-pick" data-test="pool-pick" title="${x.address}" @click="${() => a.pickPool(x.address)}">${x.name || shortHash(x.address)} · ${fee(x)}</button>`.key(x.address))}
       </div>
       <label>Pool address
         <input name="address" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="0x… or pick one above" required data-test="pool-input">

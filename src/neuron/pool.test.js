@@ -1,6 +1,6 @@
 // The pool this wallet stakes with (docs/design/central.md#the-pool).
 import { describe, expect, test, vi } from 'vitest';
-import { createPool, checkPoolAddress, NOT_BASE, BAD_CHECKSUM, OWN, NOT_STAKED, NOT_WORKER } from './pool.js';
+import { createPool, checkPoolAddress, offered, NOT_BASE, BAD_CHECKSUM, OWN, NOT_STAKED, NOT_WORKER } from './pool.js';
 
 const WALLET = '0x3a91ecc0dde5bfea5773345D5f61c894bc84B6E7';
 const ALIAS = '0x7E5F4552091A69125d5DfCb7b8C2659029395Bdf';
@@ -30,6 +30,14 @@ describe('checkPoolAddress', () => {
     expect(() => checkPoolAddress(POOL.replace('B5A', 'b5A'))).toThrow(BAD_CHECKSUM);
     expect(() => checkPoolAddress(WALLET.toLowerCase(), { wallet: WALLET })).toThrow(OWN);
     expect(() => checkPoolAddress(ALIAS, { alias: ALIAS })).toThrow(OWN);
+  });
+});
+
+describe('offered', () => {
+  test('a pool that keeps 90% or more is not offered to pick; the order stays', () => {
+    const open = [5, null, 89, 90, 99, 100].map((commission, i) => ({ address: `0x${String(i).repeat(40)}`, name: null, commission }));
+    expect(offered(open).map((p) => p.commission)).toEqual([5, null, 89]);
+    expect(offered([])).toEqual([]);
   });
 });
 
