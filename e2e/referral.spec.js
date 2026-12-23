@@ -1,6 +1,7 @@
 // Referral in the app (docs/design/base.md#referral-invite-links), against the fake D6 behind /rpc and the stub
-// central2 as base.spec.js: an invite link opened by a new neuron sends nothing; Stake registers its referrer from the
-// wallet first; the neuron's own invite link names the wallet.
+// central2 as base.spec.js: an invite link opened by a new neuron sends nothing, and Set up says who invited; Stake
+// registers its referrer from the wallet first; the neuron's own invite link names the wallet, and Share says what it
+// earns.
 import { expect, test } from '@playwright/test';
 import { fakeSatori, E18 } from '../test/fake-satori.js';
 import { INVITE_EARNS } from '../src/ui/format.js';
@@ -16,7 +17,7 @@ const fact = (page, name) => page.locator(`[data-test=base-${name}]`);
 const go = (page, tab) => page.evaluate((t) => window.satori.go(t), tab);
 
 test('an invite link: held on the visit, registered by the wallet at Stake; the neuron\'s own link is the wallet\'s', async ({ context, page }) => {
-  test.setTimeout(180_000);
+  test.setTimeout(300_000);
   const chain = fakeSatori({ round: ROUND, hour: 9 });
   const { s, rpc } = chain;
   await stubCentral(context, { rpc });
@@ -32,10 +33,25 @@ test('an invite link: held on the visit, registered by the wallet at Stake; the 
   expect(base.inviteLink).toBe(`http://localhost:5180/?ref=${base.wallet.address}`);
   expect(rpc.sent).toHaveLength(0); // opening the link sends nothing
 
+  // the Wallet tab says who invited, beside Stake; the Referral card, with the invite link, is on Satori Contract, which
+  // a wallet with nothing staked reaches from the nav (a phone: Menu)
   await go(page, 'wallet');
-  await expect(fact(page, 'referral')).toHaveText(/^Invited by 0xabab…abab, registered when you stake$/);
+  await expect(fact(page, 'referral-note')).toBeVisible();
   await expect(fact(page, 'referral-note')).toContainText('Staking, or your first prediction in the Game tab, registers them as your referral');
+  await page.locator('[data-test=nav-contract]').click();
+  await expect(fact(page, 'referral')).toBeVisible();
+  await expect(fact(page, 'referral')).toHaveText(/^Invited by 0xabab…abab, registered when you stake$/);
+  await expect(fact(page, 'invite')).toBeVisible();
   await expect(fact(page, 'invite')).toHaveText(base.inviteLink);
+  await expect(page.locator('[data-test=contract-referral-card]').getByText(INVITE_EARNS)).toBeVisible();
+  const computer = page.viewportSize();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await go(page, 'home');
+  await page.locator('[data-test=tab-menu]').click();
+  await page.locator('[data-test=tab-contract]').click();
+  await expect(fact(page, 'invite')).toBeVisible();
+  await page.setViewportSize(computer);
+  await go(page, 'wallet');
 
   // Share, top right: the invite link to the device's share sheet (a stub here), else copied
   await page.evaluate(() => { window.__shared = []; navigator.share = async (d) => void window.__shared.push(d); });
@@ -68,16 +84,17 @@ test('an invite link: held on the visit, registered by the wallet at Stake; the 
     [V, 'setReferral'], [I, 'setPredictorFee'], [I, 'setAllowedDelegator'], [V, 'delegatePredictionPower'],
   ]);
   expect(s.referral[V]).toBe(REFERRER);
-  await expect(fact(page, 'referral')).toHaveText(/^0xabab…abab$/i);
   await expect(fact(page, 'referral-note')).toBeHidden();
   await expect(page.locator('[data-test=base-txs] code').first()).toHaveText(/^Wallet: registers who invited you 0x/);
   expect((await page.evaluate(() => window.satori.base())).pendingReferrer).toBeNull();
+  await go(page, 'contract');
+  await expect(fact(page, 'referral')).toBeVisible();
+  await expect(fact(page, 'referral')).toHaveText(/^0xabab…abab$/i);
 
   const size = page.viewportSize();
   const box = (sel) => page.locator(sel).first().boundingBox();
   // Share with no share sheet also says, for a few seconds, what the link earns: the header keeps its height (a computer,
   // and a narrow window, the wallet unlocked), and the Game's screen gives the line its room, its buttons above the bar
-  await expect(page.locator('[data-test=contract-referral-card]')).toContainText(INVITE_EARNS);
   const said = page.locator('[data-test=share-said]');
   for (const [width, height] of [[1280, 720], [1100, 720], [360, 740]]) {
     await page.setViewportSize({ width, height });

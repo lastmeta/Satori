@@ -196,15 +196,19 @@ registers it, as part of Stake.
   app's (`/?ref=`) and the Game tab's (`/?ref=…#game`).
 - **Invite.** `<this origin>/?ref=<the wallet's Base address>`: the referrer is
   paid into `unclaimedRewards[wallet]`, which Claim already collects. The
-  Wallet tab shows the link with a Copy button, and the header's **Share**
+  Referral card on the **Satori Contract** tab shows the link with a Copy
+  button (any wallet reaches it, staked or not: the top nav, a phone's Menu;
+  the Wallet tab has no invite link), and the header's **Share**
   (top right, on every tab once the neuron runs) sends it to the device's share
   sheet, or copies it where there is none (a computer without one): the button
   then reads "Invite link copied", in three small lines in its own 44 px so the
   header never moves, and for 6 s a line under the header says what the link
   earns (`share-said`; the Referral card's own sentence, `INVITE_EARNS`). The
   Game's screen shrinks by the line's height, so its buttons stay in reach.
-- **Said before it happens.** The Wallet tab's Referral fact reads "Invited by
-  0x… (set when you stake)" while one is held, the address once set, else "None".
+- **Said before it happens.** While one is held, the Wallet tab's Staking card
+  says what Stake does with it (`base-referral-note`), and the Satori Contract
+  tab's Referral fact reads "Invited by 0x…, registered when you stake"; once
+  set it is the address, else "None".
 - **Not built:** the dapp's earnings and "You've referred" lists, which read an
   indexer (`/referrals`, `/referred-by`) the neuron does not use; what a
   referrer earns is already in Claimable.
@@ -816,8 +820,9 @@ Streams tab"), as the dapp's Vote panel does (`UI/hooks/useVoting.ts`,
   SATORI is staked with this app, so it can't also play Satori Daily by
   hand. Unstake to play manually.", while not "Stake with this app to let
   it predict every round, or play Satori Daily by hand.", with Satori Daily
-  linked; the Referral fact, and under the card's actions Your invite link
-  (`<origin>/?ref=<the wallet>`) with Copy ([Referral](#referral-invite-links)). Stake with this app or Unstake and Claim, each asking
+  linked. The Referral fact and Your invite link (`<origin>/?ref=<the wallet>`,
+  with Copy) are not on this tab but on **Satori Contract**, in its Referral card
+  ([Referral](#referral-invite-links)). Stake with this app or Unstake and Claim, each asking
   for the passphrase in place while the wallet is locked (and locking it again
   after, [keys.md](keys.md#the-wallet-locks-on-its-own)), and Send from the
   wallet (SATORI or ETH: [the review and the passphrase each time](#send-the-passphrase-each-time)); each action lists its
