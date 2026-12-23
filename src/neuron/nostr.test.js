@@ -1212,6 +1212,37 @@ describe('the track record: watching prediction streams (docs/design/track-recor
       expect(sinces(USER_RELAY)).toEqual([undefined]);
     }, 120_000);
 
+    /** The relay's list goes unanswered, as past the 10 s wait: relay.js hands back what came, marked `cut`. */
+    const silent = (r) => {
+      const fetch = r.fetch;
+      r.fetch = async (filters) => (filters[0].limit ? Object.assign([], { cut: true }) : fetch(filters));
+    };
+
+    test('a read cut off by a timeout, places left free: that relay is read whole at the next load, not 6 h on', async () => {
+      await boot();
+      relays.get(CENTRAL_RELAY).stored.push(announce('btc'), predAnnounce('btc'));
+      silent(relays.get(CENTRAL_RELAY));
+      await openTogether();
+      expect((await status()).streams).toBe(0);
+      clock += 60;
+      await reload();
+      await openTogether();
+      expect((await status()).streams).toBe(1);
+      expect(sinces(CENTRAL_RELAY)).toContain(undefined);
+    });
+
+    test('a read cut off with the set full loses nothing: not read again', async () => {
+      await boot();
+      relays.get(CENTRAL_RELAY).stored.push(...full());
+      silent(relays.get(USER_RELAY));
+      await openTogether();
+      expect((await status()).streams).toBe(200);
+      clock += 60;
+      await reload();
+      await openTogether();
+      expect(pages()).toEqual([]);
+    }, 120_000);
+
     test('a stored time ahead of the clock is not believed: read whole', async () => {
       await scanned([announce('btc'), predAnnounce('btc')]);
       clock -= 3 * 86_400; // the clock was fast then, and is put right

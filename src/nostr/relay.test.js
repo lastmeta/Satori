@@ -87,6 +87,7 @@ describe('relay', () => {
     last().msg(['EVENT', id, ev('b')]);
     last().msg(['EOSE', id]);
     expect((await p).map((e) => e.id)).toEqual(['a', 'b']);
+    expect((await p).cut).toBeUndefined(); // all of it: the relay said EOSE
     expect(last().sent.at(-1)).toEqual(['CLOSE', id]);
     expect(events).toEqual([]); // fetched events are not kept-subscription events
 
@@ -96,10 +97,12 @@ describe('relay', () => {
     last().msg(['EVENT', id2, ev('c')]);
     vi.advanceTimersByTime(500);
     expect((await q).map((e) => e.id)).toEqual(['c']);
+    expect((await q).cut).toBe(true); // no EOSE: there may be more
 
     const c = r.fetch([{ kinds: [1] }]);
     last().msg(['CLOSED', last().sent.at(-1)[1], 'error: too many']);
-    expect(await c).toEqual([]);
+    const closed = await c;
+    expect([closed.length, closed.cut]).toEqual([0, true]);
   });
 
   test("publish resolves on the relay's OK; false, a timeout or a drop is not ok", async () => {
@@ -121,7 +124,7 @@ describe('relay', () => {
     const f = r.fetch([{ kinds: [1] }]);
     last().drop();
     expect(await d).toEqual({ ok: false, message: 'disconnected' });
-    expect(await f).toEqual([]);
+    expect(await f).toEqual(Object.assign([], { cut: true })); // nothing came, and the relay may hold more
   });
 
   test('reconnect with backoff (1 s doubling to 5 min, ±20 %); a first EOSE or 30 s open resets it; subscriptions re-sent', () => {

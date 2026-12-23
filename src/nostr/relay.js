@@ -3,7 +3,7 @@
 //   const r = createRelay(url, { onEvent(subId, event), onOpen(r), onState(state), onRefused() })
 //   r.connect()                    // and reconnect with backoff until r.close(); r.retryAt: the next try (ms) or null
 //   r.sub(id, filters) / r.unsub(id)   // kept: re-sent after every reconnect
-//   await r.fetch(filters)         // one REQ until EOSE (10 s at most) → events
+//   await r.fetch(filters)         // one REQ until EOSE (10 s at most) → events; `cut` on them when no EOSE came
 //   await r.publish(event)         // → { ok, message } from the relay's OK
 // state: 'connecting' | 'open' | 'closed'. Events are passed on unchecked. downSince: since when it has not been
 // open (ms), while it is to connect (Home gives a reconnect a grace before it counts as down).
@@ -101,7 +101,7 @@ export function createRelay(url, { WebSocket = globalThis.WebSocket, onEvent = (
         console.warn(`[satori] relay ${url} closed subscription ${a}: ${b ?? ''}`);
         onRefused();
       }
-      fetches.get(a)?.done();
+      fetches.get(a)?.done(type === 'EOSE');
     } else if (type === 'NOTICE') {
       notice = String(a ?? '');
       console.warn(`[satori] relay ${url} notice: ${notice}`); // NIP-01's NOTICE names no subscription (strfry's "bad req" is one)
@@ -189,10 +189,11 @@ export function createRelay(url, { WebSocket = globalThis.WebSocket, onEvent = (
       if (state !== 'open') return Promise.reject(new Error(`${url}: not connected`));
       const id = `f${++n}`;
       return new Promise((resolve) => {
-        const f = { events: [], done: () => {
+        const f = { events: [], done: (whole = false) => {
           clearTimeout(t);
           fetches.delete(id);
           send(['CLOSE', id]);
+          if (!whole) f.events.cut = true; // timed out, closed or dropped: the relay may hold more
           resolve(f.events);
         } };
         const t = setTimeout(f.done, timeoutMs);

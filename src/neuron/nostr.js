@@ -441,13 +441,15 @@ export function createNostr({ db, key, aliasPubkey, central, defaults, makeRelay
     return new Set([...gone, ...retired]);
   }
   /** `at`: when its read began; `partial`: some relay was asked only for what is new, so what it found is not all there is. */
-  const applyWatch = ({ list, gone, reached: got = [], at, partial = false }) => applyLine(async () => {
+  const applyWatch = ({ list, gone, reached: got = [], cut = [], at, partial = false }) => applyLine(async () => {
     noteDirect(list.map((x) => x.event));
     const r = await watch.apply(list, { gone: await goneWith(gone), bought: market.bought() });
     watchedAt = at;
     reached = new Set(got);
     watchInfo = { found: partial ? null : r.found, left: partial ? null : r.left, error: null };
-    await db.set('nostr_watch_scan', { at, reached: got, found: watchInfo.found, left: watchInfo.left });
+    // a relay whose read was cut off with places still free is not kept as reached: the next load reads it whole
+    const whole = watch.count().streams < WATCH_CAP ? got.filter((u) => !cut.includes(u)) : got;
+    await db.set('nostr_watch_scan', { at, reached: whole, found: watchInfo.found, left: watchInfo.left });
     await db.checkpoint(); // over a reload: not asked for again within 6 h, then only for what is new
     if (r.changed) await refollow();
     onChange();
@@ -577,7 +579,9 @@ export function createNostr({ db, key, aliasPubkey, central, defaults, makeRelay
       const f = { kinds: [KIND.ANNOUNCE], limit: PAGE };
       if (until !== undefined) f.until = until;
       if (since !== undefined) f.since = since;
-      const fresh = (await relay.fetch([f])).filter((e) => e?.id && !seen.has(e.id));
+      const page = await relay.fetch([f]);
+      if (page.cut) out.cut = true;
+      const fresh = page.filter((e) => e?.id && !seen.has(e.id));
       if (!fresh.length) {
         if (until === undefined || stepped) break;
         until -= 1;
@@ -610,17 +614,18 @@ export function createNostr({ db, key, aliasPubkey, central, defaults, makeRelay
     const from = new Map(); // event id → the relays that sent it
     const asked = await readable();
     const got = []; // the relays whose catalog came back
+    const cut = []; // of those, the ones a timeout cut short
     let answered = 0;
     let whole = true;
     tell('ask', 0, asked.length);
     const events = (await Promise.all(asked.map(async (e) => {
-      const list = await pages(e.relay, enough).then((x) => (got.push(e.url), x), () => []);
+      const list = await pages(e.relay, enough).then((x) => (got.push(e.url), x.cut && cut.push(e.url), x), () => []);
       if (enough?.(list)) whole = false;
       for (const ev of list) from.set(ev.id, [...(from.get(ev.id) ?? []), e.url]);
       tell('ask', ++answered, asked.length);
       return list;
     }))).flat();
-    return { events, from, reached: got, whole };
+    return { events, from, reached: got, cut, whole };
   }
   function scan(step, reuse = false) {
     if (reuse && lastScan?.whole && now() - lastScan.at < SCAN_REUSE_S) return Promise.resolve(lastScan);
@@ -707,7 +712,11 @@ export function createNostr({ db, key, aliasPubkey, central, defaults, makeRelay
           // the ones we know and every one's source, as they are now: one filter per author (≤ MAX_FILTERS a request)
           const byName = async (pairs, more = []) => {
             const filters = [...more, ...followFilters(pairs).map((f) => ({ ...f, kinds: [KIND.ANNOUNCE] }))];
-            for (let i = 0; i < filters.length; i += MAX_FILTERS) events.push(...await e.relay.fetch(filters.slice(i, i + MAX_FILTERS)));
+            for (let i = 0; i < filters.length; i += MAX_FILTERS) {
+              const page = await e.relay.fetch(filters.slice(i, i + MAX_FILTERS));
+              if (page.cut) events.cut = true;
+              events.push(...page);
+            }
           };
           const pairs = [...watch.pairs(), ...[...market.bought()].map((k) => k.split(':')).filter(([p, s]) => p && s), ...sources(events)];
           await byName(pairs, [{ kinds: [KIND.ANNOUNCE], authors: [key.pubkey] }]);
@@ -731,7 +740,7 @@ export function createNostr({ db, key, aliasPubkey, central, defaults, makeRelay
       for (const { url } of read) for (const ev of got.get(url)) from.set(ev.id, [...new Set([...(from.get(ev.id) ?? []), url])]);
       const signed = await genuine(read.flatMap((e) => got.get(e.url)), (done, total) => step('verify', done, total));
       return { list: catalog(signed), gone: tombstoned(signed), from, reached: [...got.keys()], at,
-        partial: [...got.keys()].some((u) => recent.has(u)) };
+        cut: read.filter((e) => got.get(e.url).cut).map((e) => e.url), partial: [...got.keys()].some((u) => recent.has(u)) };
     }
 
     await ask(asked);
@@ -950,7 +959,8 @@ export function createNostr({ db, key, aliasPubkey, central, defaults, makeRelay
       return progress.run('discover', async (step) => {
         const scanned = await scan(step);
         const signed = await genuine(scanned.events, (done, total) => step('verify', done, total));
-        const all = { list: catalog(signed), gone: tombstoned(signed), from: scanned.from, reached: scanned.reached, at: scanned.began };
+        const all = { list: catalog(signed), gone: tombstoned(signed), from: scanned.from, reached: scanned.reached, cut: scanned.cut,
+          at: scanned.began };
         background(applyWatch(all)); // the watched set, from the same catalog (it notes who takes direct links)
         return marked(all.list, all.from, await activeUuids());
       });

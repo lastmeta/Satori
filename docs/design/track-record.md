@@ -103,6 +103,9 @@ unannounced one for what it is.
   one missing 7 days with nothing new to take its place; a network smaller
   than the cap; an announcement that reaches a relay late, made before), the
   relays are read again without `since` (`selectWatched`'s `short`).
+  A relay that stopped answering part way (no `EOSE`) while places are left
+  free is not kept as reached, so the next load reads it whole (in the same
+  session it waits, as before).
   After a scan that used `since`, how many are on the relays is not known:
   `found` and `left` are null and the card says nothing of the unwatched.
 - **Dropped.** A watched stream missing from the catalog for 7 days (its
