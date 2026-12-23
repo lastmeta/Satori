@@ -4,7 +4,7 @@ import {
   fmtCadence, shortKey, catalogTitle, relayText, relaysText, BLOCKED_NOTE, obsText, catalogMatch, predText,
   shortHash, amountText, delegationText, claimableText, gasText, batchText, checkText, claimLine, rpcText, rpcTitle, stepText, referralText, referralNote,
   storageText, playNote, modelText, historyText, daysText, lockInText, ethFeeText, engineText, openingText,
-  saleText, countsFresh, boughtText, graceText, buyerText, valueText, unitText, shareText, votesText, INVITE_EARNS,
+  saleText, countsFresh, boughtText, graceText, buyerText, valueText, unitText, shareText, votesText, INVITE_EARNS, invitedNote,
 } from './format.js';
 import { rememberOrientation } from '../chain/streamOrientation.js';
 
@@ -377,4 +377,8 @@ test('countsFresh: the card\'s counts are those of the search in the box, not th
 
 test('what an invite link earns: one sentence, said by Share and by the Referral card', () => {
   expect(INVITE_EARNS).toBe('Whoever opens it and stakes with their own app becomes your referral: you earn 5% of the rewards they earn, and it costs them nothing.');
+});
+
+test('invitedNote: who invited, the address short, and what it costs', () => {
+  expect(invitedNote(`0x${'ab'.repeat(20)}`)).toBe('You were invited by 0xabab…abab. When you earn, they earn a 5% bonus, and it costs you nothing.');
 });

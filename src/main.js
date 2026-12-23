@@ -84,6 +84,7 @@ let registration = null; // this page load's register result
 let poller = null;
 let base = null; // the Base flow
 const invitedBy = referrerOf(location.search); // an invite link's ?ref= (docs/design/base.md#referral-invite-links), read once at load
+state.invitedBy = invitedBy; // Set up's card says who invited
 let pool = null; // the pool this wallet stakes with (src/neuron/pool.js): read when Settings opens
 let reward = null; // the reward address, as the Satori Service keeps it (src/neuron/reward.js): read when Settings opens
 let activity = null; // the activity log Home's health reads (docs/design/health.md)

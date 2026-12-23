@@ -6,7 +6,7 @@ import { html, watch } from '@arrow-js/core';
 import { MIN_PASSPHRASE } from '../keys/index.js';
 import { state } from './state.js';
 import { form, wordList } from './parts.js';
-import { lockInText, engineText, openingText, shortHash, INVITE_EARNS, WHAT_IS } from './format.js';
+import { lockInText, engineText, openingText, shortHash, invitedNote, INVITE_EARNS, WHAT_IS } from './format.js';
 import { home } from './home.js';
 import { gameTab } from './game.js';
 import { streamsTab } from './streams.js';
@@ -106,6 +106,7 @@ function setup(a) {
     <div hidden="${showStep('choose')}">
       <h2>Set up Satori</h2>
       <p data-test="what-is">${WHAT_IS} <a href="${EXPLAIN_URL}" target="_blank" rel="noopener">What is Satori?</a></p>
+      <p data-test="setup-invited" hidden="${() => !state.invitedBy}">${() => (state.invitedBy ? invitedNote(state.invitedBy) : '')}</p>
       <p class="muted">Your <strong>wallet</strong> holds your funds: here, encrypted with your passphrase, or in your
         own wallet app (MetaMask or another), connected. The app signs its own work with a key it keeps for itself, so it
         runs on its own.</p>

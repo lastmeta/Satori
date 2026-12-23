@@ -10,6 +10,7 @@ import { stubCentral } from './stub.js';
 const PASS = 'correct horse battery';
 const ROUND = 20741;
 const REFERRER = '0x' + 'ab'.repeat(20);
+const INVITED = 'You were invited by 0xabab…abab. When you earn, they earn a 5% bonus, and it costs you nothing.';
 
 const fact = (page, name) => page.locator(`[data-test=base-${name}]`);
 const go = (page, tab) => page.evaluate((t) => window.satori.go(t), tab);
@@ -20,6 +21,8 @@ test('an invite link: held on the visit, registered by the wallet at Stake; the 
   const { s, rpc } = chain;
   await stubCentral(context, { rpc });
   await openApp(page, `/?ref=${REFERRER}`);
+  // the Set up card her friend meets says who invited
+  await expect(page.locator('.setup [data-test=setup-invited]')).toHaveText(INVITED);
   await page.evaluate((p) => window.satori.setup({ passphrase: p }), PASS);
   await expect(page.locator('[data-test=alias]')).toHaveText(/^0x[0-9a-fA-F]{40}$/, { timeout: LOAD_TIMEOUT });
   const base = await page.evaluate(() => window.satori.base());
@@ -101,3 +104,19 @@ test('an invite link: held on the visit, registered by the wallet at Stake; the 
   await page.screenshot({ path: process.env.SHOTS ? 'docs/screenshots/referral.png' : test.info().outputPath('referral.png'), fullPage: true });
   await page.setViewportSize(size);
 });
+
+test('Set up says who invited only for a valid ?ref=, and only on its first step', async ({ context, page }) => {
+  await stubCentral(context);
+  const line = page.locator('[data-test=setup-invited]');
+  for (const url of ['/', '/?ref=0x1234', `/?ref=0x${'0'.repeat(40)}`]) {
+    await openApp(page, url);
+    await expect(page.getByRole('button', { name: 'Create a wallet' })).toBeVisible();
+    await expect(line, url).toBeHidden();
+  }
+  await openApp(page, `/?ref=${REFERRER}`);
+  await expect(line).toBeVisible();
+  await page.getByRole('button', { name: 'Create a wallet' }).click(); // the next step
+  await expect(page.getByRole('button', { name: 'I wrote them down' })).toBeVisible();
+  await expect(line).toBeHidden();
+});
+

@@ -295,6 +295,9 @@ export function referralText(b) {
 /** What Stake also does when an invite is held, said before it does it. */
 export const referralNote = (ref) => `Invited by ${ref}. Staking, or your first prediction in the Game tab, registers them as your referral, once and for good: ${REFERRAL_PCT}% of the rewards your wallet earns goes to them instead of to the project, and you earn the same either way.`;
 
+/** Set up's line when the app was opened from an invite link (`ref`): who invited, and what that means for them. */
+export const invitedNote = (ref) => `You were invited by ${shortHash(ref)}. When you earn, they earn a ${REFERRAL_PCT}% bonus, and it costs you nothing.`;
+
 /** The alias's gas: its ETH and about how many daily batches it pays for. */
 export function gasText(id) {
   if (id?.eth == null) return '–';

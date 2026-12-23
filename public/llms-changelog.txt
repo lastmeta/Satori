@@ -8,6 +8,7 @@ newest first. The current reference is /llms.txt; read that first. An entry's
 
 - Without a share sheet, Share (`share`) reads "Invite link copied" (was "Link copied"), and a line under the header
   (`share-said`) says for 6 s what the link earns, the sentence the Referral card (`contract-referral-card`) says.
+- Opened with a valid `?ref=`, Setup's card says who invited (`setup-invited`, under `what-is`).
 
 ## Changed 2026-12-23 (the Satori phone app: the keys come back with the wallet)
 
