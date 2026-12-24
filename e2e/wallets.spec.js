@@ -365,7 +365,7 @@ test('every prompt that answers Wrong passphrase goes on with the way back; Sett
   const help = page.locator('[data-test=help]');
   await expect(help.locator('a')).toHaveAttribute('href', 'https://discord.gg/va6FK77R3F');
   await expect(help).toContainText('Nobody from Satori will ever ask for your words or your passphrase.');
-  await expect(help.locator('[data-test=help-lost]')).toHaveText("Lost a phone with this app? Its wallet stays locked behind your passphrase. Its alias and Nostr key don't: whoever can open that browser can predict as you, spend the alias's gas and change where the Satori Service sends your rewards. If the phone was not locked, or the passphrase is a weak one, move your SATORI to a new wallet.");
+  await expect(help.locator('[data-test=help-lost]')).toHaveText('Lost a phone with this app? Its wallet stays locked behind your passphrase, but whoever can open the app there can predict as you and change where your rewards go. If that phone had no lock, or the passphrase is a weak one, move your SATORI to a new wallet.');
   for (const theme of ['light', 'dark']) {
     await page.evaluate((t) => window.satori.setTheme(t), theme);
     await help.scrollIntoViewIfNeeded();

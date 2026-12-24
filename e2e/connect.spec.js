@@ -88,6 +88,7 @@ test('Connect a wallet: the link it signs; Stake, Send, Backup asked of its wall
   await expect(page.locator('[data-test=wallet-connected]')).toContainText('in TestWallet: it asks you each time');
   await expect(page.getByLabel('Wallet passphrase', { exact: true })).toBeHidden();
   await expect(page.getByRole('button', { name: 'Wallet words' })).toBeHidden();
+  await expect(page.locator('[data-test=help-lost]')).toHaveText('Lost a phone with this app? Your funds are in TestWallet, behind its own lock, but whoever can open the app there can predict as you and change where your rewards go. If that phone had no lock, move your SATORI to a new wallet.');
   await shot(page, page.locator('#settings-keys'), 'connected-keys-phone');
   await expect(page.evaluate(() => window.satori.unlock('anything'))).rejects.toThrow('This wallet is connected');
 

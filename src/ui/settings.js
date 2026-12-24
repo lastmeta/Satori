@@ -315,7 +315,7 @@ function device(a) {
 
 const DISCORD_URL = 'https://discord.gg/va6FK77R3F'; // the one satorinet.io gives
 /** What a lost phone leaves open, from what is sealed and what is not (docs/design/keys.md#a-lost-device). */
-const lostText = () => `Lost a phone with this app? ${state.connected ? `Your funds are in ${state.connected.name}, behind its own lock.` : 'Its wallet stays locked behind your passphrase.'} Its alias and Nostr key ${state.connected ? "aren't locked" : "don't"}: whoever can open that browser can predict as you, spend the alias's gas and change where the Satori Service sends your rewards. If the phone was not locked${state.connected ? '' : ', or the passphrase is a weak one'}, move your SATORI to a new wallet.`;
+const lostText = () => `Lost a phone with this app? ${state.connected ? `Your funds are in ${state.connected.name}, behind its own lock` : 'Its wallet stays locked behind your passphrase'}, but whoever can open the app there can predict as you and change where your rewards go. If that phone had no lock${state.connected ? '' : ', or the passphrase is a weak one'}, move your SATORI to a new wallet.`;
 function help() {
   return html`
   <section class="card settings-section" id="settings-help" data-test="help">
