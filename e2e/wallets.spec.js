@@ -305,8 +305,10 @@ test('a forgotten passphrase, on a phone: her words at Import are answered at Co
   await page.locator('[data-test=already-reset]').filter({ visible: true }).click();
   const panel = page.locator('[data-test=reset-panel]');
   const field = page.locator('[data-test=reset-form] textarea');
+  const form = page.locator('[data-test=reset-form]');
   await expect(panel).toHaveAttribute('data-open', 'true', { timeout: LOAD_TIMEOUT });
   await expect(field).toHaveValue(A.words);
+  await expect(form.locator('[name=pass1]')).toBeFocused();
   await expect(panel).toBeInViewport();
   await expect(panel).toContainText(short(A.ethAddress));
   expect((await status(page)).wallet).toBe(A.ethAddress);
@@ -320,7 +322,6 @@ test('a forgotten passphrase, on a phone: her words at Import are answered at Co
   }
 
   // two passphrases that differ: said there, her words still in the form; then set, typed once
-  const form = page.locator('[data-test=reset-form]');
   const error = page.locator('[data-test=reset-error]');
   await form.locator('[name=pass1]').fill(NEW);
   await form.locator('[name=pass2]').fill('another one');
@@ -341,12 +342,25 @@ test('a forgotten passphrase, on a phone: her words at Import are answered at Co
     await page.evaluate(() => { location.hash = '#wallet'; });
     await page.locator('[data-test=forgot-passphrase]').click();
     await expect(panel).toHaveAttribute('data-open', 'true');
+    await expect(field).toBeFocused();
   };
   await openForm();
   await field.fill(A.words);
   await page.evaluate(() => { location.hash = '#home'; });
   await expect(panel).toHaveAttribute('data-open', 'false');
   await expect(field).toHaveValue('');
+  // a field she goes to while the form eases open stays hers: what she types is not pulled back to the words
+  await page.evaluate(async () => {
+    document.querySelector('[data-test=forgot-passphrase]').click();
+    await new Promise(requestAnimationFrame);
+    document.querySelector('[data-test=reset-form] [name=pass2]').focus(); // at once
+    await new Promise((done) => setTimeout(done, 600)); // past the easing
+  });
+  await page.keyboard.insertText(NEW);
+  await expect(form.locator('[name=pass2]')).toHaveValue(NEW);
+  await expect(field).toHaveValue('');
+  await panel.getByRole('button', { name: 'Cancel' }).click();
+  await expect(panel).toHaveAttribute('data-open', 'false');
   // on the form too: a word misread is named, and another wallet's words are refused
   await openForm();
   await resetWith(page, MISREAD);

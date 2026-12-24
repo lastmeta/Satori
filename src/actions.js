@@ -246,10 +246,9 @@ export function createActions(app) {
       Object.assign(state, { resetOpen: true, resetError: '', resetDone: '', walletError: '' });
       go('settings', 'keys');
       if (typed) document.querySelector('[data-test=reset-form] textarea').value = typed;
-      setTimeout(() => { // once eased open
-        document.querySelector('[data-test=reset-panel]')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-        document.querySelector(`[data-test=reset-form] ${typed ? '[name=pass1]' : 'textarea'}`)?.focus({ preventScroll: true });
-      }, 320);
+      // focused as it opens: a later focus takes what is being typed in the field gone to meanwhile
+      requestAnimationFrame(() => document.querySelector(`[data-test=reset-form] ${typed ? '[name=pass1]' : 'textarea'}`)?.focus({ preventScroll: true }));
+      setTimeout(() => document.querySelector('[data-test=reset-panel]')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 320); // once eased open
       return undefined;
     },
     closeReset() {
