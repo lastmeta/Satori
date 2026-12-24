@@ -16,6 +16,8 @@ const WORDS_12 = 'abandon abandon abandon abandon abandon abandon abandon abando
 const OFF_APP = "Off this device. This page's data goes when you uninstall the Satori app or clear its storage, and";
 // what only this page holds, for any of its wallets: said whichever is in use
 const ONLY_HERE = "save the words and private key of each wallet made or imported in this tab (Backup › Wallet words), the alias and Nostr keys of a connected one where the phone's words do not bring them back, and any Earlier keys that hold funds";
+// the same list in a browser, said there once another wallet is set up
+const ONLY_BROWSER = "save the words and private key of each wallet made or imported in this browser (Backup › Wallet words), the alias and Nostr keys of a connected one, and any Earlier keys that hold funds";
 const DAMAGED = (kept) => `It may be damaged. You can set it aside and start again: the file is kept in ${kept} under another name, never deleted. Your keys are in it too, so you then import your wallet again from its 24 words or private key, or import the Docker files, or connect it again: in the Satori phone app its alias and Nostr keys come back with it; otherwise put back the ones you saved (Settings › Restore keys). Reload first if you want to try again.`;
 const NOTE = (kept, set) => `Nothing was deleted: your keys and data stay in ${kept}. Reload to try again. If it keeps failing, report this message at github.com/lastmeta/Satori/issues. Meanwhile your 24 words (or the Docker files) can set ${set}.`;
 
@@ -88,6 +90,13 @@ const home = (page) => expect(page.locator('body')).toHaveAttribute('data-screen
 const go = (page, tab) => page.evaluate((t) => window.satori.go(t), tab);
 /** The words of Home's Back up card. */
 const backupCard = (page) => page.evaluate(async () => (await window.satori.health()).reasons.find((r) => r.id === 'backup')?.text ?? '');
+/** Settings › Help's Leaving Satori opened: its "Off this device" is `off`. */
+async function offSays(page, off) {
+  await go(page, 'settings');
+  const leaving = page.locator('[data-test=help] [data-test=leaving]');
+  await leaving.locator('summary').click();
+  await expect.soft(leaving.locator('p').nth(1)).toHaveText(off);
+}
 /** Settings: This device, Appearance's note, and Help's Leaving Satori opened. */
 async function settingsSay(page, { storage, runs, reminder, theme, stop, off }) {
   await go(page, 'settings');
@@ -232,20 +241,19 @@ for (const where of ['app', 'browser']) {
     };
     await settingsSay(page, { ...says, ...own });
 
-    // a wallet made here too, the phone's in use again: it goes with the app as well, and Leaving says so
+    // a wallet made here too: it goes with the app or the browser's data as well, and Leaving says so whichever is in use
     let next = page.waitForEvent('load', { timeout: LOAD_TIMEOUT });
     await page.evaluate(() => window.satori.addWallet());
     await next;
     expect(await loaded(page)).toBe('setup');
     await page.evaluate((p) => window.satori.setup({ passphrase: p }), PASS);
     await home(page);
+    await offSays(page, where === 'app' ? says.off : `Off this device. Stop first. Switching to each wallet in turn, ${ONLY_BROWSER}. The 24 words work in Satori; other wallet apps take the private key instead. Then clear this site's data in your browser, and remove Satori's icon if you installed it. Without the words or key, what a wallet holds is gone.`);
     next = page.waitForEvent('load', { timeout: LOAD_TIMEOUT });
     await page.evaluate(() => window.satori.switchWallet(1));
     await next;
     await home(page);
-    await go(page, 'settings');
-    const leaving = page.locator('[data-test=help] [data-test=leaving]');
-    await leaving.locator('summary').click();
-    await expect.soft(leaving.locator('p').nth(1)).toHaveText(where === 'app' ? `${own.off} Then, switching to each other wallet here, ${ONLY_HERE}.` : own.off);
+    await offSays(page, where === 'app' ? `${own.off} Then, switching to each other wallet here, ${ONLY_HERE}.`
+      : `Off this device. Stop first. Your wallet stays in this phone's wallet. Your alias and Nostr keys are kept only here: if you want them again, or the alias holds ETH, save them first (Backup › Alias key, Nostr key, Earlier keys). Also, switching to each other wallet here, ${ONLY_BROWSER}. Then clear this site's data in your browser, and remove Satori's icon if you installed it.`);
   });
 }

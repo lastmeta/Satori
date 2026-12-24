@@ -199,7 +199,10 @@ own answers, the second by the wallet in use (`offPhone`).
   written as words ([One key, one secret](#one-key-one-secret)): another
   wallet app derives another address from them, and takes the private key. A
   connected wallet stays in its app; its alias and Nostr keys, random in a
-  browser, are kept only here. In the phone app's tab the data goes with the
+  browser, are kept only here. With other wallets set up, Leaving names what
+  the browser holds of each, whichever is in use: the words and private key of
+  one made or imported there, a connected one's alias and Nostr keys, any
+  Earlier keys that hold funds. In the phone app's tab the data goes with the
   app's (an uninstall, Clear storage), and the phone's own wallet with it, so
   its words are saved first. They bring back the alias and Nostr key made from
   it ([derived keys](wallets.md#derived-keys)), not ones put in by Restore

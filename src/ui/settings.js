@@ -318,6 +318,8 @@ function device(a) {
 const DISCORD_URL = 'https://discord.gg/va6FK77R3F'; // the one satorinet.io gives
 /** What a lost phone leaves open, from what is sealed and what is not (docs/design/keys.md#a-lost-device). */
 const lostText = () => `Lost a phone with this app? ${state.connected ? `Your funds are in ${state.connected.name}, behind its own lock` : 'Its wallet stays locked behind your passphrase'}, but whoever can open the app there can predict as you and change where your rewards go. If that phone had no lock${state.connected ? '' : ', or the passphrase is a weak one'}, move your SATORI to a new wallet.`;
+/** What only the site holds of its wallets, to save before its data goes: one list, for a browser and the app's tab. */
+const onlyHere = () => `save the words and private key of each wallet made or imported in ${here('this browser', 'this tab')} (Backup › Wallet words), the alias and Nostr keys of a connected one${here('', " where the phone's words do not bring them back")}, and any Earlier keys that hold funds`;
 /**
  * Off this device, in the phone app: this page's data goes only with the app's, and the phone's own wallet with it. By the
  * wallet in use: the phone's, connected (its keys come back with it, or Restore keys gave it others), or one kept here.
@@ -325,28 +327,28 @@ const lostText = () => `Lost a phone with this app? ${state.connected ? `Your fu
  */
 function offPhone() {
   const gone = "This page's data goes when you uninstall the Satori app or clear its storage, and";
-  const onlyHere = "save the words and private key of each wallet made or imported in this tab (Backup › Wallet words), the alias and Nostr keys of a connected one where the phone's words do not bring them back, and any Earlier keys that hold funds";
   if (!state.connected) {
-    return `${gone} this phone's wallet goes with it. First, in the app, save that wallet's words. Then here, ${onlyHere}. The 24 words work in Satori; other wallet apps take the private key instead. Without the words or key, what a wallet holds is gone.`;
+    return `${gone} this phone's wallet goes with it. First, in the app, save that wallet's words. Then here, ${onlyHere()}. The 24 words work in Satori; other wallet apps take the private key instead. Without the words or key, what a wallet holds is gone.`;
   }
   const keys = keysFromPhone() ? 'They bring back this alias and Nostr key too.'
     : 'They do not bring back this alias and Nostr key: if you want them again, or the alias holds ETH, save them too (Backup › Alias key, Nostr key, Earlier keys).';
-  const others = otherWallets().length ? ` Then, switching to each other wallet here, ${onlyHere}.` : '';
+  const others = otherWallets().length ? ` Then, switching to each other wallet here, ${onlyHere()}.` : '';
   return `${gone} your wallet goes with it: save its words in the app first. ${keys}${others}`;
 }
 
 /**
  * How to stop, take Satori off the device, and what stays: the three answers, each [lead, text], for the kind of wallet
- * in use (docs/design/keys.md#leaving).
+ * in use (docs/design/keys.md#leaving). With others set up, what only the site holds of them is named too.
  */
 const leavingText = () => {
   const { connected } = state;
+  const others = otherWallets().length;
   const stays = ['What stays.', 'Staking never moved your SATORI out of your wallet. What is on Base or on Nostr relays is public, and this app cannot take it back. The Satori Service keeps your addresses, your Nostr public key, your predictions and rewards, and server logs with your IP address. Nothing in Satori erases them on request.'];
   const stop = here(['Stop.', 'In This device, press Daily reminder › Off, even if it already shows Off (that also drops a Game reminder). Then close every Satori tab and window. While one is open the app goes on reaching the Satori Service and its relays, whatever is paused.'],
     ['Stop.', 'Close the Satori app itself. Leaving this tab does not stop it.']);
   const off = here(['Off this device.', connected
-    ? `Stop first. Your wallet stays in ${connected.name}. Your alias and Nostr keys are kept only here: if you want them again, or the alias holds ETH, save them first (Backup › Alias key, Nostr key, Earlier keys). Then clear this site's data in your browser, and remove Satori's icon if you installed it.`
-    : "Stop first. Save each wallet's words and private key (Backup › Wallet words), and any Earlier keys that hold funds. The 24 words work in Satori; other wallet apps take the private key instead. Then clear this site's data in your browser, and remove Satori's icon if you installed it. Without the words or key, what a wallet holds is gone."],
+    ? `Stop first. Your wallet stays in ${connected.name}. Your alias and Nostr keys are kept only here: if you want them again, or the alias holds ETH, save them first (Backup › Alias key, Nostr key, Earlier keys).${others ? ` Also, switching to each other wallet here, ${onlyHere()}.` : ''} Then clear this site's data in your browser, and remove Satori's icon if you installed it.`
+    : `Stop first. ${others ? `Switching to each wallet in turn, ${onlyHere()}.` : "Save each wallet's words and private key (Backup › Wallet words), and any Earlier keys that hold funds."} The 24 words work in Satori; other wallet apps take the private key instead. Then clear this site's data in your browser, and remove Satori's icon if you installed it. Without the words or key, what a wallet holds is gone.`],
   ['Off this device.', offPhone()]);
   return [stop, off, stays];
 };
