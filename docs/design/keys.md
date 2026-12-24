@@ -178,6 +178,35 @@ short (`lostText`, `src/ui/settings.js`):
   is only needed where the finder could get into the browser or guess the
   passphrase.
 
+### Leaving
+
+How to stop, take Satori off the device, and what stays, from the code;
+Settings › Help says it under "Leaving Satori" (`leavingText`,
+`src/ui/settings.js`), by the kind of wallet: in the app, connected in a
+browser, or the Satori phone app's tab ([phone.js](../../src/ui/phone.js)).
+
+- **Stop.** Off drops the daily reminder and the Game's Remind me (one
+  subscription); with neither set and every tab closed, nothing of the app's
+  runs (no periodic or background sync). An open tab goes on reaching the
+  Satori Service and the relays whatever is paused: it signs in at each load,
+  and posts to "Your relays". The phone app's page lives until the app is
+  closed: leaving its tab leaves JavaScript running.
+- **Off this device.** Clearing this site's data (the browser's doing) takes
+  what the app keeps in it: the keys, the databases (set-aside files too), the
+  caches, the push subscription. A wallet in the app goes with it, so its
+  words and private key are saved first. The 24 words are the wallet's key
+  written as words ([One key, one secret](#one-key-one-secret)): another
+  wallet app derives another address from them, and takes the private key. A
+  connected wallet stays in its app; its alias and Nostr keys, random in a
+  browser, are kept only here. In the phone app the wallet is the app's own,
+  and its words bring back the alias and Nostr key
+  ([derived keys](wallets.md#derived-keys)). What removing an installed app's
+  icon takes is not known here (no phone tried).
+- **What stays.** Staking is delegation, so the SATORI never left the wallet.
+  Base and the relays are public, and nothing asks a relay to delete. The
+  Satori Service keeps the addresses, the Nostr public key, predictions,
+  rewards and server logs with the IP address; nothing erases them on request.
+
 ## The wallet encryption
 
 `src/keys/wallet.js`, all WebCrypto, no new dependency:

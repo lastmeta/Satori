@@ -380,7 +380,7 @@ Nostr's part of the audit is in [nostr.md](nostr.md#the-protocol-audit).
 Service › Satori Service predictions and the bottom of Home's Service card
 hold one toggle (owner, 2026-10-31), `central_paused` in the database and
 `status().central.paused`. Paused, a poll does nothing: no observations, no
-models for the Satori Service's streams, nothing sent, so their `_pred`
+models for the Satori Service's streams, no predictions sent, so their `_pred`
 streams stop too. Register still runs when the app starts or the address
 changes. A pause during a poll stops its send. What is pending keeps the usual
 rule: sent on resuming if under 2 × 11 h old. Resuming polls at once.

@@ -89,6 +89,9 @@ test('Connect a wallet: the link it signs; Stake, Send, Backup asked of its wall
   await expect(page.getByLabel('Wallet passphrase', { exact: true })).toBeHidden();
   await expect(page.getByRole('button', { name: 'Wallet words' })).toBeHidden();
   await expect(page.locator('[data-test=help-lost]')).toHaveText('Lost a phone with this app? Your funds are in TestWallet, behind its own lock, but whoever can open the app there can predict as you and change where your rewards go. If that phone had no lock, move your SATORI to a new wallet.');
+  await leavingSays(page, [STOP,
+    "Off this device. Stop first. Your wallet stays in TestWallet. Your alias and Nostr keys are kept only here: if you want them again, or the alias holds ETH, save them first (Backup › Alias key, Nostr key, Earlier keys). Then clear this site's data in your browser, and remove Satori's icon if you installed it.",
+    STAYS]);
   await shot(page, page.locator('#settings-keys'), 'connected-keys-phone');
   await expect(page.evaluate(() => window.satori.unlock('anything'))).rejects.toThrow('This wallet is connected');
 
@@ -279,6 +282,15 @@ async function removalSays(page, address, said) {
   await rows.nth(2).locator('[data-test=wallet-remove]').click();
   await expect(asks).toHaveText('Remove this wallet? It leaves this list: this app holds no keys for it.', { timeout: 30_000 });
 }
+/** Settings › Help's fold, Leaving Satori, opened: its three answers are `said`. */
+async function leavingSays(page, said) {
+  const leaving = page.locator('[data-test=help] [data-test=leaving]');
+  await expect(leaving).not.toHaveAttribute('open');
+  await leaving.locator('summary', { hasText: 'Leaving Satori' }).click();
+  await expect(leaving.locator('p')).toHaveText(said);
+}
+const STOP = 'Stop. In This device, press Daily reminder › Off, even if it already shows Off (that also drops a Game reminder). Then close every Satori tab and window. While one is open the app goes on reaching the Satori Service and its relays, whatever is paused.';
+const STAYS = 'What stays. Staking never moved your SATORI out of your wallet. What is on Base or on Nostr relays is public, and this app cannot take it back. The Satori Service keeps your addresses, your Nostr public key, your predictions and rewards, and server logs with your IP address. Nothing in Satori erases them on request.';
 const setupError = (page) => page.locator('[data-test=connect-step] [role=alert]');
 const connectGo = (page) => page.getByRole('button', { name: 'Connect Satori GO' }).click();
 const screen = (page) => page.evaluate(() => document.body.dataset.screen);
@@ -327,6 +339,11 @@ test('the Satori phone app: the keys asked of it at Connect come back with the w
   await expect(page.locator('[data-test=keys-note]')).toHaveText('The alias and the Nostr key come from your wallet: connecting it again brings them back, so there is no need to back them up, but you can see them here.');
   await shot(page, page.locator('#settings-backup'), 'satori-go-backup-phone');
   await deviceSays(page, IN_THE_APP);
+  await leavingSays(page, [
+    'Stop. Close the Satori app itself. Leaving this tab does not stop it.',
+    "Off this device. This page's data goes when you uninstall the Satori app or clear its storage, and your wallet goes with it: save its words in the app first. They bring back this alias and Nostr key too.",
+    STAYS]);
+  await expect(page.locator('[data-test=help]')).not.toContainText("this site's data"); // a browser's words, untrue here
 
   // Clear storage, or this browser's own key gone: the wallet is the way back, not keys the person saved
   await page.goto('/e2e/store/');

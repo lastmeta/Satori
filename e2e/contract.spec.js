@@ -71,6 +71,8 @@ test('the Contract chip opens its card: the checks and their fixes, the mode, gr
   await t(page, 'network-pause').click();
   await expect(t(page, 'network-pause')).toHaveText('Resume predictions to the Satori Service');
   await expect(t(page, 'health-title')).toHaveText('Service paused');
+  // said as it is: predictions stop, the app still signs in to the Service
+  await expect(t(page, 'service-setting').locator('p')).toHaveText("Paused: the app doesn't read the Satori Service's streams, predict them or send it predictions. The Satori contract and the Satori Network carry on.");
   await expect(page.locator('[data-test=chip][data-channel=network] [data-test=chip-text]')).toHaveText('Paused');
   await expect(t(page, 'network-arrow')).toHaveAttribute('data-on', 'false');
   expect(await page.evaluate(() => window.satori.poll())).toEqual({ paused: true });

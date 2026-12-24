@@ -1437,7 +1437,7 @@ the page's JS context:
   hand: the batch is not sent", with its `games`); `'auto'` (the default)
   sends it again. Nothing else changes. `base().play` says which.
 - `await satori.setServicePaused(on)` → `status().central` (only on the person's request): `true` pauses predictions
-  to the Satori Service: no polls, no models for its streams, nothing sent, and `poll()` answers `{ paused: true }`;
+  to the Satori Service: no polls, no models for its streams, no predictions sent, and `poll()` answers `{ paused: true }`;
   `false` resumes, with a poll at once. The Satori contract and the relays carry on. `status().central.paused` says
   which. Screen: `service-pause` (Settings), `network-pause` (Home's Service card).
 - `await satori.setReminder(on)` → `reminder()` (only on the person's request; `true` asks the browser for notification

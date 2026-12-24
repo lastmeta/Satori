@@ -4,6 +4,12 @@ The history of what changed for agents and for people driving the page,
 newest first. The current reference is /llms.txt; read that first. An entry's
 "below" or "above" meant /llms.txt as it was then.
 
+## Changed 2026-12-24 (leaving Satori)
+
+- Settings › Help has a closed fold, Leaving Satori (`leaving`): how to stop, how to take Satori off the device, and
+  what stays.
+- A pause stops predictions to the Satori Service, not every request: the app still signs in there.
+
 ## Changed 2026-12-24 (a forgotten passphrase)
 
 - New: `resetPassphrase({ walletWords, passphrase })` → `{ wallet, unlocked, keptAs }`: the wallet in use gets a new

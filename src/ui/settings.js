@@ -316,12 +316,31 @@ function device(a) {
 const DISCORD_URL = 'https://discord.gg/va6FK77R3F'; // the one satorinet.io gives
 /** What a lost phone leaves open, from what is sealed and what is not (docs/design/keys.md#a-lost-device). */
 const lostText = () => `Lost a phone with this app? ${state.connected ? `Your funds are in ${state.connected.name}, behind its own lock` : 'Its wallet stays locked behind your passphrase'}, but whoever can open the app there can predict as you and change where your rewards go. If that phone had no lock${state.connected ? '' : ', or the passphrase is a weak one'}, move your SATORI to a new wallet.`;
+/**
+ * How to stop, take Satori off the device, and what stays: the three answers, each [lead, text], for the kind of wallet
+ * in use (docs/design/keys.md#leaving).
+ */
+const leavingText = () => {
+  const { connected } = state;
+  const stays = ['What stays.', 'Staking never moved your SATORI out of your wallet. What is on Base or on Nostr relays is public, and this app cannot take it back. The Satori Service keeps your addresses, your Nostr public key, your predictions and rewards, and server logs with your IP address. Nothing in Satori erases them on request.'];
+  const stop = here(['Stop.', 'In This device, press Daily reminder › Off, even if it already shows Off (that also drops a Game reminder). Then close every Satori tab and window. While one is open the app goes on reaching the Satori Service and its relays, whatever is paused.'],
+    ['Stop.', 'Close the Satori app itself. Leaving this tab does not stop it.']);
+  const off = here(['Off this device.', connected
+    ? `Stop first. Your wallet stays in ${connected.name}. Your alias and Nostr keys are kept only here: if you want them again, or the alias holds ETH, save them first (Backup › Alias key, Nostr key, Earlier keys). Then clear this site's data in your browser, and remove Satori's icon if you installed it.`
+    : "Stop first. Save each wallet's words and private key (Backup › Wallet words), and any Earlier keys that hold funds. The 24 words work in Satori; other wallet apps take the private key instead. Then clear this site's data in your browser, and remove Satori's icon if you installed it. Without the words or key, what a wallet holds is gone."],
+  ['Off this device.', "This page's data goes when you uninstall the Satori app or clear its storage, and your wallet goes with it: save its words in the app first. They bring back this alias and Nostr key too."]);
+  return [stop, off, stays];
+};
 function help() {
   return html`
   <section class="card settings-section" id="settings-help" data-test="help">
     <h2>Help</h2>
     <p class="small">Ask a person on <a href="${DISCORD_URL}" target="_blank" rel="noopener">Satori's Discord</a>. Nobody from Satori will ever ask for your words or your passphrase.</p>
     <p class="muted small" data-test="help-lost">${lostText}</p>
+    <details data-test="leaving">
+      <summary>Leaving Satori</summary>
+      ${() => leavingText().map(([lead, text]) => html`<p class="muted small"><b>${lead}</b> ${text}</p>`.key(text))}
+    </details>
   </section>`;
 }
 
@@ -345,7 +364,7 @@ export function servicePredictions(a) {
   return html`
   <section class="card settings-section" id="service-predictions" data-test="service-setting">
     <h2>Satori Service predictions</h2>
-    <p class="muted small">${() => (state.central.paused ? "Paused: the app doesn't read the Satori Service's streams, predict them or send it anything. The Satori contract and the Satori Network carry on."
+    <p class="muted small">${() => (state.central.paused ? "Paused: the app doesn't read the Satori Service's streams, predict them or send it predictions. The Satori contract and the Satori Network carry on."
       : 'The app reads the Satori Service\'s streams, predicts them and sends the predictions back.')}</p>
     ${servicePause(a, 'service-pause')}
   </section>`;

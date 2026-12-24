@@ -61,4 +61,19 @@ describe('the reminder switch', () => {
     await startReminder();
     expect(state.reminder.once).toBe(null);
   });
+
+  it('Off, pressed with only a Game reminder set (the switch already says Off), drops it, as Help says', async () => {
+    const { remindOnce, turnReminder, startReminder } = await import('./push.js');
+    const { state } = await import('../ui/view.js');
+    await remindOnce(1_800_000_000);
+    await startReminder();
+    expect([state.reminder.on, state.reminder.once]).toEqual([false, 1_800_000_000]);
+    const asked = [];
+    vi.stubGlobal('fetch', async (url, init) => { asked.push([url, JSON.parse(init.body)]); return answer; });
+    await turnReminder(false, '0xabc');
+    expect(asked).toEqual([['/push/unsubscribe', { endpoint: 'https://push.example/1' }]]); // the server's row goes
+    expect(sub).toBe(null); // and this browser's subscription
+    await startReminder();
+    expect(state.reminder.once).toBe(null);
+  });
 });

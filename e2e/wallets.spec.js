@@ -366,6 +366,20 @@ test('every prompt that answers Wrong passphrase goes on with the way back; Sett
   await expect(help.locator('a')).toHaveAttribute('href', 'https://discord.gg/va6FK77R3F');
   await expect(help).toContainText('Nobody from Satori will ever ask for your words or your passphrase.');
   await expect(help.locator('[data-test=help-lost]')).toHaveText('Lost a phone with this app? Its wallet stays locked behind your passphrase, but whoever can open the app there can predict as you and change where your rewards go. If that phone had no lock, or the passphrase is a weak one, move your SATORI to a new wallet.');
+  // Leaving Satori: folded until asked; open, three answers, on a phone's width and within its screen
+  const leaving = help.locator('[data-test=leaving]');
+  await expect(leaving).not.toHaveAttribute('open');
+  await expect(leaving.locator('p').first()).toBeHidden();
+  await leaving.locator('summary', { hasText: 'Leaving Satori' }).click();
+  await expect(leaving.locator('p')).toHaveText([
+    'Stop. In This device, press Daily reminder › Off, even if it already shows Off (that also drops a Game reminder). Then close every Satori tab and window. While one is open the app goes on reaching the Satori Service and its relays, whatever is paused.',
+    "Off this device. Stop first. Save each wallet's words and private key (Backup › Wallet words), and any Earlier keys that hold funds. The 24 words work in Satori; other wallet apps take the private key instead. Then clear this site's data in your browser, and remove Satori's icon if you installed it. Without the words or key, what a wallet holds is gone.",
+    'What stays. Staking never moved your SATORI out of your wallet. What is on Base or on Nostr relays is public, and this app cannot take it back. The Satori Service keeps your addresses, your Nostr public key, your predictions and rewards, and server logs with your IP address. Nothing in Satori erases them on request.',
+  ]);
+  await expect(leaving.locator('p').last()).toBeVisible();
+  const box = await leaving.boundingBox();
+  expect(box.height).toBeLessThanOrEqual(850);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(411);
   for (const theme of ['light', 'dark']) {
     await page.evaluate((t) => window.satori.setTheme(t), theme);
     await help.scrollIntoViewIfNeeded();
