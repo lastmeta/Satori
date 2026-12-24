@@ -15,7 +15,8 @@ import { HANDOFF, batchDb } from './handoff.js';
 
 export const REMIND = { title: 'Satori', body: "Today's predictions aren't sent yet. Open the app to send them.", url: '/' };
 export const GAME = { title: 'Satori', body: "Today's game is ready.", url: '/#game' };
-const SENT = (n) => ({ title: 'Satori', body: `Satori sent today's predictions (${n} ${n === 1 ? 'game' : 'games'}).`, url: '/' });
+// no count: the batch's games are few, and "2" on a lock screen beside the app's "Sent 100 predictions" (the Satori Service's) reads as a loss
+const SENT = { title: 'Satori', body: "Satori sent today's predictions.", url: '/' };
 const IN = { title: 'Satori', body: "Today's predictions are in.", url: '/' };
 
 /** The alias's signer from a handoff: its secret sealed with the device key, or in hex where this browser keeps none. */
@@ -48,7 +49,7 @@ export async function wake({ get, put, lock = (fn) => fn(), chainOf = chainFor, 
       if ((await chain.nonce(alias.evmAddress, 'pending')) > (await chain.nonce(alias.evmAddress, 'latest'))) return null;
       return run({ chain, alias, db: batchDb(get, put), maxFeeWei });
     });
-    if (r?.sent) return SENT(r.sent.games.length);
+    if (r?.sent) return SENT;
     if (r?.skip === SKIP.predicted) return IN;
     return REMIND;
   } catch (err) {

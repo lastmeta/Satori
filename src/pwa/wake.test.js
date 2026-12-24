@@ -35,7 +35,7 @@ describe('wake', () => {
       return { sent: { games: [{}, {}] } };
     });
     const n = await wake({ ...store, chainOf: () => chain(), runBatch: run });
-    expect(n.body).toBe("Satori sent today's predictions (2 games).");
+    expect(n.body).toBe("Satori sent today's predictions.");
     expect(store.m.get(SW_BATCH)).toEqual({ base_pending_batch: { round: 7, hash: '0xabc' } });
   });
 

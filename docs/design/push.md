@@ -111,7 +111,7 @@ shows one notification (tag `satori-daily`):
 | nothing (no handoff yet) | — | "Today's predictions aren't sent yet. Open the app to send them." |
 | by hand | — | "Today's game is ready." (tap: the Game) |
 | automatic, nothing staked with this app | — | the reminder |
-| automatic, staked | the day's batch, as the app sends it | "Satori sent today's predictions (N games)." |
+| automatic, staked | the day's batch, as the app sends it | "Satori sent today's predictions." |
 | … the round has them already | — | "Today's predictions are in." |
 | … anything fails, the alias has a transaction pending, or the app holds the batch lock | — | the reminder |
 
