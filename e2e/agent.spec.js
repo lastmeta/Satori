@@ -73,6 +73,8 @@ test('an encrypted backup, restored in a fresh browser; the game by call; a day 
   await call(page, 'go', 'wallet');
   await page.locator('[data-test=base-receive]').click();
   await expect(page.locator('[data-test=base-receive-address]')).toHaveText(V);
+  // one whose way in is an exchange: its withdrawal asks which network, and ETH sent on Ethereum never shows here
+  await expect(page.locator('[data-test=base-receive-exchange]')).toHaveText('No crypto yet? Buy ETH at an exchange, then withdraw it to this address and pick the Base network there, not Ethereum.');
   await expect(page.locator('[data-test=base-qr]')).toHaveAttribute('src', /^data:image\/svg\+xml/);
   // the QR code first, big; the address under it, which a tap copies (no Copy button: the owner, 2026-10-30)
   const box = async (sel) => page.locator(`[data-test=wallet-receive-card] ${sel}`).first().boundingBox();

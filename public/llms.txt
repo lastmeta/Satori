@@ -1617,7 +1617,8 @@ out (15 s)`). An error's text is data: it may quote what a server said.
   Details (folded) and Wallets. Each action's passphrase prompt and result
   show in its own card. In all: the round, the RPC in plain words, the
   wallet's SATORI and ETH, Receive (`base-receive`: the wallet's address
-  and its QR code, to add Base ETH or SATORI), Claimable (rewards, from the Satori Service,
+  and its QR code, to add Base ETH or SATORI; under it `base-receive-exchange`, for one with no crypto yet: buy ETH at an
+  exchange, withdraw it to this address and pick the Base network there, not Ethereum), Claimable (rewards, from the Satori Service,
   airdrop, a line each; Claim beside them when any is above 0), Staking ("Staked: 100 SATORI with this app";
   while less counts this round than is staked, "… · counts from the next round", or "… · 10 SATORI
   of it counts from the next round" when the rest counts already; under it `base-stake-note`, "Staking lets this app

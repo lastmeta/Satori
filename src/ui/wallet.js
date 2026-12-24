@@ -111,6 +111,7 @@ export function walletTab(a) {
     <summary data-test="base-receive">Show address and QR code</summary>
     <div class="fund receive" data-test="base-receive-panel">
       <p class="muted small">Add Base ETH or SATORI: send it on Base to your wallet's address.</p>
+      <p class="muted small" data-test="base-receive-exchange">No crypto yet? Buy ETH at an exchange, then withdraw it to this address and pick the Base network there, not Ethereum.</p>
       <img class="qr tap" data-test="base-qr" alt="QR code of your wallet's address (tap to copy the address)" title="Tap to copy the address" role="button" tabindex="0" src="${() => (receiving() ? qrDataUrl(state.wallet) : '')}" @click="${() => a.copy('base-receive', state.wallet)}">
       <code class="block tap" data-test="base-receive-address" title="Tap to copy" role="button" tabindex="0" @click="${() => a.copy('base-receive', state.wallet)}">${() => (state.copied === 'base-receive' ? 'Copied' : state.wallet ?? '')}</code>
       <p class="muted small address-name" data-test="base-receive-name" hidden="${() => !inUse()?.name}">${() => inUse()?.name ?? ''}</p>
