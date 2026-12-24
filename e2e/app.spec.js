@@ -560,11 +560,13 @@ test('import: the wallet by its private key; its alias and Nostr key derived fro
   const d = keysFromWallet(hex(v.entropyHex));
   await openApp(page);
   await page.getByRole('button', { name: 'Import', exact: true }).click();
-  await page.getByLabel(/^Wallet: its 12 or 24 words or its private key/).fill('abandon '.repeat(23) + 'art'); // valid words, but key 0
+  // Import's own box under that label: Settings' closed form for a forgotten passphrase has the same one
+  const wallet = page.getByLabel(/^Wallet: its 12 or 24 words or its private key/).and(page.locator('[data-test=import-wallet]'));
+  await wallet.fill('abandon '.repeat(23) + 'art'); // valid words, but key 0
   await page.getByRole('button', { name: 'Continue' }).click();
   await expect(page.getByRole('alert').filter({ hasText: 'The wallet: not 12 or 24 words or a private key.' })).toBeVisible();
   await expect(page.getByLabel(/^Alias/).filter({ visible: true })).toHaveCount(0); // only the wallet is asked for
-  await page.getByLabel(/^Wallet: its 12 or 24 words or its private key/).fill(`0x${v.entropyHex}`); // the private key, as a Base wallet exports it
+  await wallet.fill(`0x${v.entropyHex}`); // the private key, as a Base wallet exports it
   await page.getByRole('button', { name: 'Continue' }).click();
   await visible(page.getByLabel('Passphrase', { exact: true })).fill(PASS);
   await page.getByLabel('Repeat passphrase').fill(PASS);
