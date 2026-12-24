@@ -2,7 +2,7 @@ import { describe, expect, test, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { privateKeyToAccount, sign } from 'viem/accounts';
 import {
-  generateSecret, cleanKeyText, secretFromWords, secretFromText, wordsOf, publicKey, evmAddress, signDigest, privateKeyHex,
+  generateSecret, cleanKeyText, secretFromWords, secretFromText, keyFromText, WordsError, wordsOf, publicKey, evmAddress, signDigest, privateKeyHex,
 } from './keys.js';
 
 vi.setConfig({ testTimeout: 60_000 }); // shared box; noble builds tables on first use
@@ -63,6 +63,31 @@ describe('Import: the 24 words or the private key', () => {
     for (const t of ['KwDiBf89QgGbjEhKnhXJuH7LrciVrZi3qYjgd9M7rFU73sVHnoWn', '5HpHagT65TZzG1PH3CSu63k8DbpvD8s5ip4nEB3kEsreAnchuDf']) expect(secretFromText(` ${t}\n`)).toEqual(one);
     expect(() => secretFromText('KwDiBf89QgGbjEhKnhXJuH7LrciVrZi3qYjgd9M7rFU73sVHnoWo')).toThrow(); // its checksum
     expect(() => secretFromText(`0x${'00'.repeat(32)}`)).toThrow(/range/);
+  });
+});
+
+describe('12 or 24 words the reader can say more about than that they are not', () => {
+  const w = fx.vectors[0].words.split(' ');
+  const said = (words) => {
+    try {
+      keyFromText(words.join(' '));
+    } catch (err) {
+      return err instanceof WordsError ? err.message : 'today\'s';
+    }
+    return 'taken';
+  };
+  test('words no wallet uses are named, each once, in the order typed; any other count keeps its own answer', () => {
+    expect(said([...w.slice(0, 23), 'Became.'])).toBe('Not a word a wallet uses: “became”. Check its spelling.');
+    expect(said(['wrold', ...w.slice(1, 22), 'became', 'wrold'])).toBe('Not words a wallet uses: “wrold”, “became”. Check their spelling.');
+    expect(said([...w.slice(0, 11), 'became'])).toBe('Not a word a wallet uses: “became”. Check its spelling.');
+    for (const n of [11, 13, 23]) expect(said([...w.slice(0, n - 1), 'became'])).toBe('today\'s');
+    expect(said(['became'])).toBe('today\'s');
+  });
+  test('real words that do not go together: one of them is likely another word', () => {
+    const swapped = [w[1], w[0], ...w.slice(2)];
+    expect(said(swapped)).toBe('These 24 words do not go together: one of them is likely another word.');
+    expect(said(Array(12).fill('test'))).toBe('These 12 words do not go together: one of them is likely another word.');
+    expect(said(w)).toBe('taken');
   });
 });
 

@@ -52,6 +52,7 @@ export function createSession({ db, restKey }) {
 
     /** The stored record, opened (its alias and Nostr key unsealed); one still in hex is sealed now. → the record or null */
     async load() {
+      unopened = null; // another wallet's, when this page opens the next one (main.js openWalletHere)
       const stored = (await db.get('keys')) ?? null;
       let r;
       try {

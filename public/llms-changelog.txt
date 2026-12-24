@@ -4,6 +4,15 @@ The history of what changed for agents and for people driving the page,
 newest first. The current reference is /llms.txt; read that first. An entry's
 "below" or "above" meant /llms.txt as it was then.
 
+## Changed 2026-12-24 (words that are refused, and a wallet already here)
+
+- `setup({ walletWords })` and `resetPassphrase` given 12 or 24 words with one no wallet uses throw a message naming
+  each (`Not a word a wallet uses: “became”. Check its spelling.`), and real words that do not go together
+  `These 24 words do not go together: one of them is likely another word.` (12 words likewise). Import shows the same.
+- Import says at Continue, before any passphrase, that a wallet is already in this app. Its button (`already-reset`)
+  opens that wallet in the same page, without a reload, on the reset form, with the words or key already in it.
+- The reset form says what is left without the words or the key (`reset-neither`).
+
 ## Changed 2026-12-24 (leaving Satori)
 
 - Settings › Help has a closed fold, Leaving Satori (`leaving`): how to stop, how to take Satori off the device, and

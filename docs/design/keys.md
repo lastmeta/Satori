@@ -262,7 +262,9 @@ are the wallet, so they set a new one, in the app, for the wallet in use
 (`withNewPassphrase`, stored by the session's `resetPassphrase`):
 
 - **What is taken**: what Import takes, by the same reader, and a new passphrase
-  twice, by [the same rule](#passphrases).
+  twice, by [the same rule](#passphrases). The reader (`keyFromText`) says what
+  is wrong with 12 or 24 words itself: each word no wallet uses, by name, or
+  that real words do not go together (their checksum).
 - **Only this wallet's own**: a key whose public key is the record's. At a
   [sub-wallet's](wallets.md#sub-wallets) key, also the words that made it: their
   Evrmore xpub and first key must both be the ones `hd` keeps in clear, and the
@@ -285,9 +287,13 @@ are the wallet, so they set a new one, in the app, for the wallet in use
   way back and a button to the form in Settings › Keys (`passError`,
   `src/ui/parts.js`, the one place it is said); the Wallet tab's Wallets card,
   "Forgot the passphrase?"; and Setup, when the wallet given is already in the
-  app: its button switches to it, on the form (`#settings/reset`). Removing
-  another wallet asks that wallet's passphrase, so the button there switches to
-  it first. "Choose a passphrase" says before the press that there is no reset.
+  app (Import says so at Continue, before any passphrase): its button opens that
+  wallet on the form. From Import it opens in the same page, without a reload
+  (`openWalletHere`), so the form holds what was typed there: in the page's
+  memory alone, gone when the form is done or left. Removing another wallet asks
+  that wallet's passphrase, so the button there switches to it first
+  (`#settings/reset`). The form also says what is left without the words or the
+  key: nothing opens the wallet, and "Add a wallet" starts a new one. "Choose a passphrase" says before the press that there is no reset.
   Two screens keep their own way: "Satori could not start" ([at rest](#at-rest):
   there the alias and the Nostr key can't be opened either) and "Unlock to
   finish the update" (the record with no public key, above).

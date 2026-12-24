@@ -72,6 +72,7 @@ function resetPanel(a) {
   return html`<div class="vpanel" id="settings-reset" data-test="reset-panel" data-open="${() => String(open())}" inert="${() => !open()}"><div class="vinner"><form class="fields" data-test="reset-form" @submit="${(e) => a.resetPassphrase(form(e), e.target)}">
         <h3>Set a new passphrase</h3>
         <p class="muted small">${() => `Forgot it? The words or private key of this wallet, ${shortHash(state.wallet)}, set a new one. Nothing else changes.`}</p>
+        <p class="muted small" data-test="reset-neither">Without its words or key nobody can open this wallet, Satori neither. “Add a wallet”, on the Wallet tab, starts a new one.</p>
         <label>Wallet: its 12 or 24 words or its private key
           <textarea name="wallet" rows="3" autocomplete="off" autocapitalize="off" spellcheck="false" required @input="${a.cleanImport}"></textarea>
         </label>

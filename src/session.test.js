@@ -54,6 +54,20 @@ describe('the session', () => {
     expect((await again.load()).alias).toBe(first.alias);
   }, 30_000);
 
+  test("another database loaded in the same page (the way to a wallet already here): the one that did not open stays where it is", async () => {
+    const [gone, other] = [kv(), kv()];
+    const key = await deviceKey(idb());
+    await createSession({ db: gone, restKey: async () => deviceKey(idb()) }).save(await newKeys({ wallet: generateSecret() }, 'pass phrase'));
+    await createSession({ db: other, restKey: async () => key }).save(await newKeys({ wallet: generateSecret() }, 'pass phrase'));
+    let db = gone;
+    const s = createSession({ db: { get: (k) => db.get(k), set: (k, v) => db.set(k, v), checkpoint: async () => {} }, restKey: async () => key });
+    await expect(s.load()).rejects.toThrow(KEY_GONE);
+    db = other;
+    await s.load();
+    await s.save(s.record);
+    expect([s.unopened, [...other.m.keys()]]).toEqual([null, ['keys']]);
+  }, 30_000);
+
   test("the key gone, Unlock: the alias and the Nostr key derived again from the wallet, sealed with the new key, the record it could not open kept", async () => {
     const db = kv();
     const first = await newKeys({ wallet: generateSecret() }, 'pass phrase');

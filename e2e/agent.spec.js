@@ -305,8 +305,12 @@ test('a forgotten passphrase by call: resetPassphrase with the wallet\'s own wor
   await openApp(page);
   const NEW = 'a new passphrase';
   const [mine, other] = fx.vectors;
+  const misread = mine.words.replace(/\S+$/, 'became');
+  const named = 'Not a word a wallet uses: “became”. Check its spelling.';
+  await expect(call(page, 'setup', { passphrase: PASS, walletWords: misread })).rejects.toThrow(named);
   await call(page, 'setup', { passphrase: PASS, walletWords: mine.words });
   const keys = await call(page, 'backup', undefined, PASS);
+  await expect(call(page, 'resetPassphrase', { walletWords: misread, passphrase: NEW })).rejects.toThrow(named);
   await expect(call(page, 'resetPassphrase', { walletWords: other.words, passphrase: NEW })).rejects.toThrow("That is not this wallet's");
   await expect(call(page, 'resetPassphrase', { walletWords: mine.words, passphrase: 'short' })).rejects.toThrow('at least 8 characters');
   await call(page, 'unlock', PASS); // refused: nothing changed

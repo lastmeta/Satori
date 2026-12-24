@@ -237,58 +237,114 @@ async function resetWith(page, words, pass = NEW, again = pass) {
   await f.locator('[data-test=reset-yes]').click();
 }
 
-test('a forgotten passphrase, on a phone: her words at Import lead to the form that sets a new one, and a stake goes through with it', async ({ context, page }) => {
+const MISREAD = A.words.replace(/\S+$/, 'became'); // "become" misread
+const NAMED = 'Not a word a wallet uses: “became”. Check its spelling.';
+const HERE = 'This wallet is already in this app: switch to it. If its passphrase is forgotten, its words or private key set a new one there.';
+/** A shot at phone width in each theme. */
+async function shots(page, name) {
+  for (const theme of ['light', 'dark']) {
+    await page.evaluate((t) => window.satori.setTheme(t), theme);
+    await page.screenshot({ path: test.info().outputPath(`${name}-${theme}.png`) });
+  }
+}
+/** Everything this origin keeps outside its database files: both storages, the history's state, the app's IndexedDB. */
+const keptText = (page) => page.evaluate(async () => {
+  const idb = await new Promise((done) => { const r = indexedDB.open('satori'); r.onsuccess = () => done(r.result); });
+  const values = await new Promise((done) => { const r = idb.transaction('app').objectStore('app').getAll(); r.onsuccess = () => done(r.result); });
+  idb.close();
+  return JSON.stringify([{ ...localStorage }, { ...sessionStorage }, history.state, values]);
+});
+
+test('a forgotten passphrase, on a phone: her words at Import are answered at Continue and carried into the form that sets a new one, and a stake goes through with it', async ({ context, page }) => {
   test.setTimeout(240_000);
   await page.setViewportSize({ width: 411, height: 850 });
   const { s, rpc } = fakeSatori({ round: 20741, hour: 9 });
   await stubCentral(context, { rpc });
+  const heard = []; // the console and every address the page had
+  page.on('console', (m) => heard.push(m.text()));
+  page.on('framenavigated', (f) => heard.push(decodeURIComponent(f.url())));
   expect(await openApp(page)).toBe('setup');
   const { alias } = await setupWith(page, A.words);
   await page.locator('[data-test=app-wallet]').click(); // the header's address: the Wallet tab
   expect(await reloading(page, () => page.locator('[data-test=add-wallet]').click())).toBe('setup');
 
-  // Choose a passphrase says there is no reset, and has a way back
   await page.getByRole('button', { name: 'Import', exact: true }).click();
-  const enter = async () => {
-    await page.locator('[data-test=import-wallet]').fill(A.words);
+  const enter = async (text) => {
+    await page.locator('[data-test=import-wallet]').fill(text);
     await page.getByRole('button', { name: 'Continue' }).click();
-    await expect(page.locator('[data-test=no-reset]')).toHaveText("Nobody can reset it for you: forget it, and the wallet's words or private key are the way back. Settings › Backup shows them.");
   };
-  await enter();
+  const alert = page.locator('.setup [role=alert]').filter({ visible: true });
+  const noReset = page.locator('[data-test=no-reset]');
+  // a wallet already here: answered at Continue, no passphrase asked
+  await enter(A.words);
+  await expect(alert).toHaveText(HERE);
+  await expect(noReset).toBeHidden();
+  await shots(page, 'at-continue');
+  // one word misread is named
+  await enter(MISREAD);
+  await expect(alert).toHaveText(NAMED);
+  await expect(page.locator('[data-test=already-reset]').filter({ visible: true })).toHaveCount(0);
+  await shots(page, 'named-word');
+  // another wallet's words go on: Choose a passphrase says there is no reset, and has a way back
+  await enter(B.words);
+  await expect(noReset).toHaveText("Nobody can reset it for you: forget it, and the wallet's words or private key are the way back. Settings › Backup shows them.");
   await page.locator('[data-test=pass-back]').click();
-  await enter();
-  await page.getByLabel('Passphrase', { exact: true }).filter({ visible: true }).fill(NEW);
-  await page.getByLabel('Repeat passphrase').fill(NEW);
-  await page.getByRole('button', { name: 'Create', exact: true }).click();
-  await expect(page.locator('.setup [role=alert]').filter({ visible: true }))
-    .toHaveText('This wallet is already in this app: switch to it. If its passphrase is forgotten, its words or private key set a new one there.', { timeout: LOAD_TIMEOUT });
-  await page.screenshot({ path: test.info().outputPath('already.png') });
 
-  // one tap: that wallet again, on the form
-  expect(await reloading(page, () => page.locator('[data-test=already-reset]').filter({ visible: true }).click())).toBe('home');
+  // one tap: that wallet opens in this page, on the form, holding what she typed
+  await enter(A.words);
+  await page.locator('[data-test=already-reset]').filter({ visible: true }).click();
   const panel = page.locator('[data-test=reset-panel]');
-  await expect(panel).toHaveAttribute('data-open', 'true');
+  const field = page.locator('[data-test=reset-form] textarea');
+  await expect(panel).toHaveAttribute('data-open', 'true', { timeout: LOAD_TIMEOUT });
+  await expect(field).toHaveValue(A.words);
   await expect(panel).toBeInViewport();
   await expect(panel).toContainText(short(A.ethAddress));
   expect((await status(page)).wallet).toBe(A.ethAddress);
   await page.waitForTimeout(400); // eased open
-  await page.screenshot({ path: test.info().outputPath('reset-form.png') });
+  await shots(page, 'form-holding');
+  // held in the page's memory alone: not stored, not in an address, not in the console
+  const words = A.words.split(' ');
+  for (const where of [await keptText(page), decodeURIComponent(page.url()), ...heard]) {
+    expect(where).not.toContain(words.slice(0, 3).join(' '));
+    expect(where).not.toContain(words.slice(-3).join(' '));
+  }
 
-  // another wallet's words, and two passphrases that differ: refused, said there
+  // two passphrases that differ: said there, her words still in the form; then set, typed once
+  const form = page.locator('[data-test=reset-form]');
   const error = page.locator('[data-test=reset-error]');
+  await form.locator('[name=pass1]').fill(NEW);
+  await form.locator('[name=pass2]').fill('another one');
+  await form.locator('[data-test=reset-yes]').click();
+  await expect(error).toHaveText('The passphrases differ.');
+  await expect(field).toHaveValue(A.words);
+  await form.locator('[name=pass2]').fill(NEW);
+  await form.locator('[data-test=reset-yes]').click();
+  await expect(page.locator('[data-test=reset-done]')).toHaveText('New passphrase set. The wallet is unlocked.', ACTION);
+  await expect(panel).toHaveAttribute('data-open', 'false');
+  await expect(field).toHaveValue(''); // done: gone
+  // the entry, the alias and the data are the same; the unfinished entry stays
+  expect(await status(page)).toMatchObject({ wallet: A.ethAddress, alias, unlocked: true });
+  expect((await wallets(page)).wallets.map((w) => [w.id, w.address, w.active])).toEqual([[1, A.ethAddress, true], [2, null, false]]);
+
+  // the form left for another tab: what was typed goes
+  const openForm = async () => {
+    await page.evaluate(() => { location.hash = '#wallet'; });
+    await page.locator('[data-test=forgot-passphrase]').click();
+    await expect(panel).toHaveAttribute('data-open', 'true');
+  };
+  await openForm();
+  await field.fill(A.words);
+  await page.evaluate(() => { location.hash = '#home'; });
+  await expect(panel).toHaveAttribute('data-open', 'false');
+  await expect(field).toHaveValue('');
+  // on the form too: a word misread is named, and another wallet's words are refused
+  await openForm();
+  await resetWith(page, MISREAD);
+  await expect(error).toHaveText(NAMED, ACTION);
   await resetWith(page, B.words);
   await expect(error).toHaveText(`That is not this wallet's: only the words or private key of ${short(A.ethAddress)} set its passphrase.`, ACTION);
   await page.screenshot({ path: test.info().outputPath('reset-refused.png') });
-  await resetWith(page, A.words, NEW, 'another one');
-  await expect(error).toHaveText('The passphrases differ.');
-
-  // her words: open with the new one; the entry, the alias and the data are the same; the unfinished entry stays
-  await resetWith(page, A.words);
-  await expect(page.locator('[data-test=reset-done]')).toHaveText('New passphrase set. The wallet is unlocked.', ACTION);
-  await expect(panel).toHaveAttribute('data-open', 'false');
-  await expect(page.locator('[data-test=reset-form] textarea')).toHaveValue('');
-  expect(await status(page)).toMatchObject({ wallet: A.ethAddress, alias, unlocked: true });
-  expect((await wallets(page)).wallets.map((w) => [w.id, w.address, w.active])).toEqual([[1, A.ethAddress, true], [2, null, false]]);
+  await panel.getByRole('button', { name: 'Cancel' }).click();
 
   // a wallet action's own prompt: the old passphrase refused, with the way back; the new one goes through
   rpc.eth[A.ethAddress.toLowerCase()] = E18;
@@ -356,10 +412,13 @@ test('every prompt that answers Wrong passphrase goes on with the way back; Sett
   await expect(page.locator('[data-test=alias-offchain-error]')).toContainText('Not 24 backup words', ACTION);
   await expect(page.locator('[data-test=alias-offchain] [data-test=forgot]')).toBeHidden();
 
-  // the Wallet tab offers it with nothing typed
+  // the Wallet tab offers it with nothing typed; the form has a word for someone with neither words nor key
   await page.evaluate(() => { location.hash = '#wallet'; });
   await page.locator('[data-test=forgot-passphrase]').click();
   await expect(panel).toBeInViewport();
+  await expect(panel.locator('[data-test=reset-neither]')).toHaveText('Without its words or key nobody can open this wallet, Satori neither. “Add a wallet”, on the Wallet tab, starts a new one.');
+  await page.waitForTimeout(400); // eased open
+  await shots(page, 'neither');
 
   // Help
   const help = page.locator('[data-test=help]');

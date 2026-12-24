@@ -47,9 +47,10 @@ describe('a new passphrase from the wallet\'s own words', () => {
     for (const given of [wordsOf(generateSecret()), TWELVE, hexOf(generateSecret()), `0x${made.alias}`]) {
       await expect(withNewPassphrase(made, given, NEW)).rejects.toThrow(refused);
     }
-    for (const given of ['', 'abandon abandon', wordsOf(secret).replace(/^\S+/, 'zzz')]) {
+    for (const given of ['', 'abandon abandon']) {
       await expect(withNewPassphrase(made, given, NEW)).rejects.toThrow('Not 12 or 24 words or a private key.');
     }
+    await expect(withNewPassphrase(made, wordsOf(secret).replace(/^\S+/, 'zzz'), NEW)).rejects.toThrow('Not a word a wallet uses: “zzz”. Check its spelling.'); // the reader's own
   }, 60_000);
 
   test("Setup's rule for the new passphrase: at least 8 characters", async () => {

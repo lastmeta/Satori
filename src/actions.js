@@ -3,7 +3,8 @@
 //   const actions = createActions({ exclusive, go, …, get db() { return db; }, … })
 import { state } from './ui/view.js';
 import {
-  cleanKeyText, generateSecret, keyFromText, wordsOf, newKeys, readDockerFiles, passphraseOk, MIN_PASSPHRASE, IMPORT_MAX,
+  cleanKeyText, generateSecret, keyFromText, WordsError, publicKey, evmAddress, wordsOf, newKeys, readDockerFiles, passphraseOk, MIN_PASSPHRASE,
+  IMPORT_MAX,
 } from './keys/index.js';
 import { findWallets } from './keys/connect.js';
 import { errorText, same, VOTE_TEXT } from './chain/index.js';
@@ -32,7 +33,8 @@ export function createActions(app) {
     readPoolNow, readRewardNow, reconnect, recordOf, refreshAdmin, refreshBase, refreshDevFee, refreshNostr, refreshRoles,
     refreshSafe, relinkWallet, reminderPlayer, removeNeeds, removeWallet, restoreKeys, retiredText, roleAction, safeAction, setAliasFor,
     session, setAsideDb, importAgain, setBaseSettings, setCentral, setPool, setReward, setSubscribed, setup, switchWallet, theSafe, unlock,
-    walletOps, withWallet, leaveWorkerPool, deriveSubWallets, useSubWallet, resetPassphrase,
+    walletOps, withWallet, leaveWorkerPool, deriveSubWallets, useSubWallet, resetPassphrase, checkNewWallet,
+    openWalletHere,
   } = app;
 
   let scanRun = 0; // the Scan running; Cancel, or a new Scan, ends the one before
@@ -131,18 +133,25 @@ export function createActions(app) {
       t.value = clean;
       t.setSelectionRange(at, at); // the same length: the caret stays
     },
-    restoreWords(f, el) {
+    /** Import's Continue: what is wrong with the words, or a wallet already in the app, said before any passphrase is asked. */
+    restoreWords: setupShown(async (f, el) => {
       wipePending();
+      let key;
       try {
-        const { secret, words } = keyFromText(f.wallet);
-        app.pending = { wallet: secret, words }; // the alias and the Nostr key are derived from it; words: its sub-wallets too
-      } catch {
-        wipePending();
-        return void (state.error = 'The wallet: not 12 or 24 words or a private key.');
+        key = keyFromText(f.wallet);
+      } catch (err) {
+        throw err instanceof WordsError ? err : new Error('The wallet: not 12 or 24 words or a private key.');
       }
+      try {
+        app.checkNewWallet(evmAddress(publicKey(key.secret)));
+      } catch (err) {
+        key.secret.fill(0);
+        throw err;
+      }
+      app.pending = { wallet: key.secret, words: key.words }; // the alias and the Nostr key are derived from it; words: its sub-wallets too
       el.reset();
       goStep('passphrase');
-    },
+    }),
     createKeys: setupShown(async (f, el) => {
       if (f.pass1 !== f.pass2) throw new Error('The passphrases differ.');
       const skipped = checkSkipped;
@@ -210,20 +219,35 @@ export function createActions(app) {
     },
     /**
      * The way back from a forgotten passphrase, from wherever one was asked: the reset form (Settings › Keys). `id`: a
-     * wallet that is not in use, which opens first, on that form (its route, read by main.js boot).
+     * wallet that is not in use, which opens first, on that form (its route, read by main.js boot). From Import's Continue
+     * it opens in this page, without a reload, and the form holds what was typed there: in the page's memory alone.
      */
     async openReset(id = 0) {
+      let typed = '';
       if (id && id !== state.wallets.active) {
-        history.replaceState(null, '', RESET_ROUTE);
-        return switchWallet(id).catch((err) => { state.error = err?.message ?? String(err); });
+        if (state.screen !== 'setup' || state.step !== 'restore') {
+          history.replaceState(null, '', RESET_ROUTE);
+          return switchWallet(id).catch((err) => { state.error = err?.message ?? String(err); });
+        }
+        const field = document.querySelector('[data-test=import-wallet]');
+        typed = field.value;
+        try {
+          await openWalletHere(id);
+        } catch (err) {
+          return void (state.error = err?.message ?? String(err));
+        }
+        field.form.reset();
+        Object.assign(state, { error: '', already: 0 });
+        if (state.screen !== 'home') return undefined; // its database or keys did not open: that screen says so
       }
       actions.cancelUnlock();
       actions.cancelBackup();
       Object.assign(state, { resetOpen: true, resetError: '', resetDone: '', walletError: '' });
       go('settings', 'keys');
+      if (typed && !state.connected) document.querySelector('[data-test=reset-form] textarea').value = typed;
       setTimeout(() => { // once eased open
         document.querySelector('[data-test=reset-panel]')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-        document.querySelector('[data-test=reset-form] textarea')?.focus({ preventScroll: true });
+        document.querySelector(`[data-test=reset-form] ${typed ? '[name=pass1]' : 'textarea'}`)?.focus({ preventScroll: true });
       }, 320);
       return undefined;
     },

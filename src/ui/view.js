@@ -77,7 +77,7 @@ const show = (screen) => () => state.screen !== screen;
 const showStep = (step) => () => state.step !== step;
 /** Setup's error; a wallet already in the app: the button that opens it on the form for a forgotten passphrase. */
 const errorLine = (a) => html`<p class="error" role="alert" hidden="${() => !state.error}">${() => state.error}</p>
-      <div class="actions" hidden="${() => !state.already}"><button class="primary" type="button" data-test="already-reset" @click="${() => a.openReset(state.already)}">Switch and set a new passphrase</button></div>`;
+      <div class="actions" hidden="${() => !state.already}"><button class="primary" type="button" data-test="already-reset" disabled="${() => !!state.busy}" @click="${() => a.openReset(state.already)}">Switch and set a new passphrase</button></div>`;
 const current = (t) => () => (state.tab === t ? 'page' : false);
 const goTo = (a, t) => (e) => {
   e.preventDefault();
@@ -223,6 +223,8 @@ function setup(a) {
 export function render(root, a) {
   watch(() => { document.body.dataset.screen = state.screen; }); // agents: a synchronous readiness signal
   watch(() => { document.body.dataset.tab = state.tab; });
+  // a forgotten passphrase's form, left: what was typed or carried into it goes
+  watch(() => state.tab, (tab) => { if (tab !== 'settings' && state.resetOpen) a.closeReset(); });
   const running = () => state.screen !== 'home';
   html`
   <header class="${() => (state.screen === 'home' && state.unlocked ? 'top unlocked' : 'top')}">

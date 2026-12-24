@@ -53,6 +53,21 @@ export function cleanKeyText(text) {
   return /\s/.test(t.trim()) ? t.toLowerCase().replace(/[^a-z\s]/g, ' ') : t;
 }
 
+/** 12 or 24 words the reader can say more about than "not 12 or 24 words": its message is the person's, said as it is. */
+export class WordsError extends Error {}
+
+/** Throws a WordsError for 12 or 24 words with one no wallet uses, or that do not go together (their checksum). */
+function checkWords(words) {
+  const list = words.split(' ');
+  if (list.length !== 12 && list.length !== 24) return;
+  const unknown = [...new Set(list.filter((w) => !wordlist.includes(w)))];
+  if (unknown.length) {
+    const [one, its] = unknown.length === 1 ? ['Not a word', 'its'] : ['Not words', 'their'];
+    throw new WordsError(`${one} a wallet uses: ${unknown.map((w) => `“${w}”`).join(', ')}. Check ${its} spelling.`);
+  }
+  if (!validateMnemonic(words, wordlist)) throw new WordsError(`These ${list.length} words do not go together: one of them is likely another word.`);
+}
+
 /**
  * What Import takes: 24 words (the secret itself), 12 words (a standard wallet's, secretFrom12), or the private key (64
  * hex, 0x optional, as a Base wallet exports it; or a WIF). → { secret, words } (words: cleaned, or null for a key)
@@ -63,6 +78,7 @@ export function keyFromText(text) {
   if (h) return { secret: checkKey(Uint8Array.from(h[2].match(/../g), (b) => parseInt(b, 16))), words: null };
   if (WIF.test(t)) return { secret: secretFromWif(t), words: null };
   const words = t.toLowerCase().split(/\s+/).join(' ');
+  checkWords(words);
   return { secret: words.split(' ').length === 12 ? secretFrom12(words) : secretFromWords(words), words };
 }
 
@@ -71,7 +87,6 @@ export const secretFromText = (text) => keyFromText(text).secret;
 
 /** 12 words are too few to be a secret: the first account a standard wallet opens from them. */
 function secretFrom12(words) {
-  if (!validateMnemonic(words, wordlist)) throw new Error('Not valid BIP39 words.');
   const seed = mnemonicToSeedSync(words);
   try {
     return checkKey(HDKey.fromMasterSeed(seed).derive(STANDARD_PATH).privateKey);

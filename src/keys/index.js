@@ -35,10 +35,10 @@
 //   signer: pubkey, evmAddress, signDigest(hash), backup() → { words, privateKey }, lock();
 //           the alias's also signCentralLogin(challenge) (EIP-191, central's login: src/central/login.js);
 //           the wallet's also signLink(aliasAddress) → the record's link
-export { cleanKeyText, generateSecret, secretFromWords, secretFromText, keyFromText, wordsOf, publicKey, evmAddress } from './keys.js';
+export { cleanKeyText, generateSecret, secretFromWords, secretFromText, keyFromText, WordsError, wordsOf, publicKey, evmAddress } from './keys.js';
 export { MIN_PASSPHRASE, WRONG_PASSPHRASE, passphraseOk } from './wallet.js';
 import { bytesToHex, hexToBytes } from '@noble/hashes/utils';
-import { checkKey, generateSecret, secretFromText, keyFromText, publicKey, wordsOf, evmAddress, signDigest, privateKeyHex } from './keys.js';
+import { checkKey, generateSecret, secretFromText, keyFromText, WordsError, publicKey, wordsOf, evmAddress, signDigest, privateKeyHex } from './keys.js';
 import { sealSecret, openSecret, checkNewPassphrase, WRONG_PASSPHRASE } from './wallet.js';
 import { readKeyFile, readNostrYaml, secrecy, walletPubkey } from './docker.js';
 import { loginSignature } from '../central/login.js';
@@ -385,7 +385,8 @@ export async function withNewPassphrase(record, text, passphrase) {
   let given;
   try {
     given = keyFromText(text);
-  } catch {
+  } catch (err) {
+    if (err instanceof WordsError) throw err; // the reader says which word, or that they do not go together
     throw new Error('Not 12 or 24 words or a private key.');
   }
   const words = given.words ?? wordsOf(given.secret); // 24 words are the private key's own bytes

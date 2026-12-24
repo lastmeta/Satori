@@ -697,6 +697,23 @@ const useSubWallet = (n, passphrase) => exclusive('wallets', async () => {
 
 const addWallet = () => exclusive('wallets', () => reopenWith(withAdded(wallets, state.wallet || null)));
 const switchWallet = (id) => exclusive('wallets', () => reopenWith(withActive(wallets, Number(id))));
+/** Throws (wallets.js ALREADY) for the address of a wallet already in the app: Import's Continue asks. */
+const checkNewWallet = (address) => { if (wallets) withAddress(wallets, address); };
+/**
+ * Another wallet opened in this page, without a reload: Setup's way to one already in the app, so what was typed stays in
+ * the page's memory for its form (docs/design/keys.md#a-forgotten-passphrase). Setup's own database is empty and nothing
+ * runs on it: it is closed, and the other wallet's opened as boot does.
+ */
+const openWalletHere = (id) => exclusive('wallets', async () => {
+  const list = withActive(wallets, Number(id));
+  await (await dbOpening).close();
+  await keepWallets(list);
+  dbPath = pathOf(activeOf(list));
+  Object.assign(state, { screen: 'loading', engine: null });
+  dbOpening = openOpfsDb(dbPath, { onStep: (e) => { state.engine = e; } });
+  dbOpening.catch(() => {}); // openWallet's own await reports it
+  await openWallet();
+});
 /** What removing a wallet asks for and says: its kind (removalKind), read from its file. 'passphrase' alone asks one. */
 async function removeNeeds(id) {
   const { file } = withoutWallet(wallets, Number(id));
@@ -1167,7 +1184,7 @@ const actions = createActions({
   readPoolNow, readRewardNow, reconnect, recordOf, refreshAdmin, refreshBase, refreshDevFee, refreshNostr, refreshRoles,
   refreshSafe, relinkWallet, reminderPlayer, removeNeeds, removeWallet, restoreKeys, retiredText, roleAction, safeAction, session,
   setAsideDb, importAgain, setBaseSettings, setCentral, setAliasFor, setPool, setReward, setSubscribed, setup, switchWallet, theSafe,
-  unlock, walletOps, withWallet, leaveWorkerPool, deriveSubWallets, useSubWallet, resetPassphrase,
+  unlock, walletOps, withWallet, leaveWorkerPool, deriveSubWallets, useSubWallet, resetPassphrase, checkNewWallet, openWalletHere,
   get afterUnlock() { return afterUnlock; },
   set afterUnlock(v) { afterUnlock = v; },
   get base() { return base; },
@@ -1409,12 +1426,21 @@ async function boot() {
   state.wallets = walletsView(wallets);
   const fresh = await hasDatabase(dbPath).then((has) => !has, () => false); // OPFS can't say: the usual way
   dbOpening = openOpfsDb(dbPath, { onStep: (e) => { state.engine = e; } });
-  dbOpening.catch(() => {}); // boot's own await reports it
+  dbOpening.catch(() => {}); // openWallet's own await reports it
   if (fresh) state.screen = 'setup';
   else if (state.tab === 'home') {
     state.cached = readSnapshot();
     if (state.cached) state.lastCard = state.cached.health.action ?? null;
   }
+  await openWallet({ fresh });
+  if (toReset && state.screen === 'home') actions.openReset();
+}
+
+/**
+ * The wallet in use, once its database is open: its keys read and the neuron started, or Setup when it has none; a failure
+ * is said on its own screen. `fresh`: the database is new, so Setup is on screen already.
+ */
+async function openWallet({ fresh = false } = {}) {
   try {
     db = await dbOpening;
     state.engine = { step: 'ready' };
@@ -1427,7 +1453,6 @@ async function boot() {
     const w = session.walletPublic;
     if (!w.pubkey && !w.connected) return void Object.assign(state, { screen: 'finish', cached: null });
     await startNeuron();
-    if (toReset) actions.openReset();
   } catch (err) {
     // the database file itself won't open (damaged): offer to set it aside; this browser's own key gone: offer to import
     // the wallet again; anything else, "could not start"

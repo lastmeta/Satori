@@ -286,8 +286,8 @@ else tells the forms apart.
   lost](#keys-are-never-lost)); **Add a wallet**: a new entry, active, so the reload opens
   Setup's four ways on an empty database. Setup then names the other wallets
   to switch back to. A wallet whose address is already in the list is
-  refused at setup ("This wallet is already in this app"), with a button that
-  switches to it on the form for [a forgotten
+  refused at setup ("This wallet is already in this app"; Import's words or key
+  at Continue, before any passphrase), with a button that opens it on the form for [a forgotten
   passphrase](keys.md#a-forgotten-passphrase); the unfinished entry stays in the
   list, "Not set up yet", until it is removed.
 - **The order is the person's** (the owner, 2026-11-02): a row dragged up or
