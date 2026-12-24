@@ -204,6 +204,58 @@ test('Connect a wallet: the link it signs; Stake, Send, Backup asked of its wall
   }
 });
 
+test('a connected wallet already in this app: no passphrase is promised, its button says Switch to it, by Connect and by its key at Import', async ({ context, page }) => {
+  test.setTimeout(240_000);
+  await page.setViewportSize({ width: 411, height: 850 });
+  const { rpc } = fakeSatori({ round: ROUND, hour: 9 });
+  await stubCentral(context, { rpc });
+  const key = `0x${'3c'.repeat(32)}`;
+  const app = fakeWallet({ key, transport: rpc.transport });
+  await installWallet(context, app);
+  expect(await openApp(page)).toBe('setup');
+  const connectOne = async () => {
+    await page.locator('[data-test=connect-wallet]').click();
+    await page.getByRole('button', { name: 'Connect TestWallet' }).click();
+  };
+  await connectOne();
+  await expect(page.locator('body')).toHaveAttribute('data-screen', 'home', { timeout: LOAD_TIMEOUT });
+  await go(page, 'wallet');
+  const next = page.waitForEvent('load', { timeout: LOAD_TIMEOUT });
+  await page.locator('[data-test=add-wallet]').click();
+  await next;
+  expect(await loaded(page)).toBe('setup');
+
+  const SAID = 'This wallet is already in this app: switch to it.';
+  const alert = page.locator('.setup [role=alert]').filter({ visible: true });
+  const button = page.locator('[data-test=already-reset]').filter({ visible: true });
+  // by Connect: the same account again
+  await connectOne();
+  await expect(alert).toHaveText(SAID, { timeout: LOAD_TIMEOUT });
+  await expect(button).toHaveText('Switch to it');
+  await expect(page.getByRole('button', { name: 'Connect TestWallet' })).not.toHaveClass(/primary/);
+  // by its private key at Import
+  await page.locator('[data-test=connect-step]').getByRole('button', { name: 'Back' }).click();
+  await page.getByRole('button', { name: 'Import', exact: true }).click();
+  await page.locator('[data-test=import-wallet]').fill(key);
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await expect(alert).toHaveText(SAID, { timeout: LOAD_TIMEOUT });
+  await expect(button).toHaveText('Switch to it');
+  await expect(page.getByRole('button', { name: 'Continue' })).not.toHaveClass(/primary/);
+  for (const theme of ['light', 'dark']) {
+    await page.evaluate((t) => window.satori.setTheme(t), theme);
+    await page.screenshot({ path: test.info().outputPath(`connected-here-${theme}.png`) });
+  }
+  // an agent is told the same
+  await expect(page.evaluate((k) => window.satori.setup({ passphrase: 'a long test passphrase', walletWords: k }), key)).rejects.toThrow(/switch to it\.(?! If)/);
+
+  // the switch, and nothing about a passphrase
+  await button.click();
+  await expect.poll(async () => (await status(page).catch(() => null))?.wallet, { timeout: LOAD_TIMEOUT }).toBe(app.address);
+  await expect(page.locator('body')).toHaveAttribute('data-screen', 'home', { timeout: LOAD_TIMEOUT });
+  await expect(page.locator('body')).toHaveAttribute('data-tab', 'home');
+  await expect(page.locator('[data-test=reset-panel]')).toHaveAttribute('data-open', 'false');
+});
+
 test('no wallet in this browser (a phone): Connect offers MetaMask and Other wallet (WalletConnect), as the dapp', async ({ page }) => {
   await stubCentral(page.context());
   expect(await openApp(page)).toBe('setup');

@@ -4,6 +4,7 @@
 // replaces (keepRetired: keys are never lost).
 //   const s = createSession({ db, restKey })
 //   await s.load()               // the stored record (null: Setup); sealed at rest from now on where it was in hex
+//   s.forget()                   // nothing loaded again, before another wallet's database is read in this page
 //   s.record / s.alias / s.nostr / s.walletPublic / s.retired
 //   s.unopened                   // the stored record load() could not open (this browser's key gone), till a save keeps it
 //   await s.save(next)           // stored in one commit, then read again
@@ -50,9 +51,14 @@ export function createSession({ db, restKey }) {
     /** The stored record load() could not open (sealed with a key this browser no longer has), until a save keeps it. */
     get unopened() { return unopened; },
 
+    /** Nothing loaded, as a page load starts it: what was read of one database is never written into another. */
+    forget() {
+      use(null);
+      unopened = null;
+    },
+
     /** The stored record, opened (its alias and Nostr key unsealed); one still in hex is sealed now. → the record or null */
     async load() {
-      unopened = null; // another wallet's, when this page opens the next one (main.js openWalletHere)
       const stored = (await db.get('keys')) ?? null;
       let r;
       try {

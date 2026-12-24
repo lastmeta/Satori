@@ -164,6 +164,7 @@ test('an alias for each job by call: a Docker install\'s for the Satori Service,
   expect([s.serviceAlias, s.contractAlias]).toEqual([own, own]);
   const ownPubkey = stub.registered.at(-1)['alias-pubkey'];
   expect(stub.registered.at(-1)['alias-scoring']).toBe('offchain,onchain');
+  await expect(call(page, 'setServiceAlias', neuron.words.replace(/\S+$/, 'became'), { passphrase: PASS })).rejects.toThrow('Not a word a wallet uses: “became”. Check its spelling.');
   await expect(call(page, 'setServiceAlias', neuron.entropyHex, { passphrase: 'wrong passphrase' })).rejects.toThrow('Wrong passphrase');
 
   // the Satori Service's: the neuron's alias registers for off-chain scoring, the app's own for on-chain

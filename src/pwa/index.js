@@ -6,6 +6,7 @@ import { addToOf } from './platform.js';
 
 let installPrompt = null; // Chromium's beforeinstallprompt, kept for Install
 let registration = null;
+let asked = false;
 const setApp = (o) => { state.app = { ...state.app, ...o }; };
 const UA = navigator.userAgent;
 
@@ -36,7 +37,8 @@ export function startPwa() {
  */
 export function registerWorker() {
   const sw = navigator.serviceWorker;
-  if (!sw || !import.meta.env.PROD || registration) return;
+  if (!sw || !import.meta.env.PROD || asked) return;
+  asked = true; // a second caller while the first register() is pending (main.js openWallet) adds nothing
   sw.register('/sw.js').then((reg) => {
     registration = reg;
     // A new version found by this load (waiting from before, or installed by the load's own check) is the code this

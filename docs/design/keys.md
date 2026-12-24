@@ -289,10 +289,12 @@ are the wallet, so they set a new one, in the app, for the wallet in use
   "Forgot the passphrase?"; and Setup, when the wallet given is already in the
   app (Import says so at Continue, before any passphrase): its button opens that
   wallet on the form. From Import it opens in the same page, without a reload
-  (`openWalletHere`), so the form holds what was typed there: in the page's
-  memory alone, gone when the form is done or left. Removing another wallet asks
-  that wallet's passphrase, so the button there switches to it first
-  (`#settings/reset`). The form also says what is left without the words or the
+  (`openWalletHere`, which starts that wallet with nothing of Setup's, as a
+  reload would), so the form holds what was typed there: in the page's memory
+  alone, gone when the form is done or left. A connected wallet already in the
+  app has no passphrase: its sentence ends at "switch to it" and its button,
+  "Switch to it", only switches. Removing another wallet asks that wallet's
+  passphrase, so the button there switches to it first (`#settings/reset`). The form also says what is left without the words or the
   key: nothing opens the wallet, and "Add a wallet" starts a new one. "Choose a passphrase" says before the press that there is no reset.
   Two screens keep their own way: "Satori could not start" ([at rest](#at-rest):
   there the alias and the Nostr key can't be opened either) and "Unlock to

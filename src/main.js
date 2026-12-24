@@ -11,6 +11,7 @@
 import { version } from '../package.json';
 import { watch } from '@arrow-js/core';
 import { state, render, TABS } from './ui/view.js';
+import { atLoad } from './ui/state.js';
 import { openOpfsDb, hasDatabase, setAsideOpfsDb, readStoredKeys } from './db/opfs.js';
 import { checkWalletPassphrase, removalKind, connectedBackup, evmAddress, connectedRecord, restoredRecord, linkMessage, sealBackup, withAliasFor, withSubWallet, JOBS, NO_SUB_WALLETS } from './keys/index.js';
 import { subWallets, MORE } from './keys/hd.js';
@@ -49,7 +50,7 @@ import { subscribe } from './traffic.js';
 import { createGlow } from './ui/glow.js';
 import { applyTheme } from './ui/theme.js';
 import { readPref, writePref, GAME_KEY, snapshotOf, readSnapshot, writeSnapshot, dropSnapshot, readFavorites, writeFavorites } from './ui/prefs.js';
-import { readWallets, writeWallets, setAsideWalletFile, activeOf, pathOf, withAdded, withAddress, withActive, withName, withOrder, withoutWallet, walletsView, appGet, appPut } from './wallets.js';
+import { readWallets, writeWallets, setAsideWalletFile, activeOf, pathOf, withAdded, withAddress, withActive, withName, withOrder, withoutWallet, walletsView, appGet, appPut, ALREADY_CONNECTED } from './wallets.js';
 import { deviceKey } from './keys/atrest.js';
 import { createSession } from './session.js';
 import { createKeyring } from './keyring.js';
@@ -602,7 +603,7 @@ const storeKeys = (next) => work.run('keys', async (step) => {
  * loading: Setup says "Finishing setup… downloading the engine, 3.2 of 7.6 MB".
  */
 async function saveKeys(r, { backedUp = false, backupSkipped = false, data = null } = {}) {
-  const listed = wallets && withAddress(wallets, r.wallet.address ?? evmAddress(r.wallet.pubkey)); // throws: already in this app
+  const listed = await listedWith(r.wallet.address ?? evmAddress(r.wallet.pubkey)); // throws: already in this app
   state.setupWaiting = true; // until Home: the engine's step, then "saving your keys…"
   try {
     db ??= await dbOpening;
@@ -687,7 +688,7 @@ const deriveSubWallets = () => exclusive('wallets', async () => {
  */
 const useSubWallet = (n, passphrase) => exclusive('wallets', async () => {
   const next = await withSubWallet(session.record, n, passphrase);
-  if (wallets) withAddress(wallets, evmAddress(next.wallet.pubkey)); // throws: already in this app
+  await listedWith(evmAddress(next.wallet.pubkey)); // throws: already in this app
   await storeKeys(next);
   lock();
   dropSnapshot();
@@ -697,19 +698,35 @@ const useSubWallet = (n, passphrase) => exclusive('wallets', async () => {
 
 const addWallet = () => exclusive('wallets', () => reopenWith(withAdded(wallets, state.wallet || null)));
 const switchWallet = (id) => exclusive('wallets', () => reopenWith(withActive(wallets, Number(id))));
-/** Throws (wallets.js ALREADY) for the address of a wallet already in the app: Import's Continue asks. */
-const checkNewWallet = (address) => { if (wallets) withAddress(wallets, address); };
+/**
+ * The list with `address` as the wallet in use's (wallets.js withAddress; null: no list yet). Refused when another
+ * wallet has it, said for that one: a connected wallet has no passphrase to set, so its sentence ends at "switch to it".
+ */
+async function listedWith(address) {
+  if (!wallets) return null;
+  try {
+    return withAddress(wallets, address);
+  } catch (err) {
+    const other = wallets.wallets.find((w) => w.id === err.walletId);
+    const stored = other && await readStoredKeys(other.file).catch(() => null); // a file that won't read: the switch says so
+    if (stored?.wallet?.kind === 'connected') Object.assign(err, { message: ALREADY_CONNECTED, connected: true });
+    throw err;
+  }
+}
+/** Import's Continue: throws for a wallet already in the app. Busy meanwhile: that wallet's file is read for its kind. */
+const checkNewWallet = (address) => exclusive('wallets', () => listedWith(address));
 /**
  * Another wallet opened in this page, without a reload: Setup's way to one already in the app, so what was typed stays in
  * the page's memory for its form (docs/design/keys.md#a-forgotten-passphrase). Setup's own database is empty and nothing
  * runs on it: it is closed, and the other wallet's opened as boot does.
  */
 const openWalletHere = (id) => exclusive('wallets', async () => {
-  const list = withActive(wallets, Number(id));
-  await (await dbOpening).close();
-  await keepWallets(list);
-  dbPath = pathOf(activeOf(list));
-  Object.assign(state, { screen: 'loading', engine: null });
+  const own = await dbOpening; // Setup's database (on a first visit, perhaps still opening)
+  await keepWallets(withActive(wallets, Number(id))); // first, as reopenWith: a failed write leaves Setup as it was
+  await own.close().catch(() => {}); // empty: failing to close it stops nothing
+  dbPath = pathOf(activeOf(wallets));
+  session.forget(); // and with atLoad, nothing of the wallet Setup was for: as a reload would start
+  Object.assign(state, atLoad, { screen: 'loading', engine: null });
   dbOpening = openOpfsDb(dbPath, { onStep: (e) => { state.engine = e; } });
   dbOpening.catch(() => {}); // openWallet's own await reports it
   await openWallet();

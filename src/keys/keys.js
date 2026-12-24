@@ -55,6 +55,8 @@ export function cleanKeyText(text) {
 
 /** 12 or 24 words the reader can say more about than "not 12 or 24 words": its message is the person's, said as it is. */
 export class WordsError extends Error {}
+/** What a caller of the reader says when it throws: the reader's own sentence about the words, else the caller's. */
+export const readerError = (err, otherwise) => (err instanceof WordsError ? err : new Error(otherwise));
 
 /** Throws a WordsError for 12 or 24 words with one no wallet uses, or that do not go together (their checksum). */
 function checkWords(words) {

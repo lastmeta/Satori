@@ -12,6 +12,9 @@ newest first. The current reference is /llms.txt; read that first. An entry's
 - Import says at Continue, before any passphrase, that a wallet is already in this app. Its button (`already-reset`)
   opens that wallet in the same page, without a reload, on the reset form, with the words or key already in it.
 - The reset form says what is left without the words or the key (`reset-neither`).
+- `setServiceAlias`, `setContractAlias` and `restoreKeys` name a misread word of an alias's 24 the same way.
+- A connected wallet already in this app throws `This wallet is already in this app: switch to it.` (no passphrase to
+  set); Setup's button (`already-reset`, on Connect too now) then says Switch to it.
 
 ## Changed 2026-12-24 (leaving Satori)
 

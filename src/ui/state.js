@@ -24,6 +24,7 @@ export const state = reactive({
   passNote: '', // the passphrase step's note (an import whose password can't be reused)
   passFrom: 'choose', // the step the passphrase step was reached from: its Back
   already: 0, // Setup refused a wallet already in the app: its id, for the button that opens it, else 0
+  alreadyConnected: false, // that one is a connected wallet: the button only switches to it
   // the keys
   alias: '', // the alias's Base address
   serviceAlias: '', // the alias the Satori Service knows this app by (docs/design/wallets.md#an-alias-for-each-job)
@@ -202,3 +203,10 @@ export const state = reactive({
   keyGone: null, // this browser's own key gone, its keys sealed with it ("Import the wallet again"): { wallet, connected, unlock, from }, this page load
   noticeDismissed: false,
 });
+
+/**
+ * How a page load starts what a wallet's Setup, or one that did not open, leaves on screen: another wallet opened without a
+ * reload (main.js openWalletHere) starts from these, as a reload would.
+ */
+export const atLoad = Object.fromEntries(['step', 'error', 'already', 'alreadyConnected', 'walletError', 'fatal', 'keyGone',
+  'setAside', 'setAsideError', 'recovered', 'noticeDismissed'].map((k) => [k, state[k]]));

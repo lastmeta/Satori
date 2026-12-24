@@ -9,8 +9,11 @@
 import { setAsideDatabase } from './db/recover.js';
 
 export const FIRST_FILE = 'satori-mvp.duckdb';
+const HERE = 'This wallet is already in this app: switch to it';
 /** Its error carries that wallet's id (walletId): Setup's button opens it on the form that sets a new passphrase. */
-export const ALREADY = 'This wallet is already in this app: switch to it. If its passphrase is forgotten, its words or private key set a new one there.';
+export const ALREADY = `${HERE}. If its passphrase is forgotten, its words or private key set a new one there.`;
+/** The same for a connected wallet, which has no passphrase here (main.js listedWith): its button only switches to it. */
+export const ALREADY_CONNECTED = `${HERE}.`;
 const IDB = 'satori';
 const STORE = 'app';
 const KEY = 'wallets';

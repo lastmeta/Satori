@@ -9,6 +9,7 @@ import { HDKey } from '@scure/bip32';
 import { mnemonicToSeedSync } from '@scure/bip39';
 import { bytesToHex } from '@noble/hashes/utils';
 import { loaded, openApp, LOAD_TIMEOUT } from './load.js';
+import { dropDeviceKey } from './opfs.js';
 import { stubCentral } from './stub.js';
 import { fakeSatori, E18 } from '../test/fake-satori.js';
 import { evmAddress } from '../src/keys/keys.js';
@@ -277,8 +278,9 @@ test('a forgotten passphrase, on a phone: her words at Import are answered at Co
   const noReset = page.locator('[data-test=no-reset]');
   // a wallet already here: answered at Continue, no passphrase asked
   await enter(A.words);
-  await expect(alert).toHaveText(HERE);
+  await expect(alert).toHaveText(HERE, { timeout: LOAD_TIMEOUT }); // that wallet's file is read for its kind first
   await expect(noReset).toBeHidden();
+  await expect.soft(page.getByRole('button', { name: 'Continue' })).not.toHaveClass(/primary/); // the switch is the way on
   await shots(page, 'at-continue');
   // one word misread is named
   await enter(MISREAD);
@@ -292,6 +294,14 @@ test('a forgotten passphrase, on a phone: her words at Import are answered at Co
 
   // one tap: that wallet opens in this page, on the form, holding what she typed
   await enter(A.words);
+  // the list of wallets would not write: said, and Setup goes on working (the next tap does it)
+  await page.evaluate(() => {
+    window.idbPut = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = () => { throw new Error('the list would not write'); };
+  });
+  await page.locator('[data-test=already-reset]').filter({ visible: true }).click();
+  await expect(alert).toHaveText('the list would not write');
+  await page.evaluate(() => { IDBObjectStore.prototype.put = window.idbPut; });
   await page.locator('[data-test=already-reset]').filter({ visible: true }).click();
   const panel = page.locator('[data-test=reset-panel]');
   const field = page.locator('[data-test=reset-form] textarea');
@@ -363,6 +373,42 @@ test('a forgotten passphrase, on a phone: her words at Import are answered at Co
   await prompt.locator('input').fill(NEW);
   await prompt.getByRole('button', { name: 'Unlock' }).click();
   await expect.poll(() => s.delegateOf[A.ethAddress.toLowerCase()], { timeout: 60_000 }).toBe(alias.toLowerCase());
+});
+
+test('a wallet already here whose database will not open: its failure said as a reload would say it, nothing of the wallet Setup was for', async ({ context, page }) => {
+  test.setTimeout(240_000);
+  await stubCentral(context);
+  expect(await openApp(page)).toBe('setup');
+  await setupWith(page, A.words);
+  expect(await reloading(page, () => page.evaluate(() => window.satori.addWallet()))).toBe('setup');
+  await setupWith(page, B.words);
+  // Setup reached from the second wallet's "Import the wallet again" (this browser's key gone); the first's file damaged
+  await dropDeviceKey(page);
+  await page.reload();
+  expect(await loaded(page)).toBe('fatal');
+  await page.locator('[data-test=import-again]').click();
+  const againNotice = page.locator('[data-test=import-again-notice]');
+  await expect(againNotice).toContainText(B.ethAddress);
+  await page.evaluate(async () => { // 64 bytes over the file's header, as e2e/wal.spec.js
+    const h = await (await navigator.storage.getDirectory()).getFileHandle('satori-mvp.duckdb');
+    const w = await h.createWritable({ keepExistingData: true });
+    await w.seek(4096 + 8);
+    await w.write(new Uint8Array(64).fill(0xab));
+    await w.close();
+  });
+
+  await page.getByRole('button', { name: 'Import', exact: true }).click();
+  await page.locator('[data-test=import-wallet]').fill(A.words);
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await page.locator('[data-test=already-reset]').filter({ visible: true }).click();
+  await expect(page.locator('body')).toHaveAttribute('data-screen', 'damaged', { timeout: LOAD_TIMEOUT });
+  await expect(page.locator('[data-test=damaged-error]')).toContainText('The database file could not be opened');
+  await expect(page.locator('[data-test=import-wallet]')).toHaveValue(''); // what she typed is nowhere
+  await page.getByRole('button', { name: 'Set aside and start again' }).click();
+  await expect(page.locator('body')).toHaveAttribute('data-screen', 'setup', { timeout: LOAD_TIMEOUT });
+  await expect(page.locator('[data-test=set-aside-notice]')).toContainText('satori-mvp.duckdb.corrupt-');
+  await expect(againNotice).toBeHidden(); // that was the second wallet's
+  expect((await setupWith(page, A.words)).wallet).toBe(A.ethAddress);
 });
 
 test('every prompt that answers Wrong passphrase goes on with the way back; Settings › Help', async ({ context, page }) => {

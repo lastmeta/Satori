@@ -35,10 +35,10 @@
 //   signer: pubkey, evmAddress, signDigest(hash), backup() → { words, privateKey }, lock();
 //           the alias's also signCentralLogin(challenge) (EIP-191, central's login: src/central/login.js);
 //           the wallet's also signLink(aliasAddress) → the record's link
-export { cleanKeyText, generateSecret, secretFromWords, secretFromText, keyFromText, WordsError, wordsOf, publicKey, evmAddress } from './keys.js';
+export { cleanKeyText, generateSecret, secretFromWords, secretFromText, keyFromText, WordsError, readerError, wordsOf, publicKey, evmAddress } from './keys.js';
 export { MIN_PASSPHRASE, WRONG_PASSPHRASE, passphraseOk } from './wallet.js';
 import { bytesToHex, hexToBytes } from '@noble/hashes/utils';
-import { checkKey, generateSecret, secretFromText, keyFromText, WordsError, publicKey, wordsOf, evmAddress, signDigest, privateKeyHex } from './keys.js';
+import { checkKey, generateSecret, secretFromText, keyFromText, readerError, publicKey, wordsOf, evmAddress, signDigest, privateKeyHex } from './keys.js';
 import { sealSecret, openSecret, checkNewPassphrase, WRONG_PASSPHRASE } from './wallet.js';
 import { readKeyFile, readNostrYaml, secrecy, walletPubkey } from './docker.js';
 import { loginSignature } from '../central/login.js';
@@ -307,8 +307,8 @@ export async function withAliasFor(record, job, text, link) {
   if (t) {
     try {
       secret = secretFromText(t);
-    } catch {
-      throw new Error('Not 24 backup words or a private key.');
+    } catch (err) {
+      throw readerError(err, 'Not 24 backup words or a private key.');
     }
   }
   try {
@@ -386,8 +386,7 @@ export async function withNewPassphrase(record, text, passphrase) {
   try {
     given = keyFromText(text);
   } catch (err) {
-    if (err instanceof WordsError) throw err; // the reader says which word, or that they do not go together
-    throw new Error('Not 12 or 24 words or a private key.');
+    throw readerError(err, 'Not 12 or 24 words or a private key.');
   }
   const words = given.words ?? wordsOf(given.secret); // 24 words are the private key's own bytes
   const { hd: kept, ...rest } = r;
@@ -442,8 +441,8 @@ export async function restoredRecord(record, { alias, nostr, retired = [] }, sig
   let secret;
   try {
     secret = aliasText ? secretFromText(aliasText) : hexToBytes(r.alias);
-  } catch {
-    throw new Error('The alias key: not 24 backup words or a private key.');
+  } catch (err) {
+    throw readerError(err, 'The alias key: not 24 backup words or a private key.');
   }
   try {
     const keys = { alias: bytesToHex(secret), nostr: nostrText ? nostrSecretOf(nostrText) : r.nostr };

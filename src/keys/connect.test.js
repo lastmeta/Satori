@@ -172,6 +172,7 @@ describe('a connected wallet\'s record (docs/design/wallets.md#a-connected-walle
     const never = () => { throw new Error('signed'); };
     await expect(restoredRecord(r, { alias: ' ', nostr: '' }, never)).rejects.toThrow('Give the alias key, the Nostr key, or both.');
     await expect(restoredRecord(r, { alias: 'nonsense' }, never)).rejects.toThrow('The alias key: not 24 backup words or a private key.');
+    await expect(restoredRecord(r, { alias: `${'abandon '.repeat(23)}became` }, never)).rejects.toThrow('Not a word a wallet uses: “became”. Check its spelling.');
     await expect(restoredRecord(r, { nostr: 'nonsense' }, never)).rejects.toThrow('Not a Nostr key');
     await expect(restoredRecord(r, { alias: r.alias, nostr: r.nostr }, never)).rejects.toThrow('Those are the keys this app has now.');
     await expect(restoredRecord(r, { alias: '34'.repeat(32) }, never)).rejects.toThrow('The alias and the wallet must not be the same key.'); // appOf's key

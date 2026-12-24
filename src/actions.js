@@ -3,7 +3,7 @@
 //   const actions = createActions({ exclusive, go, …, get db() { return db; }, … })
 import { state } from './ui/view.js';
 import {
-  cleanKeyText, generateSecret, keyFromText, WordsError, publicKey, evmAddress, wordsOf, newKeys, readDockerFiles, passphraseOk, MIN_PASSPHRASE,
+  cleanKeyText, generateSecret, keyFromText, readerError, publicKey, evmAddress, wordsOf, newKeys, readDockerFiles, passphraseOk, MIN_PASSPHRASE,
   IMPORT_MAX,
 } from './keys/index.js';
 import { findWallets } from './keys/connect.js';
@@ -77,13 +77,14 @@ export function createActions(app) {
     }
   };
 
-  /** Setup's: a wallet already in the app says which one it is (wallets.js ALREADY), for the button that opens it. */
+  /** Setup's: a wallet already in the app says which one it is (wallets.js ALREADY), and its kind, for the button that opens it. */
   const setupShown = (fn) => shownAt('error', async (...args) => {
     state.already = 0;
     try {
       await fn(...args);
     } catch (err) {
       state.already = err?.walletId ?? 0;
+      state.alreadyConnected = !!err?.connected;
       throw err;
     }
   });
@@ -140,10 +141,10 @@ export function createActions(app) {
       try {
         key = keyFromText(f.wallet);
       } catch (err) {
-        throw err instanceof WordsError ? err : new Error('The wallet: not 12 or 24 words or a private key.');
+        throw readerError(err, 'The wallet: not 12 or 24 words or a private key.');
       }
       try {
-        app.checkNewWallet(evmAddress(publicKey(key.secret)));
+        await app.checkNewWallet(evmAddress(publicKey(key.secret)));
       } catch (err) {
         key.secret.fill(0);
         throw err;
@@ -175,7 +176,7 @@ export function createActions(app) {
       state.connectFound = app.foundWallets.map(({ rdns, name }) => ({ rdns, name }));
       state.walletConnectReady = !!DEFAULTS.walletConnect;
     },
-    connect: shownAt('error', (rdns) => connectTo(rdns)),
+    connect: setupShown((rdns) => connectTo(rdns)),
     reconnect: shownAt('walletError', () => reconnect()),
     importDocker: setupShown(async (el) => {
       const f = new FormData(el);
@@ -234,12 +235,12 @@ export function createActions(app) {
         try {
           await openWalletHere(id);
         } catch (err) {
-          return void (state.error = err?.message ?? String(err));
+          return void (state.error = err?.message ?? String(err)); // nothing changed: Setup, its field and all
         }
-        field.form.reset();
-        Object.assign(state, { error: '', already: 0 });
+        field.form.reset(); // `typed` is all there is of what she typed, and goes with this call unless the form takes it
         if (state.screen !== 'home') return undefined; // its database or keys did not open: that screen says so
       }
+      if (state.connected) return go('home'); // a connected wallet has no passphrase: the switch alone
       actions.cancelUnlock();
       actions.cancelBackup();
       Object.assign(state, { resetOpen: true, resetError: '', resetDone: '', walletError: '' });

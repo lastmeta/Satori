@@ -813,9 +813,12 @@ the page's JS context:
   keptAs }`: the wallet in use gets the new `passphrase` (at least 8 characters)
   by its own words or private key, as `setup` takes them (`switchWallet(id)`
   first for another), and is then unlocked. 12 or 24 words with one no wallet
-  uses, or that do not go together, throw a message saying which (`setup` too):
-  `Not a word a wallet uses: “became”. Check its spelling.`, `These 24 words do
-  not go together: one of them is likely another word.` Its place in the list, name, data,
+  uses, or that do not go together, throw a message saying which (`setup`,
+  `setServiceAlias`, `setContractAlias` and `restoreKeys` too): `Not a word a
+  wallet uses: “became”. Check its spelling.`, `These 24 words do not go
+  together: one of them is likely another word.` `setup` or `connect` of a
+  connected wallet already in this app throws `This wallet is already in this
+  app: switch to it.` Its place in the list, name, data,
   alias, Nostr key and earlier keys stay as they are. Any other key throws
   `That is not this wallet's: …` and nothing changes; a connected wallet throws
   (it has no passphrase here). `keptAs` is null, or, for a wallet imported from

@@ -75,9 +75,13 @@ export const RECOVERED_NOTICE = 'Recovered the database: unsaved changes from th
 
 const show = (screen) => () => state.screen !== screen;
 const showStep = (step) => () => state.step !== step;
-/** Setup's error; a wallet already in the app: the button that opens it on the form for a forgotten passphrase. */
+/**
+ * Setup's error; a wallet already in the app: the button that opens it, on the form for a forgotten passphrase, or (a
+ * connected one) just switches to it. While it shows it is the way on: the step's own button is not the filled one.
+ */
 const errorLine = (a) => html`<p class="error" role="alert" hidden="${() => !state.error}">${() => state.error}</p>
-      <div class="actions" hidden="${() => !state.already}"><button class="primary" type="button" data-test="already-reset" disabled="${() => !!state.busy}" @click="${() => a.openReset(state.already)}">Switch and set a new passphrase</button></div>`;
+      <div class="actions" hidden="${() => !state.already}"><button class="primary" type="button" data-test="already-reset" disabled="${() => !!state.busy}" @click="${() => a.openReset(state.already)}">${() => (state.alreadyConnected ? 'Switch to it' : 'Switch and set a new passphrase')}</button></div>`;
+const lead = () => (state.already ? '' : 'primary');
 const current = (t) => () => (state.tab === t ? 'page' : false);
 const goTo = (a, t) => (e) => {
   e.preventDefault();
@@ -165,7 +169,7 @@ function setup(a) {
       </label>
       ${errorLine(a)}
       <div class="actions">
-        <button class="primary" type="submit">Continue</button>
+        <button class="${lead}" type="submit" disabled="${() => !!state.busy}">${() => (state.busy === 'wallets' ? 'Checking…' : 'Continue')}</button>
         <button type="button" @click="${() => a.goStep('choose')}">Back</button>
       </div>
     </form>
@@ -178,11 +182,11 @@ function setup(a) {
       <div data-test="relay-choices" hidden="${() => state.connectFound?.length !== 0}">
         <p class="muted small">No wallet in this browser: connect your wallet app instead.</p>
         <div class="actions connect-choices">
-          <button class="primary choice" data-test="connect-to" data-rdns="metamask-connect" disabled="${() => !!state.connecting}" @click="${() => a.connect('metamask-connect')}"><span>MetaMask</span><span class="small">Opens the app to approve</span></button>
+          <button class="${() => `choice ${lead()}`}" data-test="connect-to" data-rdns="metamask-connect" disabled="${() => !!state.connecting}" @click="${() => a.connect('metamask-connect')}"><span>MetaMask</span><span class="small">Opens the app to approve</span></button>
           <button class="choice" data-test="connect-to" data-rdns="walletconnect" hidden="${() => !state.walletConnectReady}" disabled="${() => !!state.connecting}" @click="${() => a.connect('walletconnect')}"><span>Other wallet</span><span class="small">Rainbow, Trust, Coinbase, …</span></button>
         </div>
       </div>
-      <div class="actions">${() => (state.connectFound ?? []).map((w) => html`<button class="primary" data-test="connect-to" data-rdns="${w.rdns}" disabled="${() => !!state.connecting}" @click="${() => a.connect(w.rdns)}">${`Connect ${w.name}`}</button>`.key(w.rdns))}</div>
+      <div class="actions">${() => (state.connectFound ?? []).map((w) => html`<button class="${lead}" data-test="connect-to" data-rdns="${w.rdns}" disabled="${() => !!state.connecting}" @click="${() => a.connect(w.rdns)}">${`Connect ${w.name}`}</button>`.key(w.rdns))}</div>
       <p class="muted small" hidden="${() => !state.connecting}">${() => `Waiting for ${state.connecting}: approve the account, then one signature, which links it to this app.`}</p>
       ${errorLine(a)}
       <div class="actions"><button type="button" @click="${() => a.goStep('choose')}">Back</button></div>
@@ -197,7 +201,7 @@ function setup(a) {
       <label class="check"><input name="reuse" type="checkbox" checked> Use it as this app’s passphrase too (if it has at least ${MIN_PASSPHRASE} characters)</label>
       ${errorLine(a)}
       <div class="actions">
-        <button class="primary" type="submit" disabled="${() => !!state.busy}">${() => (state.busy ? 'Importing…' : 'Import')}</button>
+        <button class="${lead}" type="submit" disabled="${() => !!state.busy}">${() => (state.busy ? 'Importing…' : 'Import')}</button>
         <button type="button" @click="${() => a.goStep('choose')}">Back</button>
       </div>
     </form>

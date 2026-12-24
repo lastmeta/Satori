@@ -71,6 +71,7 @@ describe('withOffchainAlias: another alias for the Satori Service', () => {
     const r = await newKeys({ wallet: WALLET }, PASS);
     await expect(withOffchainAlias(r, b.entropyHex, walletLink)).rejects.toThrow(/wallet's own key/);
     await expect(withOffchainAlias(r, 'not a key', walletLink)).rejects.toThrow(/24 backup words or a private key/);
+    await expect(withOffchainAlias(r, `${'abandon '.repeat(23)}became`, walletLink)).rejects.toThrow('Not a word a wallet uses: “became”. Check its spelling.'); // the reader's own
     const c = await connectedRecord({ address: b.ethAddress, rdns: 'io.metamask', name: 'MetaMask', signLink: async () => '0xsig' });
     await expect(withOffchainAlias(c, b.entropyHex, walletLink)).rejects.toThrow(/wallet's own key/);
   });
