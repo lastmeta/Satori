@@ -1,6 +1,7 @@
 // Small display helpers. Times are unix seconds.
 import { skipText } from '../neuron/health.js';
 import { here } from './phone.js';
+import { shortHash } from '../util.js';
 import { displayValueOf, directionToDisplay, orientationFor, orientationOf } from '../chain/streamOrientation.js';
 
 /** What Satori is, in one sentence: Setup's card opens on it, and index.html's descriptions (page.test.js holds them to it). */
@@ -248,7 +249,7 @@ const STEPS = {
 export const stepText = (step) => STEPS[step] ?? step;
 
 /** 0x1234…abcd */
-export const shortHash = (h) => (h ? `${h.slice(0, 6)}…${h.slice(-4)}` : '');
+export { shortHash }; // src/util.js: the keys say an address so too
 
 /** A decimal amount string ('100.5') with its unit, or '–'. */
 export function amountText(x, unit) {

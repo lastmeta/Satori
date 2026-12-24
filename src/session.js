@@ -8,8 +8,9 @@
 //   s.unopened                   // the stored record load() could not open (this browser's key gone), till a save keeps it
 //   await s.save(next)           // stored in one commit, then read again
 //   await s.unlock(passphrase)   // → { wallet, linked, rekeyed }: an upgrade the Unlock made is saved
+//   await s.resetPassphrase(text, passphrase)   // → { keptAs }: forgotten, set anew by the wallet's own words or private key
 import {
-  loadKeys, unlockWallet, rederivedRecord, keepRetired, withPassphrase, backupKeys, connectedBackup,
+  loadKeys, unlockWallet, withNewPassphrase, rederivedRecord, keepRetired, withPassphrase, backupKeys, connectedBackup,
 } from './keys/index.js';
 import { toRest, fromRest } from './keys/atrest.js';
 
@@ -96,6 +97,19 @@ export function createSession({ db, restKey }) {
       const { wallet, record: upgraded } = await unlockWallet(was, passphrase);
       if (upgraded) await this.save(upgraded);
       return { wallet, linked: !was.link && !!upgraded?.link, rekeyed: !!upgraded && upgraded.alias !== was.alias };
+    },
+
+    /**
+     * A forgotten passphrase set anew by the wallet's own words or private key (withNewPassphrase; anything else throws and
+     * writes nothing). Where the old one sealed what they can't make again (a private key given, 12 words kept), the record
+     * as stored is kept first, whole, as `keys.before-reset-<time>`. → { keptAs: that row's name, or null }
+     */
+    async resetPassphrase(text, passphrase) {
+      const { record: next, remade } = await withNewPassphrase(record, text, passphrase);
+      const keptAs = remade ? null : `keys.before-reset-${new Date().toISOString()}`;
+      if (keptAs) await db.set(keptAs, await db.get('keys'));
+      await this.save(next);
+      return { keptAs };
     },
 
     /** The wallet from its passphrase for one use (Send), wiped after it. */

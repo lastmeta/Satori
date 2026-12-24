@@ -19,6 +19,7 @@
 //   const record = await newKeys({ wallet, words? }, passphrase)   // create, restore, import: the alias and Nostr key derived;
 //                                                                  // words (Import's): its sub-wallets too (hd.js)
 //   const next = await withSubWallet(record, n, passphrase)   // the wallet becomes sub-wallet row n's key
+//   const { record, remade } = await withNewPassphrase(record, text, passphrase)   // forgotten: set anew by the wallet's own words
 //   const { wallet } = await readDockerFiles({ walletText, password })  // import: translate
 //   const record = await recordFromRows({ aliasYaml, walletYaml, nostrYaml? })  // migration 7: earlier rows
 //   const next = await withAliasFor(record, job, text, link)   // job 'offchain' | 'onchain': another alias for it; '' → the app's own
@@ -35,15 +36,16 @@
 //           the alias's also signCentralLogin(challenge) (EIP-191, central's login: src/central/login.js);
 //           the wallet's also signLink(aliasAddress) → the record's link
 export { cleanKeyText, generateSecret, secretFromWords, secretFromText, keyFromText, wordsOf, publicKey, evmAddress } from './keys.js';
-export { MIN_PASSPHRASE, passphraseOk } from './wallet.js';
+export { MIN_PASSPHRASE, WRONG_PASSPHRASE, passphraseOk } from './wallet.js';
 import { bytesToHex, hexToBytes } from '@noble/hashes/utils';
-import { checkKey, generateSecret, secretFromText, publicKey, wordsOf, evmAddress, signDigest, privateKeyHex } from './keys.js';
-import { sealSecret, openSecret, checkNewPassphrase } from './wallet.js';
+import { checkKey, generateSecret, secretFromText, keyFromText, publicKey, wordsOf, evmAddress, signDigest, privateKeyHex } from './keys.js';
+import { sealSecret, openSecret, checkNewPassphrase, WRONG_PASSPHRASE } from './wallet.js';
 import { readKeyFile, readNostrYaml, secrecy, walletPubkey } from './docker.js';
 import { loginSignature } from '../central/login.js';
 import { generateNostrSecret, nostrPubkey, nsec, npub, nostrSecretOf } from '../nostr/event.js';
 import { keysFromWallet } from './derive.js';
-import { sealWords, secretAt, hdOk, rowAt, rowOf } from './hd.js';
+import { sealWords, secretAt, secretOf, isWordsOf, hdOk, rowAt, rowOf } from './hd.js';
+import { shortHash } from '../util.js';
 
 export const RECORD_VERSION = 1;
 /** The largest Dockerized Neuron file read (bytes): satorilib's are under 2 KB; a bigger one is refused before parsing. */
@@ -349,17 +351,57 @@ export async function unlockWallet(record, passphrase) {
   const { secret, pubkey, mismatches } = await readKeyFile(r.wallet.yaml, plain ? {} : { password: pass, encodings: ['latin1', 'utf8'] });
   if (mismatches.length || (r.wallet.pubkey && pubkey !== r.wallet.pubkey)) {
     secret.fill(0);
-    throw new Error('Wrong passphrase');
+    throw new Error(WRONG_PASSPHRASE);
   }
-  const sealed = await sealSecret(secret, pass);
-  const again = await openSecret(sealed, pass);
+  const sealed = await sealChecked(secret, pass).catch((err) => { secret.fill(0); throw err; });
+  return { wallet: signer(secret), record: withLink(withDerived({ ...r, wallet: { pubkey, ...sealed } }, secret), secret) };
+}
+
+/** The wallet's secret sealed to replace a stored one, and opened again first: a seal that does not open is never stored. */
+async function sealChecked(secret, passphrase) {
+  const sealed = await sealSecret(secret, passphrase);
+  const again = await openSecret(sealed, passphrase);
   const same = sameKey(again, secret);
   again.fill(0); // the check's copy of the wallet's secret
-  if (!same) {
-    secret.fill(0);
-    throw new Error('Re-encrypting the wallet failed; it was kept as it was.');
+  if (!same) throw new Error('Re-encrypting the wallet failed; it was kept as it was.');
+  return sealed;
+}
+
+export const NO_PASSPHRASE = 'This wallet is connected: it has no passphrase here, so there is none to set.';
+/**
+ * A forgotten passphrase (docs/design/keys.md#a-forgotten-passphrase): the record with its wallet sealed by a new one, all
+ * else in it as it was. `text`: what Import takes, and only this wallet's own: the words or private key of the key it is
+ * now, or the words `hd` keeps (at a sub-wallet's key those alone make it), proved by what the record holds in clear.
+ * Those words are sealed anew too; when `text` can't make them again (12 words, given the private key) they go, and
+ * `remade` is false: the caller keeps the stored record whole before it stores this one (session.js).
+ * @returns {Promise<{record: object, remade: boolean}>}
+ */
+export async function withNewPassphrase(record, text, passphrase) {
+  const r = checkRecord(record);
+  if (r.wallet.kind === 'connected') throw new Error(NO_PASSPHRASE);
+  checkNewPassphrase(passphrase);
+  const { pubkey } = r.wallet;
+  if (!pubkey) throw new Error("This wallet's address is not known until its passphrase opens it once, so its words can't be checked against it.");
+  let given;
+  try {
+    given = keyFromText(text);
+  } catch {
+    throw new Error('Not 12 or 24 words or a private key.');
   }
-  return { wallet: signer(secret), record: withLink(withDerived({ ...r, wallet: { pubkey, ...sealed } }, secret), secret) };
+  const words = given.words ?? wordsOf(given.secret); // 24 words are the private key's own bytes
+  const { hd: kept, ...rest } = r;
+  const remade = !kept || isWordsOf(kept, words);
+  const secret = kept && remade ? secretOf(words, kept.at) : given.secret;
+  try {
+    if (publicKey(secret) !== pubkey) {
+      throw new Error(`That is not this wallet's: only the words or private key of ${shortHash(evmAddress(pubkey))} set its passphrase.`);
+    }
+    const wallet = { pubkey, ...await sealChecked(secret, passphrase) };
+    const hd = kept && remade && { ...await sealWords(words, passphrase), at: kept.at, count: kept.count };
+    return { record: { ...rest, wallet, ...(hd && { hd }) }, remade };
+  } finally {
+    [secret, given.secret].forEach((b) => b.fill(0));
+  }
 }
 
 /**
@@ -476,7 +518,7 @@ export async function checkWalletPassphrase(stored, passphrase) {
   if (typeof v.data === 'string') {
     const secret = await openSecret(v, passphrase);
     try {
-      if (publicKey(secret) !== v.pubkey) throw new Error('Wrong passphrase');
+      if (publicKey(secret) !== v.pubkey) throw new Error(WRONG_PASSPHRASE);
     } finally {
       secret.fill(0);
     }
@@ -486,7 +528,7 @@ export async function checkWalletPassphrase(stored, passphrase) {
   if (secrecy(v.yaml) === 'plain') return 'checked'; // an early import kept in plain text: no passphrase yet
   const { secret, mismatches } = await readKeyFile(v.yaml, { password: passphrase, encodings: ['latin1', 'utf8'] });
   secret.fill(0);
-  if (mismatches.length) throw new Error('Wrong passphrase');
+  if (mismatches.length) throw new Error(WRONG_PASSPHRASE);
   return 'checked';
 }
 

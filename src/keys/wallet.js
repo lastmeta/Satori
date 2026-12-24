@@ -9,6 +9,8 @@ import { base64 } from '@scure/base';
 
 export const ITERATIONS = 600_000; // OWASP's PBKDF2-HMAC-SHA256 figure (Password Storage Cheat Sheet)
 export const MIN_PASSPHRASE = 8; // characters (code points after NFC), for new passphrases
+/** What every prompt says of a passphrase that opens nothing; the screens add the way back to it (ui/parts.js passError). */
+export const WRONG_PASSPHRASE = 'Wrong passphrase';
 const subtle = globalThis.crypto.subtle;
 
 const nfc = (p) => String(p).normalize('NFC');
@@ -58,6 +60,6 @@ export async function openSecret(sealed, passphrase) {
   try {
     return new Uint8Array(await subtle.decrypt({ name: 'AES-GCM', iv: base64.decode(cipher.iv) }, key, base64.decode(data)));
   } catch {
-    throw new Error('Wrong passphrase');
+    throw new Error(WRONG_PASSPHRASE);
   }
 }

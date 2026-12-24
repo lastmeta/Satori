@@ -9,6 +9,7 @@
 import { load } from 'js-yaml';
 import { base64 } from '@scure/base';
 import { checkKey, publicKey, wordsOf } from './keys.js';
+import { WRONG_PASSPHRASE } from './wallet.js';
 import { nostrPubkey } from '../nostr/event.js';
 
 const ITERATIONS = 1_000_000;
@@ -47,7 +48,7 @@ export async function decryptField(field, password, encoding = 'latin1') {
 }
 
 const str = (v) => (typeof v === 'string' ? v : '');
-const wrong = () => new Error('Wrong passphrase');
+const wrong = () => new Error(WRONG_PASSPHRASE);
 const PUBKEY = /^0[23][0-9a-f]{64}$/;
 
 /**

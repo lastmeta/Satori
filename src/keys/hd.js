@@ -8,6 +8,7 @@
 //   const hd = await sealWords(words, passphrase)        // Import of words
 //   const view = subWallets(hd)                          // { at, count, rows: [{ n, kind, index, path, evrmore, address, inUse }] }
 //   const secret = await secretAt(hd, n, passphrase)     // row n's key, from the words ('Wrong passphrase')
+//   isWordsOf(hd, words)                                 // whether these are the words it keeps, with no passphrase
 import { HDKey } from '@scure/bip32';
 import { mnemonicToSeedSync } from '@scure/bip39';
 import { createBase58check } from '@scure/base';
@@ -34,13 +35,10 @@ export const rowOf = (at) => (at ? 1 + 2 * at.index + at.change : 0);
 /** Import's words (cleaned: keys.js keyFromText) → the record's `hd`, the words sealed with the wallet's passphrase. */
 export async function sealWords(words, passphrase) {
   const bytes = utf8ToBytes(words);
-  const seed = mnemonicToSeedSync(words);
-  const first = secretFromText(words);
   try {
-    return { ...await sealSecret(bytes, passphrase), words: words.split(' ').length,
-      xpub: HDKey.fromMasterSeed(seed).derive(ACCOUNT).publicExtendedKey, first: publicKey(first), at: null, count: MORE };
+    return { ...await sealSecret(bytes, passphrase), words: words.split(' ').length, ...marksOf(words), at: null, count: MORE };
   } finally {
-    [bytes, seed, first].forEach((b) => b.fill(0));
+    bytes.fill(0);
   }
 }
 
@@ -82,19 +80,38 @@ export async function secretAt(hd, n, passphrase) {
   const bytes = await openSecret(hd, passphrase); // 'Wrong passphrase'
   const words = new TextDecoder().decode(bytes);
   bytes.fill(0);
-  let secret;
-  if (!at) secret = secretFromText(words);
-  else {
-    const seed = mnemonicToSeedSync(words);
-    try {
-      secret = checkKey(HDKey.fromMasterSeed(seed).derive(pathOf(at)).privateKey);
-    } finally {
-      seed.fill(0);
-    }
-  }
+  const secret = secretOf(words, at);
   if (publicKey(secret) !== pubkeys({ ...hd, count: at ? at.index + 1 : 0 })[n]) {
     secret.fill(0);
     throw new Error('The stored sub-wallets do not match their words.');
   }
   return secret;
+}
+
+/** The secret of the words' key `at` (null: the import's own). */
+export function secretOf(words, at) {
+  if (!at) return secretFromText(words);
+  const seed = mnemonicToSeedSync(words);
+  try {
+    return checkKey(HDKey.fromMasterSeed(seed).derive(pathOf(at)).privateKey);
+  } finally {
+    seed.fill(0);
+  }
+}
+
+/** The words' two marks the record keeps in clear: the Evrmore account's xpub, and the public key of the key Import made. */
+function marksOf(words) {
+  const seed = mnemonicToSeedSync(words);
+  const first = secretFromText(words);
+  try {
+    return { xpub: HDKey.fromMasterSeed(seed).derive(ACCOUNT).publicExtendedKey, first: publicKey(first) };
+  } finally {
+    [seed, first].forEach((b) => b.fill(0));
+  }
+}
+
+/** Whether `words` (cleaned) are the ones `hd` keeps: both marks the same, so 24 words of 12 words' first key are not. */
+export function isWordsOf(hd, words) {
+  const { xpub, first } = marksOf(words);
+  return xpub === hd.xpub && first === hd.first;
 }

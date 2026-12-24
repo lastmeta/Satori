@@ -1,7 +1,7 @@
 // The keys' one owner (src/session.js): read from the record only, written in one place, every replaced key kept.
 import { describe, expect, test } from 'vitest';
 import { createSession } from './session.js';
-import { newKeys, evmAddress, publicKey, generateSecret, connectedRecord, CONNECTED } from './keys/index.js';
+import { newKeys, evmAddress, publicKey, generateSecret, keyFromText, wordsOf, connectedRecord, CONNECTED } from './keys/index.js';
 import { deviceKey, KEY_GONE } from './keys/atrest.js';
 import { hexToBytes } from '@noble/hashes/utils';
 
@@ -83,4 +83,30 @@ describe('the session', () => {
     await expect(s.unlock('pass phrase')).rejects.toThrow(CONNECTED);
     expect([...db.m.keys()]).toEqual(['keys']);
   }, 30_000);
+
+  test('a forgotten passphrase: set anew by the wallet\'s words; a refusal leaves the stored record byte for byte; what they can\'t make again is kept whole', async () => {
+    const db = kv();
+    const key = await deviceKey(idb());
+    const s = createSession({ db, restKey: async () => key });
+    const TWELVE = 'abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about';
+    const { secret, words } = keyFromText(TWELVE);
+    await s.save(await newKeys({ wallet: secret, words }, 'the one she forgot'));
+    const stored = JSON.stringify([...db.m]);
+    await expect(s.resetPassphrase(wordsOf(generateSecret()), 'a new passphrase')).rejects.toThrow("not this wallet's");
+    expect(JSON.stringify([...db.m])).toBe(stored);
+
+    expect(await s.resetPassphrase(TWELVE, 'a new passphrase')).toEqual({ keptAs: null });
+    expect([...db.m.keys()]).toEqual(['keys']); // nothing left that the old one opens
+    await expect(s.unlock('the one she forgot')).rejects.toThrow('Wrong passphrase');
+    expect((await s.unlock('a new passphrase')).rekeyed).toBe(false);
+
+    const before = db.m.get('keys'); // as stored: the alias sealed with this browser's key
+    const { keptAs } = await s.resetPassphrase(`0x${Buffer.from(secret).toString('hex')}`, 'a third passphrase');
+    expect(keptAs).toMatch(/^keys\.before-reset-\d{4}-\d\d-\d\dT[\d:.]+Z$/);
+    expect(db.m.get(keptAs)).toEqual(before);
+    expect(s.record.hd).toBeUndefined();
+    const again = createSession({ db, restKey: async () => key }); // a reload
+    await again.load();
+    expect((await again.unlock('a third passphrase')).wallet.evmAddress).toBe(s.walletPublic.evmAddress);
+  }, 60_000);
 });

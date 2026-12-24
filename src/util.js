@@ -25,3 +25,6 @@ export function serial() {
   line.idle = () => tail;
   return line;
 }
+
+/** An address or a hash, short: 0x1234…abcd. */
+export const shortHash = (h) => (h ? `${h.slice(0, 6)}…${h.slice(-4)}` : '');

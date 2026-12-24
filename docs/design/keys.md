@@ -156,6 +156,28 @@ secrets, 64 bytes) in place of `alias` and `nostr`.
   A key that could not be read (IndexedDB failed) is not gone: the card says
   so and offers Reload.
 
+### A lost device
+
+What someone holding the device has, from the code; Settings › Help says it
+short (`lostText`, `src/ui/settings.js`):
+
+- **The wallet stays sealed** with the passphrase, 600,000 rounds a guess, so a
+  weak passphrase is the risk. Unlocked, it locks 5 minutes after the last
+  interaction.
+- **The alias and the Nostr key work with nobody present**, so for whoever can
+  open that browser too: the app goes on predicting, the alias's Base ETH is
+  spent on gas (or taken: this device's key can't be exported, but code run in
+  the page can use it to open the two), what the relays get is signed as this
+  app's, and what the alias signs for without the wallet can be changed: the
+  reward address, the pool, the settings. No SATORI of the wallet's can be
+  sent, unstaked or claimed elsewhere, and Backup shows nothing without the
+  passphrase.
+- **What to do.** Importing the wallet's words on another device gives the same
+  alias and Nostr key, so it does not shut the finder out. A new wallet does:
+  the SATORI moved to it takes the prediction power and the rewards along. It
+  is only needed where the finder could get into the browser or guess the
+  passphrase.
+
 ## The wallet encryption
 
 `src/keys/wallet.js`, all WebCrypto, no new dependency:
@@ -203,6 +225,45 @@ a longer phrase is stronger. The old minimum, 4, was Docker's
 The rule is for **new** passphrases (Create, Restore, a new one at Import).
 A passphrase an earlier version accepted keeps working: the forward
 migration re-encrypts the wallet with it as it is.
+
+## A forgotten passphrase
+
+Nobody can reset it: it is stored nowhere. The wallet's own words or private key
+are the wallet, so they set a new one, in the app, for the wallet in use
+(`withNewPassphrase`, stored by the session's `resetPassphrase`):
+
+- **What is taken**: what Import takes, by the same reader, and a new passphrase
+  twice, by [the same rule](#passphrases).
+- **Only this wallet's own**: a key whose public key is the record's. At a
+  [sub-wallet's](wallets.md#sub-wallets) key, also the words that made it: their
+  Evrmore xpub and first key must both be the ones `hd` keeps in clear, and the
+  key at `hd.at` made from them the record's. Anything else is refused, naming
+  the wallet, and nothing is written. A record with no public key in clear (an
+  early Docker import, until its first Unlock) has nothing to check words
+  against: refused, said so.
+- **What changes**: `wallet`'s seal, and `hd`'s (the imported words, sealed with
+  the same passphrase). Nothing else: the entry in the list, its name, the
+  database, the alias, the Nostr key, the link, `retired`, an alias for a job.
+  The seal is opened again before it is stored, and the wallet is then unlocked
+  with the new passphrase, so an earlier record's upgrade runs as at any Unlock.
+- **What the given key can't make again**: 12 imported words, given the private
+  key or that key's own 24 words. The new record then has no `hd` (no
+  Sub-wallets card; the old passphrase opens nothing in it), and the record as
+  stored is kept first, whole, as meta `keys.before-reset-<time>`, sealed as it
+  was. 24 imported words are their key's own bytes, so either one makes both.
+- **A connected wallet** has no passphrase here: not offered, and refused.
+- **Its doors**: every prompt that answers "Wrong passphrase" goes on with the
+  way back and a button to the form in Settings › Keys (`passError`,
+  `src/ui/parts.js`, the one place it is said); the Wallet tab's Wallets card,
+  "Forgot the passphrase?"; and Setup, when the wallet given is already in the
+  app: its button switches to it, on the form (`#settings/reset`). Removing
+  another wallet asks that wallet's passphrase, so the button there switches to
+  it first. "Choose a passphrase" says before the press that there is no reset.
+  Two screens keep their own way: "Satori could not start" ([at rest](#at-rest):
+  there the alias and the Nostr key can't be opened either) and "Unlock to
+  finish the update" (the record with no public key, above).
+- **For agents**: `resetPassphrase({ walletWords, passphrase })` → `{ wallet,
+  unlocked, keptAs }` (`keptAs`: the kept row's name, or null).
 
 ## In the browser
 
@@ -413,7 +474,8 @@ list's unmounted `<li>`s, their words in them, to reuse.
 - `wallet.js`: the wallet encryption and the passphrase rule.
 - `index.js`: the record. `newKeys({wallet, words?}, passphrase)`
   (create, restore, import; words: its sub-wallets too), `withSubWallet(record,
-  n, passphrase)` (the wallet switched to a sub-wallet), `readDockerFiles({walletText,
+  n, passphrase)` (the wallet switched to a sub-wallet), `withNewPassphrase(record,
+  text, passphrase)` ([forgotten](#a-forgotten-passphrase)), `readDockerFiles({walletText,
   password})` (import: the secret), `recordFromRows({aliasYaml,
   walletYaml, nostrYaml?})` (migration 7), `loadKeys(record)` (the alias's
   signer, the Nostr key, the wallet's public key and Base address),
@@ -459,6 +521,10 @@ list's unmounted `<li>`s, their words in them, to reuse.
   private key's or a WIF's not; the record's check and at rest; a switch
   (the row's key, its alias and Nostr key, the old ones kept, a wrong
   passphrase refused).
+- `reset.test.js`: a forgotten passphrase: the wallet's words or key alone, at a
+  sub-wallet's key too, the rest of the record as it was; `session.test.js`: the
+  stored record untouched by a refusal, kept whole where words are lost;
+  `wallets.spec.js`: a person's way to it, and every prompt's.
 - `autolock.test.js` (fake timers): 5 minutes with no interaction, each
   interaction restarting them, never in the middle of a wallet action, a
   wake past the deadline, Lock by hand.
