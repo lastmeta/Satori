@@ -700,6 +700,12 @@ there, and the line beside the link says to send the SATORI to this wallet
 ("Show address and QR code, above"); a connected wallet buys there itself, so
 the line is not shown for one.
 
+Some price sites still show SATORI's old contract (`SATORI_OLD_TOKEN_ADDRESS`,
+`src/chain/mainnet.js`), so under that link, and in Receive, one line in
+satorinet.io's words says it is the old one and not to buy it, its first six
+and last four characters linking to its Basescan page (`oldContractNote`,
+`src/ui/wallet.js`).
+
 ### Preload gas (2026-10-27)
 
 The alias pays the daily batch's gas, so it needs Base ETH: the Wallet tab

@@ -19,3 +19,6 @@ export const MAINNET = {
   lens: '0x5a81cd45D6832CD6f2b4Ef53694ea07431c96DD5',
   voting: '0xFB38672549c2a7734B562FD83C90B4Ce86Bcd992',
 };
+
+// SATORI's old contract on Base, which some price sites still show: named only to say not to buy it (ui/wallet.js).
+export const SATORI_OLD_TOKEN_ADDRESS = '0xc1c37473079884CbFCf4905a97de361FEd414B2B';

@@ -75,6 +75,11 @@ test('an encrypted backup, restored in a fresh browser; the game by call; a day 
   await expect(page.locator('[data-test=base-receive-address]')).toHaveText(V);
   // one whose way in is an exchange: its withdrawal asks which network, and ETH sent on Ethereum never shows here
   await expect(page.locator('[data-test=base-receive-exchange]')).toHaveText('No crypto yet? Buy ETH at an exchange, then withdraw it to this address and pick the Base network there, not Ethereum.');
+  // SATORI's old contract, which some price sites still show: said at each place the app says how to get SATORI
+  for (const at of ['base-receive-old-contract', 'base-buy-old-contract']) {
+    await expect(page.locator(`[data-test=${at}]`)).toHaveText("0xc1c3…4B2B is SATORI's old contract. Some price sites still show it, at a price that is not SATORI's. Do not buy it.");
+    await expect(page.locator(`[data-test=${at}] a`)).toHaveAttribute('href', 'https://basescan.org/token/0xc1c37473079884CbFCf4905a97de361FEd414B2B');
+  }
   await expect(page.locator('[data-test=base-qr]')).toHaveAttribute('src', /^data:image\/svg\+xml/);
   // the QR code first, big; the address under it, which a tap copies (no Copy button: the owner, 2026-10-30)
   const box = async (sel) => page.locator(`[data-test=wallet-receive-card] ${sel}`).first().boundingBox();

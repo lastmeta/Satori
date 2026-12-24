@@ -13,6 +13,7 @@ import {
   referralText, referralNote, INVITE_EARNS, removeWalletText,
 } from './format.js';
 import { BUY_URL, DEFAULTS, SATORI_DAILY_URL } from '../chain/config.js';
+import { MAINNET, SATORI_OLD_TOKEN_ADDRESS } from '../chain/mainnet.js';
 import { qrDataUrl } from './contract.js';
 import { workText } from '../neuron/work.js';
 import { OUT_OF_SYNC } from '../neuron/base.js';
@@ -40,6 +41,9 @@ export const txLink = (hash, label = '', title = '') => {
   return ex ? html`<a href="${`${ex}/tx/${hash}`}" target="_blank" rel="noopener" title="${hover}">${text}</a>`
     : html`<code title="${hover}">${text}</code>`;
 };
+
+/** The line on SATORI's old contract (satorinet.io's words), wherever the app says how to get SATORI. */
+const oldContractNote = (test) => html`<p class="muted small" data-test="${test}"><a href="${`${MAINNET.explorerUrl}/token/${SATORI_OLD_TOKEN_ADDRESS}`}" target="_blank" rel="noopener">${shortHash(SATORI_OLD_TOKEN_ADDRESS)}</a> is SATORI's old contract. Some price sites still show it, at a price that is not SATORI's. Do not buy it.</p>`;
 
 /**
  * The Satori contract page's cards from Wallet's Details (the owner, 2026-11-05): the daily batch (its gas, the last one,
@@ -112,6 +116,7 @@ export function walletTab(a) {
     <div class="fund receive" data-test="base-receive-panel">
       <p class="muted small">Add Base ETH or SATORI: send it on Base to your wallet's address.</p>
       <p class="muted small" data-test="base-receive-exchange">No crypto yet? Buy ETH at an exchange, then withdraw it to this address and pick the Base network there, not Ethereum.</p>
+      ${oldContractNote('base-receive-old-contract')}
       <img class="qr tap" data-test="base-qr" alt="QR code of your wallet's address (tap to copy the address)" title="Tap to copy the address" role="button" tabindex="0" src="${() => (receiving() ? qrDataUrl(state.wallet) : '')}" @click="${() => a.copy('base-receive', state.wallet)}">
       <code class="block tap" data-test="base-receive-address" title="Tap to copy" role="button" tabindex="0" @click="${() => a.copy('base-receive', state.wallet)}">${() => (state.copied === 'base-receive' ? 'Copied' : state.wallet ?? '')}</code>
       <p class="muted small address-name" data-test="base-receive-name" hidden="${() => !inUse()?.name}">${() => inUse()?.name ?? ''}</p>
@@ -132,6 +137,7 @@ export function walletTab(a) {
       <div title="Base ETH this app holds to send predictions for you (its alias pays their gas)"><div class="sub">Preloaded</div><div class="big" data-test="base-preloaded">${() => figure(b().alias.eth)}</div><div class="muted small" data-test="base-preloaded-days" hidden="${() => !daysText(b().alias.batchesLeft)}">${() => daysText(b().alias.batchesLeft)}</div></div>
     </div>
     ${BUY_URL ? html`<p class="buy"><a class="ext-btn" data-test="base-buy" href="${BUY_URL}" target="_blank" rel="noopener">Buy SATORI on Uniswap<span aria-hidden="true">↗</span></a><span class="muted small" data-test="base-buy-note" hidden="${() => !!state.connected}">Buy with any wallet app there, then send it to this wallet: Show address and QR code, above.</span></p>` : ''}
+    ${oldContractNote('base-buy-old-contract')}
     <form class="send" hidden="${() => !!state.sendReview}" @submit="${(e) => a.reviewSend(form(e), e.target)}">
       <select name="asset" aria-label="Asset"><option>SATORI</option><option>ETH</option></select>
       <input name="amount" aria-label="Amount" placeholder="Amount" inputmode="decimal" autocomplete="off" required>
