@@ -300,6 +300,23 @@ test("sub-wallets by call: a private key's wallet has none; 12 words list theirs
   expect(earlier.map((k) => k.address)).toContain(aliasBefore);
 });
 
+test('a forgotten passphrase by call: resetPassphrase with the wallet\'s own words alone; the alias, the Nostr key and the list as they were', async ({ context, page }) => {
+  await stubCentral(context);
+  await openApp(page);
+  const NEW = 'a new passphrase';
+  const [mine, other] = fx.vectors;
+  await call(page, 'setup', { passphrase: PASS, walletWords: mine.words });
+  const keys = await call(page, 'backup', undefined, PASS);
+  await expect(call(page, 'resetPassphrase', { walletWords: other.words, passphrase: NEW })).rejects.toThrow("That is not this wallet's");
+  await expect(call(page, 'resetPassphrase', { walletWords: mine.words, passphrase: 'short' })).rejects.toThrow('at least 8 characters');
+  await call(page, 'unlock', PASS); // refused: nothing changed
+  await call(page, 'lock');
+  expect(await call(page, 'resetPassphrase', { walletWords: mine.words, passphrase: NEW })).toEqual({ wallet: mine.ethAddress, unlocked: true, keptAs: null });
+  await expect(call(page, 'unlock', PASS)).rejects.toThrow('Wrong passphrase');
+  expect(await call(page, 'backup', undefined, NEW)).toEqual(keys);
+  expect((await call(page, 'wallets')).wallets).toHaveLength(1);
+});
+
 test('votes by call (docs/design/base.md#vote): the streams and their votes; a vote checked, then burned; a staked wallet votes', async ({ context, page }) => {
   test.skip(!(await forkUp()), 'needs the local test chain on :8545: node scripts/fork.mjs start');
   test.setTimeout(300_000);

@@ -75,7 +75,9 @@ export const RECOVERED_NOTICE = 'Recovered the database: unsaved changes from th
 
 const show = (screen) => () => state.screen !== screen;
 const showStep = (step) => () => state.step !== step;
-const errorLine = () => html`<p class="error" role="alert" hidden="${() => !state.error}">${() => state.error}</p>`;
+/** Setup's error; a wallet already in the app: the button that opens it on the form for a forgotten passphrase. */
+const errorLine = (a) => html`<p class="error" role="alert" hidden="${() => !state.error}">${() => state.error}</p>
+      <div class="actions" hidden="${() => !state.already}"><button class="primary" type="button" data-test="already-reset" @click="${() => a.openReset(state.already)}">Switch and set a new passphrase</button></div>`;
 const current = (t) => () => (state.tab === t ? 'page' : false);
 const goTo = (a, t) => (e) => {
   e.preventDefault();
@@ -148,7 +150,7 @@ function setup(a) {
           <input name="${`w${i}`}" autocomplete="off" autocapitalize="off" spellcheck="false" required>
         </label>`)}
       </div>
-      ${errorLine()}
+      ${errorLine(a)}
       <div class="actions">
         <button class="primary" type="submit">Continue</button>
         <button type="button" @click="${() => a.goStep('words')}">Show the words again</button>
@@ -161,7 +163,7 @@ function setup(a) {
       <label>Wallet: its 12 or 24 words or its private key
         <textarea name="wallet" rows="3" autocomplete="off" autocapitalize="off" spellcheck="false" required data-test="import-wallet" @input="${a.cleanImport}"></textarea>
       </label>
-      ${errorLine()}
+      ${errorLine(a)}
       <div class="actions">
         <button class="primary" type="submit">Continue</button>
         <button type="button" @click="${() => a.goStep('choose')}">Back</button>
@@ -182,7 +184,7 @@ function setup(a) {
       </div>
       <div class="actions">${() => (state.connectFound ?? []).map((w) => html`<button class="primary" data-test="connect-to" data-rdns="${w.rdns}" disabled="${() => !!state.connecting}" @click="${() => a.connect(w.rdns)}">${`Connect ${w.name}`}</button>`.key(w.rdns))}</div>
       <p class="muted small" hidden="${() => !state.connecting}">${() => `Waiting for ${state.connecting}: approve the account, then one signature, which links it to this app.`}</p>
-      ${errorLine()}
+      ${errorLine(a)}
       <div class="actions"><button type="button" @click="${() => a.goStep('choose')}">Back</button></div>
     </div>
 
@@ -193,7 +195,7 @@ function setup(a) {
       <label>Wallet file: wallet.yaml (vault.yaml in an older install) <input name="wallet" type="file" accept=".yaml,.yml" required></label>
       <label>Wallet password (the Docker install’s) <input name="pass" type="password" autocomplete="current-password" required></label>
       <label class="check"><input name="reuse" type="checkbox" checked> Use it as this app’s passphrase too (if it has at least ${MIN_PASSPHRASE} characters)</label>
-      ${errorLine()}
+      ${errorLine(a)}
       <div class="actions">
         <button class="primary" type="submit" disabled="${() => !!state.busy}">${() => (state.busy ? 'Importing…' : 'Import')}</button>
         <button type="button" @click="${() => a.goStep('choose')}">Back</button>
@@ -205,11 +207,13 @@ function setup(a) {
       <p class="muted" data-test="pass-note" hidden="${() => !state.passNote}">${() => state.passNote}</p>
       <p class="muted">It encrypts the wallet in this browser. At least ${MIN_PASSPHRASE} characters, in any
         language or script; a longer phrase is stronger.</p>
+      <p data-test="no-reset">Nobody can reset it for you: forget it, and the wallet's words or private key are the way back. Settings › Backup shows them.</p>
       <label>Passphrase <input name="pass1" type="password" autocomplete="new-password" required></label>
       <label>Repeat passphrase <input name="pass2" type="password" autocomplete="new-password" required></label>
-      ${errorLine()}
+      ${errorLine(a)}
       <div class="actions">
-        <button class="primary" type="submit" disabled="${() => !!state.busy}">${() => (state.busy ? 'Encrypting…' : 'Create')}</button>
+        <button class="primary" type="submit" disabled="${() => !!state.busy}" hidden="${() => !!state.already}">${() => (state.busy ? 'Encrypting…' : 'Create')}</button>
+        <button type="button" data-test="pass-back" disabled="${() => !!state.busy}" @click="${() => a.goStep(state.passFrom)}">Back</button>
       </div>
     </form>
     <p class="small setup-wait" role="status" data-test="setup-wait" hidden="${() => !state.setupWaiting}"><progress max="${() => (state.engine?.step === 'download' && state.engine.total) || false}" value="${() => (state.engine?.step === 'download' && state.engine.total ? state.engine.loaded : false)}"></progress><span>${() => `Finishing setup… ${state.engine?.step === 'ready' ? 'saving your keys…' : engineText(state.engine) || 'downloading the engine…'}`}</span></p>

@@ -59,6 +59,7 @@ import { HANDOFF, SW_BATCH } from './pwa/handoff.js';
 import { isHttps } from './util.js';
 import { defaultsFrom, DEV_DEFAULTS, BUILD_DEFAULTS, versionOf } from './config.js';
 import { shortHash, fmtNum } from './ui/format.js';
+import { RESET_ROUTE } from './ui/settings.js';
 import { startPwa, registerWorker, keepStorage } from './pwa/index.js';
 import { startReminder, followPlayer, followNotifications } from './pwa/push.js';
 
@@ -739,6 +740,17 @@ async function unlock(passphrase) {
   autoLock.start();
 }
 
+/**
+ * A forgotten passphrase (docs/design/keys.md#a-forgotten-passphrase): the wallet in use sealed with a new one, by its own
+ * words or private key (session.resetPassphrase), then unlocked with it. → { keptAs }
+ */
+const resetPassphrase = (text, passphrase) => exclusive('reset', async () => {
+  const { keptAs } = await work.run('keys', () => session.resetPassphrase(text, passphrase));
+  showSubWallets(); // none, where the words they come from could not be sealed again
+  await unlock(passphrase);
+  return { keptAs };
+});
+
 /** Lock: the wallet wiped from memory, and any backup on screen hidden. */
 function lock() {
   keyring.lock();
@@ -1155,7 +1167,7 @@ const actions = createActions({
   readPoolNow, readRewardNow, reconnect, recordOf, refreshAdmin, refreshBase, refreshDevFee, refreshNostr, refreshRoles,
   refreshSafe, relinkWallet, reminderPlayer, removeNeeds, removeWallet, restoreKeys, retiredText, roleAction, safeAction, session,
   setAsideDb, importAgain, setBaseSettings, setCentral, setAliasFor, setPool, setReward, setSubscribed, setup, switchWallet, theSafe,
-  unlock, walletOps, withWallet, leaveWorkerPool, deriveSubWallets, useSubWallet,
+  unlock, walletOps, withWallet, leaveWorkerPool, deriveSubWallets, useSubWallet, resetPassphrase,
   get afterUnlock() { return afterUnlock; },
   set afterUnlock(v) { afterUnlock = v; },
   get base() { return base; },
@@ -1373,6 +1385,7 @@ async function boot() {
   const root = document.getElementById('app');
   root.replaceChildren(); // index.html's "Opening…", painted before any module loads
   const { tab, model } = routeOf(location.hash);
+  const toReset = location.hash === RESET_ROUTE; // switched to for its forgotten passphrase (actions.openReset)
   if (tab) Object.assign(state, { tab, modelOpen: model });
   else if (readPref(GAME_KEY, ['in', 'out'], 'out') === 'in') state.tab = 'game'; // no route: where they were playing
   render(root, actions);
@@ -1414,6 +1427,7 @@ async function boot() {
     const w = session.walletPublic;
     if (!w.pubkey && !w.connected) return void Object.assign(state, { screen: 'finish', cached: null });
     await startNeuron();
+    if (toReset) actions.openReset();
   } catch (err) {
     // the database file itself won't open (damaged): offer to set it aside; this browser's own key gone: offer to import
     // the wallet again; anything else, "could not start"
@@ -1435,7 +1449,7 @@ window.satori = createAgent({
   backupFile, exportModels, importModels, nowS, playCalls, pollNow, setServicePaused, readAdmin, readDevFee, readPoolNow, readRewardNow, readRoles, readSafe, refreshBase, refreshNostr,
   relinkWallet, reminderPlayer, removeWallet, restoreKeys, retrainOf, roleAction, safeAction, session, setAsideDb, importAgain,
   setBaseSettings, setCentral, setAliasFor, setPool, setReward, setSubscribed, setup, since, switchWallet, theSafe, unlock, walletOps,
-  work, leaveWorkerPool, deriveSubWallets, useSubWallet,
+  work, leaveWorkerPool, deriveSubWallets, useSubWallet, resetPassphrase,
   get activity() { return activity; },
   get base() { return base; },
   get db() { return db; },

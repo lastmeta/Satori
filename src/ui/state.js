@@ -22,6 +22,8 @@ export const state = reactive({
   words: [],
   confirmAt: [],
   passNote: '', // the passphrase step's note (an import whose password can't be reused)
+  passFrom: 'choose', // the step the passphrase step was reached from: its Back
+  already: 0, // Setup refused a wallet already in the app: its id, for the button that opens it, else 0
   // the keys
   alias: '', // the alias's Base address
   serviceAlias: '', // the alias the Satori Service knows this app by (docs/design/wallets.md#an-alias-for-each-job)
@@ -45,6 +47,9 @@ export const state = reactive({
   lockAt: null, // when the wallet locks on its own (ms), or null (src/keys/autolock.js)
   lockNow: 0, // the clock "Locks in 4 min" is counted from (ms; moves every 15 s while unlocked)
   walletError: '',
+  resetOpen: false, // Settings › Keys: the form for a forgotten passphrase
+  resetError: '',
+  resetDone: '', // what the last one did
   unlockFor: '', // the inline Unlock prompt that is open: '' | 'card' | 'claim' | 'wallet' | 'buy'
   unlockError: '',
   backupAsk: '', // the key whose backup asks for the passphrase (each time): '' | 'alias' | 'wallet' | 'nostr'

@@ -157,7 +157,7 @@ Read this before calling anything.
   `stake`, `unstake`, `claim`, `playGame` (it predicts, and costs gas), `vote` (it burns the wallet's SATORI for good:
   the person names the stream and the amount), `setPlay`, `setServicePaused`, `setReminder`, `remindMe`, `importDocker`,
   `setCentral`, `setBaseRpc`, `setRelays`,
-  `setRewardAddress` (it decides where the rewards go), `setServiceAlias`, `setContractAlias` (which alias the Satori Service and the contract know it by), `useSubWallet` (which key the wallet is), `stakeWithPool`, `unstakeFromPool` (where its stake counts), `leaveWorkerPool`, `retrain`, and the
+  `setRewardAddress` (it decides where the rewards go), `setServiceAlias`, `setContractAlias` (which alias the Satori Service and the contract know it by), `useSubWallet` (which key the wallet is), `resetPassphrase` (a new passphrase by the wallet's own words), `stakeWithPool`, `unstakeFromPool` (where its stake counts), `leaveWorkerPool`, `retrain`, and the
   paid streams: `buy` (it spends the wallet's SATORI and gas), `stop`, `sell`
   and `unsell` (they set a price on the person's predictions). The same for `setAside` (the damaged-database screen: their keys
   are in that file) and `setBaseMaxFee` (it raises what any transaction may
@@ -808,6 +808,17 @@ the page's JS context:
   back by connecting again, so switch to it and back both up first); its file is set
   aside in this browser, never deleted (keys are never lost). The one in
   use throws.
+- A forgotten passphrase (docs/design/keys.md#a-forgotten-passphrase): `await
+  satori.resetPassphrase({ walletWords, passphrase })` → `{ wallet, unlocked,
+  keptAs }`: the wallet in use gets the new `passphrase` (at least 8 characters)
+  by its own words or private key, as `setup` takes them (`switchWallet(id)`
+  first for another), and is then unlocked. Its place in the list, name, data,
+  alias, Nostr key and earlier keys stay as they are. Any other key throws
+  `That is not this wallet's: …` and nothing changes; a connected wallet throws
+  (it has no passphrase here). `keptAs` is null, or, for a wallet imported from
+  12 words and given its private key instead, the name of the stored copy that
+  keeps those words under the old passphrase: its sub-wallets are then no longer
+  listed. Only on the person's request; export the backup again after it.
 - Sub-wallets (docs/design/wallets.md#sub-wallets): a wallet imported from
   words (12 or 24: `setup({ walletWords })` or Import) keeps them, sealed
   with its passphrase, for the other keys they hold. Satori's mobile app and

@@ -7,7 +7,7 @@
 // wallet's actions ask for the passphrase in place (the inline Unlock), in their card, when it is locked.
 import { html } from '@arrow-js/core';
 import { state } from './state.js';
-import { fact, form, idRow, preloadNow, unlockPrompt } from './parts.js';
+import { fact, form, idRow, passError, preloadNow, unlockPrompt } from './parts.js';
 import {
   amountText, figure, claimParts, delegationText, gasText, batchText, checkText, shortHash, rpcText, rpcTitle, playNote, ethFeeText,
   referralText, referralNote, INVITE_EARNS, removeWalletText,
@@ -102,7 +102,7 @@ export function walletTab(a) {
   const outcome = (card) => html`<div>
     <p class="small" role="status" data-test="${() => (resultIn() === card ? 'base-result' : false)}" hidden="${() => resultIn() !== card || !(state.actionLine || state.baseResult)}">${() => state.actionLine || state.baseResult}</p>
     <div class="txs" data-test="${() => (resultIn() === card ? 'base-txs' : false)}" hidden="${() => resultIn() !== card || !state.baseTxs.length}">${() => (resultIn() === card ? state.baseTxs.map((t) => txLink(t.hash, t.label, t.title).key(t.hash)) : '')}</div>
-    <p class="error small" role="alert" data-test="${() => (resultIn() === card ? 'base-action-error' : false)}" hidden="${() => resultIn() !== card || !state.baseError}">${() => state.baseError}</p>
+    ${passError(a, () => (resultIn() === card ? state.baseError : ''), { test: () => (resultIn() === card ? 'base-action-error' : false) })}
     ${card === 'stake' ? preloadNow(a) : ''}
   </div>`;
   return html`
@@ -242,7 +242,7 @@ function subWalletsCard(a) {
       <form class="unlock" @submit="${(e) => a.useSubWallet(form(e), e.target)}"><input name="pass" type="password" data-test="sub-wallet-pass" aria-label="The wallet's passphrase to switch" placeholder="Wallet passphrase" autocomplete="current-password" required><button class="primary" type="submit" data-test="sub-wallet-yes">${() => (state.busy === 'wallets' ? 'Switching…' : 'Switch')}</button><button type="button" @click="${a.cancelSubSwitch}">Cancel</button></form>
     </div>
     <div class="actions"><button data-test="sub-wallet-more" @click="${a.deriveSubWallets}">Derive 20 more</button></div>
-    <p class="error small" role="alert" data-test="sub-wallets-error" hidden="${() => !state.subWalletsError}">${() => state.subWalletsError}</p>
+    ${passError(a, () => state.subWalletsError, { test: 'sub-wallets-error' })}
   </section>`;
 }
 
@@ -265,7 +265,7 @@ function walletsCard(a) {
       <p class="small">${() => (removing() ? removeWalletText(removing().address, state.walletRemoveNeeds) : '')}</p>
       <form class="unlock" @submit="${(e) => a.removeWallet(form(e), e.target)}"><input name="pass" type="password" data-test="wallet-remove-pass" aria-label="That wallet's passphrase to remove it" placeholder="Its wallet passphrase" autocomplete="off" required hidden="${() => state.walletRemoveNeeds !== 'passphrase'}" disabled="${() => state.walletRemoveNeeds !== 'passphrase'}"><button class="primary" type="submit" data-test="wallet-remove-yes" disabled="${() => !state.walletRemoveNeeds}">Remove it</button><button type="button" @click="${a.cancelRemoveWallet}">Cancel</button></form>
     </div>
-    <div class="actions"><button data-test="add-wallet" @click="${a.addWallet}">Add a wallet</button></div>
-    <p class="error small" role="alert" data-test="wallets-error" hidden="${() => !state.walletsError}">${() => state.walletsError}</p>
+    <div class="actions"><button data-test="add-wallet" @click="${a.addWallet}">Add a wallet</button><button data-test="forgot-passphrase" hidden="${() => !!state.connected}" @click="${() => a.openReset()}">Forgot the passphrase?</button></div>
+    ${passError(a, () => state.walletsError, { test: 'wallets-error', of: () => state.walletRemove })}
   </section>`;
 }

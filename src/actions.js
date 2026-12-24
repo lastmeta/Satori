@@ -14,6 +14,7 @@ import { shareLink, sharedLink } from './neuron/referral.js';
 import { queueOf, stepOf, favoritesIn, played, opensAgain, callOf } from './ui/gameflow.js';
 import { playerOf } from './neuron/play.js';
 import { DEFAULT_PRICE } from './ui/market.js';
+import { RESET_ROUTE } from './ui/settings.js';
 import { CATALOG_SHOWN } from './ui/streams.js';
 import { listingOf } from './neuron/market.js';
 import { formatEther, getAddress, isAddress, parseEther } from 'viem';
@@ -31,7 +32,7 @@ export function createActions(app) {
     readPoolNow, readRewardNow, reconnect, recordOf, refreshAdmin, refreshBase, refreshDevFee, refreshNostr, refreshRoles,
     refreshSafe, relinkWallet, reminderPlayer, removeNeeds, removeWallet, restoreKeys, retiredText, roleAction, safeAction, setAliasFor,
     session, setAsideDb, importAgain, setBaseSettings, setCentral, setPool, setReward, setSubscribed, setup, switchWallet, theSafe, unlock,
-    walletOps, withWallet, leaveWorkerPool, deriveSubWallets, useSubWallet,
+    walletOps, withWallet, leaveWorkerPool, deriveSubWallets, useSubWallet, resetPassphrase,
   } = app;
 
   let scanRun = 0; // the Scan running; Cancel, or a new Scan, ends the one before
@@ -45,7 +46,8 @@ export function createActions(app) {
   }
 
   function goStep(step) {
-    state.error = '';
+    Object.assign(state, { error: '', already: 0 });
+    if (step === 'passphrase') state.passFrom = state.step;
     state.step = step;
   }
 
@@ -72,6 +74,17 @@ export function createActions(app) {
       state[key] = err?.message ?? String(err);
     }
   };
+
+  /** Setup's: a wallet already in the app says which one it is (wallets.js ALREADY), for the button that opens it. */
+  const setupShown = (fn) => shownAt('error', async (...args) => {
+    state.already = 0;
+    try {
+      await fn(...args);
+    } catch (err) {
+      state.already = err?.walletId ?? 0;
+      throw err;
+    }
+  });
 
   /** A Base action from the card: its result (text, and its txs, linked) or error is shown there. */
   const baseUi = (what, fn) => shownAt('baseError', async () => {
@@ -130,7 +143,7 @@ export function createActions(app) {
       el.reset();
       goStep('passphrase');
     },
-    createKeys: shownAt('error', async (f, el) => {
+    createKeys: setupShown(async (f, el) => {
       if (f.pass1 !== f.pass2) throw new Error('The passphrases differ.');
       const skipped = checkSkipped;
       await setup(async () => {
@@ -155,7 +168,7 @@ export function createActions(app) {
     },
     connect: shownAt('error', (rdns) => connectTo(rdns)),
     reconnect: shownAt('walletError', () => reconnect()),
-    importDocker: shownAt('error', async (el) => {
+    importDocker: setupShown(async (el) => {
       const f = new FormData(el);
       await setup(async () => {
         if (f.get('wallet')?.size > IMPORT_MAX) throw new Error('The wallet file: over 64 KB, so not a Docker file.'); // not read at all
@@ -195,6 +208,36 @@ export function createActions(app) {
         if (inline) lock();
       }
     },
+    /**
+     * The way back from a forgotten passphrase, from wherever one was asked: the reset form (Settings › Keys). `id`: a
+     * wallet that is not in use, which opens first, on that form (its route, read by main.js boot).
+     */
+    async openReset(id = 0) {
+      if (id && id !== state.wallets.active) {
+        history.replaceState(null, '', RESET_ROUTE);
+        return switchWallet(id).catch((err) => { state.error = err?.message ?? String(err); });
+      }
+      actions.cancelUnlock();
+      actions.cancelBackup();
+      Object.assign(state, { resetOpen: true, resetError: '', resetDone: '', walletError: '' });
+      go('settings', 'keys');
+      setTimeout(() => { // once eased open
+        document.querySelector('[data-test=reset-panel]')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        document.querySelector('[data-test=reset-form] textarea')?.focus({ preventScroll: true });
+      }, 320);
+      return undefined;
+    },
+    closeReset() {
+      document.querySelector('[data-test=reset-form]')?.reset(); // the words typed
+      Object.assign(state, { resetOpen: false, resetError: '' });
+    },
+    resetPassphrase: shownAt('resetError', async (f) => {
+      if (f.pass1 !== f.pass2) throw new Error('The passphrases differ.');
+      const { keptAs } = await resetPassphrase(f.wallet, f.pass1);
+      actions.closeReset();
+      state.resetDone = `New passphrase set. The wallet is unlocked.${keptAs
+        ? ' Its sub-wallets are no longer listed: that key does not make the words it was imported from. Those stay in this browser, sealed with the old passphrase.' : ''}`;
+    }),
     cancelUnlock() {
       app.afterUnlock = null;
       Object.assign(state, { unlockFor: '', unlockError: '' });

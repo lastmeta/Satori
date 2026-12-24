@@ -1,6 +1,7 @@
 // Several wallets in one app (docs/design/wallets.md#several-wallets), in Chrome with the stub central: one active at a
 // time, a database each. Add opens Setup on an empty database; a wallet already in the app is refused at setup, with a
 // way back; Switch reloads with the other wallet; Remove (asked first) deletes a wallet that is not in use, its file too.
+// A forgotten passphrase is set anew by the wallet's own words, as a person who has lost it finds her way (docs/design/keys.md#a-forgotten-passphrase).
 // A wallet imported from words lists its sub-wallets and switches to one (docs/design/wallets.md#sub-wallets).
 import { expect, test } from '@playwright/test';
 import { readFileSync } from 'node:fs';
@@ -9,6 +10,7 @@ import { mnemonicToSeedSync } from '@scure/bip39';
 import { bytesToHex } from '@noble/hashes/utils';
 import { loaded, openApp, LOAD_TIMEOUT } from './load.js';
 import { stubCentral } from './stub.js';
+import { fakeSatori, E18 } from '../test/fake-satori.js';
 import { evmAddress } from '../src/keys/keys.js';
 import { evrmoreAddress } from '../src/keys/hd.js';
 
@@ -221,4 +223,152 @@ test("sub-wallets: 12 words list their keys, derive 20 more and switch to one, s
   // one wallet still, its address the key's now
   expect((await wallets(page)).wallets.map((w) => [w.id, w.address, w.active])).toEqual([[1, made, false], [2, evmAddress(change0), true]]);
   await expect(page.locator('[data-test=wallets] [data-test=wallet-row]')).toHaveCount(2);
+});
+
+const short = (a) => `${a.slice(0, 6)}…${a.slice(-4)}`;
+const NEW = 'a new passphrase';
+const ACTION = { timeout: 30_000 }; // a passphrase's rounds, twice: seconds on a busy box
+/** The reset form filled as a person does, and sent. */
+async function resetWith(page, words, pass = NEW, again = pass) {
+  const f = page.locator('[data-test=reset-form]');
+  await f.locator('textarea').fill(words);
+  await f.locator('[name=pass1]').fill(pass);
+  await f.locator('[name=pass2]').fill(again);
+  await f.locator('[data-test=reset-yes]').click();
+}
+
+test('a forgotten passphrase, on a phone: her words at Import lead to the form that sets a new one, and a stake goes through with it', async ({ context, page }) => {
+  test.setTimeout(240_000);
+  await page.setViewportSize({ width: 411, height: 850 });
+  const { s, rpc } = fakeSatori({ round: 20741, hour: 9 });
+  await stubCentral(context, { rpc });
+  expect(await openApp(page)).toBe('setup');
+  const { alias } = await setupWith(page, A.words);
+  await page.locator('[data-test=app-wallet]').click(); // the header's address: the Wallet tab
+  expect(await reloading(page, () => page.locator('[data-test=add-wallet]').click())).toBe('setup');
+
+  // Choose a passphrase says there is no reset, and has a way back
+  await page.getByRole('button', { name: 'Import', exact: true }).click();
+  const enter = async () => {
+    await page.locator('[data-test=import-wallet]').fill(A.words);
+    await page.getByRole('button', { name: 'Continue' }).click();
+    await expect(page.locator('[data-test=no-reset]')).toHaveText("Nobody can reset it for you: forget it, and the wallet's words or private key are the way back. Settings › Backup shows them.");
+  };
+  await enter();
+  await page.locator('[data-test=pass-back]').click();
+  await enter();
+  await page.getByLabel('Passphrase', { exact: true }).filter({ visible: true }).fill(NEW);
+  await page.getByLabel('Repeat passphrase').fill(NEW);
+  await page.getByRole('button', { name: 'Create', exact: true }).click();
+  await expect(page.locator('.setup [role=alert]').filter({ visible: true }))
+    .toHaveText('This wallet is already in this app: switch to it. If its passphrase is forgotten, its words or private key set a new one there.', { timeout: LOAD_TIMEOUT });
+  await page.screenshot({ path: test.info().outputPath('already.png') });
+
+  // one tap: that wallet again, on the form
+  expect(await reloading(page, () => page.locator('[data-test=already-reset]').filter({ visible: true }).click())).toBe('home');
+  const panel = page.locator('[data-test=reset-panel]');
+  await expect(panel).toHaveAttribute('data-open', 'true');
+  await expect(panel).toBeInViewport();
+  await expect(panel).toContainText(short(A.ethAddress));
+  expect((await status(page)).wallet).toBe(A.ethAddress);
+  await page.waitForTimeout(400); // eased open
+  await page.screenshot({ path: test.info().outputPath('reset-form.png') });
+
+  // another wallet's words, and two passphrases that differ: refused, said there
+  const error = page.locator('[data-test=reset-error]');
+  await resetWith(page, B.words);
+  await expect(error).toHaveText(`That is not this wallet's: only the words or private key of ${short(A.ethAddress)} set its passphrase.`, ACTION);
+  await page.screenshot({ path: test.info().outputPath('reset-refused.png') });
+  await resetWith(page, A.words, NEW, 'another one');
+  await expect(error).toHaveText('The passphrases differ.');
+
+  // her words: open with the new one; the entry, the alias and the data are the same; the unfinished entry stays
+  await resetWith(page, A.words);
+  await expect(page.locator('[data-test=reset-done]')).toHaveText('New passphrase set. The wallet is unlocked.', ACTION);
+  await expect(panel).toHaveAttribute('data-open', 'false');
+  await expect(page.locator('[data-test=reset-form] textarea')).toHaveValue('');
+  expect(await status(page)).toMatchObject({ wallet: A.ethAddress, alias, unlocked: true });
+  expect((await wallets(page)).wallets.map((w) => [w.id, w.address, w.active])).toEqual([[1, A.ethAddress, true], [2, null, false]]);
+
+  // a wallet action's own prompt: the old passphrase refused, with the way back; the new one goes through
+  rpc.eth[A.ethAddress.toLowerCase()] = E18;
+  s.balance[A.ethAddress.toLowerCase()] = 100n * E18;
+  rpc.eth[alias.toLowerCase()] = E18;
+  await page.evaluate(() => window.satori.lock());
+  await page.evaluate(() => { location.hash = '#wallet'; });
+  await page.locator('[data-test=wallet-tab]').getByRole('button', { name: 'Stake with this app' }).click();
+  const prompt = page.locator('[data-unlock-for=wallet-stake]');
+  await prompt.locator('input').fill(PASS);
+  await prompt.getByRole('button', { name: 'Unlock' }).click();
+  await expect(prompt.locator('[role=alert]')).toHaveText('Wrong passphrase', ACTION);
+  await expect(prompt.locator('[data-test=forgot]')).toContainText("Forgot it? The wallet's words or private key set a new one.");
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: test.info().outputPath('wrong-passphrase.png') });
+  await prompt.locator('input').fill(NEW);
+  await prompt.getByRole('button', { name: 'Unlock' }).click();
+  await expect.poll(() => s.delegateOf[A.ethAddress.toLowerCase()], { timeout: 60_000 }).toBe(alias.toLowerCase());
+});
+
+test('every prompt that answers Wrong passphrase goes on with the way back; Settings › Help', async ({ context, page }) => {
+  test.setTimeout(240_000);
+  await page.setViewportSize({ width: 411, height: 850 });
+  await stubCentral(context);
+  const WORDS = 'abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about'; // 12: it has sub-wallets
+  expect(await openApp(page)).toBe('setup');
+  await setupWith(page, WORDS);
+  const panel = page.locator('[data-test=reset-panel]');
+  /** `at`'s own prompt given a wrong passphrase: the line, and its button opens the form. */
+  const wrongAt = async (tab, at, send) => {
+    await page.evaluate((t) => { location.hash = t; }, tab);
+    const box = page.locator(at);
+    await send(box);
+    await expect(box.getByRole('alert')).toHaveText('Wrong passphrase', ACTION);
+    await box.locator('[data-test=forgot] button').click();
+    await expect(panel).toHaveAttribute('data-open', 'true');
+    await expect(panel).toBeInViewport();
+    await panel.getByRole('button', { name: 'Cancel' }).click();
+    await expect(panel).toHaveAttribute('data-open', 'false');
+  };
+  await wrongAt('#settings', '#settings-keys', async (box) => {
+    await box.locator('form.unlock input').fill('not it');
+    await box.locator('[data-test=unlock]').click();
+  });
+  await wrongAt('#settings', '#settings-backup', async (box) => {
+    await box.getByRole('button', { name: 'Wallet words' }).click();
+    await box.locator('[data-test=backup-prompt] input').fill('not it');
+    await box.getByRole('button', { name: 'Show', exact: true }).click();
+  });
+  await wrongAt('#wallet', '[data-test=sub-wallets]', async (box) => {
+    await box.locator('[data-test=sub-wallet-switch]').first().click();
+    await box.locator('[data-test=sub-wallet-pass]').fill('not it');
+    await box.locator('[data-test=sub-wallet-yes]').click();
+  });
+  await wrongAt('#service', '[data-test=alias-offchain]', async (box) => {
+    await box.locator('[data-test=alias-offchain-key]').fill(B.words);
+    await box.locator('[data-test=alias-offchain-pass]').fill('not it');
+    await box.locator('[data-test=alias-offchain-use]').click();
+  });
+  // an error that is no wrong passphrase has no such line
+  await page.evaluate(() => { location.hash = '#service'; });
+  await page.locator('[data-test=alias-offchain-key]').fill('no key');
+  await page.locator('[data-test=alias-offchain-pass]').fill(PASS);
+  await page.locator('[data-test=alias-offchain-use]').click();
+  await expect(page.locator('[data-test=alias-offchain-error]')).toContainText('Not 24 backup words', ACTION);
+  await expect(page.locator('[data-test=alias-offchain] [data-test=forgot]')).toBeHidden();
+
+  // the Wallet tab offers it with nothing typed
+  await page.evaluate(() => { location.hash = '#wallet'; });
+  await page.locator('[data-test=forgot-passphrase]').click();
+  await expect(panel).toBeInViewport();
+
+  // Help
+  const help = page.locator('[data-test=help]');
+  await expect(help.locator('a')).toHaveAttribute('href', 'https://discord.gg/va6FK77R3F');
+  await expect(help).toContainText('Nobody from Satori will ever ask for your words or your passphrase.');
+  await expect(help.locator('[data-test=help-lost]')).toHaveText("Lost a phone with this app? Its wallet stays locked behind your passphrase. Its alias and Nostr key don't: whoever can open that browser can predict as you, spend the alias's gas and change where the Satori Service sends your rewards. If the phone was not locked, or the passphrase is a weak one, move your SATORI to a new wallet.");
+  for (const theme of ['light', 'dark']) {
+    await page.evaluate((t) => window.satori.setTheme(t), theme);
+    await help.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: test.info().outputPath(`help-${theme}.png`) });
+  }
 });

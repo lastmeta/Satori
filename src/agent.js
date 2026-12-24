@@ -34,7 +34,7 @@ export function createAgent(app) {
     backupFile, exportModels, importModels, nowS, playCalls, pollNow, setServicePaused, readAdmin, readDevFee, readPoolNow, readRewardNow, readRoles, readSafe, refreshBase, refreshNostr,
     relinkWallet, reminderPlayer, removeWallet, restoreKeys, retrainOf, roleAction, safeAction, session, setAsideDb, importAgain,
     setBaseSettings, setCentral, setAliasFor, setPool, setReward, setSubscribed, setup, since, switchWallet, theSafe, unlock, walletOps,
-    work, leaveWorkerPool, deriveSubWallets, useSubWallet,
+    work, leaveWorkerPool, deriveSubWallets, useSubWallet, resetPassphrase,
   } = app;
 
   /** Central's stream meta: the object its JSON text holds, the text if it is not JSON, or null. */
@@ -291,6 +291,16 @@ export function createAgent(app) {
       return true;
     },
     lock() { lock(); return true; },
+    /**
+     * A forgotten passphrase (docs/design/keys.md#a-forgotten-passphrase): the wallet in use gets a new one by its own 12 or 24
+     * words or private key (`walletWords`, as setup's); any other key throws and nothing changes. Then it is unlocked.
+     * Only on the person's request. → { wallet, unlocked, keptAs }
+     */
+    async resetPassphrase({ walletWords, passphrase } = {}) {
+      ready();
+      const { keptAs } = await resetPassphrase(walletWords, passphrase);
+      return { wallet: state.wallet, unlocked: state.unlocked, keptAs };
+    },
     /**
      * The passphrase each time, unlocked or not (~0.3 s). 'alias' | 'wallet' → { words, privateKey }; 'nostr' → { nsec,
      * secret }; null or undefined → { alias, wallet, nostr }.

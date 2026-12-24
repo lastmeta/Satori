@@ -529,6 +529,14 @@ details.tile[open] > summary { margin-bottom: 0; }
 .inline-unlock { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; align-items: center; }
 .inline-unlock input { margin: 0; flex: 1 1 160px; min-width: 0; }
 .inline-unlock .error { flex-basis: 100%; margin: 0; }
+.inline-unlock > .pass-error { flex-basis: 100%; margin-top: -8px; transition: grid-template-rows 0.3s ease, opacity 0.25s ease, visibility 0.3s, margin-top 0.3s ease; } /* shut, it takes no row's gap */
+.inline-unlock > .pass-error[data-open="true"] { margin-top: 0; }
+.pass-error .error { margin: 8px 0 0; }
+.forgot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding-bottom: 2px; }
+.forgot[hidden] { display: none; }
+.forgot p { margin: 0; flex: 1 1 200px; }
+#settings-reset h3 { margin-top: 18px; }
+#settings-reset { scroll-margin-bottom: calc(12px + var(--bar) + env(safe-area-inset-bottom, 0px)); } /* clear of the phone's bar */
 
 /* ── Setup, keys, backup ── */
 .words { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 6px 12px; margin: 12px 0 0;

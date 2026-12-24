@@ -4,6 +4,17 @@ The history of what changed for agents and for people driving the page,
 newest first. The current reference is /llms.txt; read that first. An entry's
 "below" or "above" meant /llms.txt as it was then.
 
+## Changed 2026-12-24 (a forgotten passphrase)
+
+- New: `resetPassphrase({ walletWords, passphrase })` → `{ wallet, unlocked, keptAs }`: the wallet in use gets a new
+  passphrase by its own words or private key; nothing else of it changes.
+- On the page: "Wrong passphrase" goes on with the way back and a button (`forgot`) to the form in Settings › Keys
+  (`reset-panel`, `reset-form`, `reset-yes`, `reset-error`, `reset-done`); the Wallet tab's Wallets card has "Forgot the
+  passphrase?" (`forgot-passphrase`). "Choose a passphrase" says there is no reset (`no-reset`) and has Back (`pass-back`).
+- Setup given a wallet already in the app throws `This wallet is already in this app: switch to it. If its passphrase is
+  forgotten, its words or private key set a new one there.`; the page has a button that does it (`already-reset`).
+- Settings › Help (`help`): where to ask a person, and what a lost phone leaves open.
+
 ## Changed 2026-12-23 (removing a wallet says its own way back)
 
 - The Wallet tab's Remove question differs by the wallet: one in the app, its words; connected with keys made from the

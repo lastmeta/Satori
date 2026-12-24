@@ -6,13 +6,17 @@
 import { html } from '@arrow-js/core';
 import { state } from './state.js';
 import { here } from './phone.js';
-import { backupPanel, form, idRow, servicePause } from './parts.js';
+import { backupPanel, form, idRow, passError, servicePause } from './parts.js';
+import { MIN_PASSPHRASE } from '../keys/index.js';
 import { storageText, relayText, BLOCKED_NOTE, shortHash, timeOfDay } from './format.js';
 import { ADD_TO } from '../neuron/health.js';
 import { offered } from '../neuron/pool.js';
 
 /** The wallet in use's name (docs/design/wallets.md#names), shown under its address. */
 const walletName = () => state.wallets.wallets.find((w) => w.active)?.name ?? '';
+
+/** Settings with the form for a forgotten passphrase open: where a switch to another wallet for it lands (actions.openReset). */
+export const RESET_ROUTE = '#settings/reset';
 
 /** How Satori runs (docs/intent/ui.md: say it plainly), on Setup and in Settings › This device. */
 export const RUNS_WHILE_OPEN = "Satori works while it's open. Leave it open, or install it, and it predicts on its own.";
@@ -46,7 +50,9 @@ function keys(a) {
         <button class="primary" type="submit" data-test="unlock" disabled="${() => !!state.busy}">${() => (state.busy === 'unlock' ? 'Unlocking…' : 'Unlock')}</button>
       </form>
       <div class="actions" hidden="${() => !state.unlocked}"><button data-test="lock-wallet" @click="${a.lock}">Lock the wallet</button></div>
-      <p class="error small" role="alert" hidden="${() => !state.walletError}">${() => state.walletError}</p>
+      ${passError(a, () => state.walletError)}
+      <p class="small" role="status" data-test="reset-done" hidden="${() => !state.resetDone}">${() => state.resetDone}</p>
+      ${resetPanel(a)}
     </div>
     <div class="key">
       <h3>Nostr</h3>
@@ -54,6 +60,26 @@ function keys(a) {
       <p class="muted small">Signs the app's Nostr events on its own. Unencrypted.</p>
     </div>
   </section>`;
+}
+
+/**
+ * A forgotten passphrase (docs/design/keys.md#a-forgotten-passphrase): the wallet in use, its words or private key as
+ * Import takes them, and a new passphrase twice. Opened by actions.openReset, from wherever a passphrase was asked.
+ */
+function resetPanel(a) {
+  const open = () => state.resetOpen && !state.connected;
+  const busy = () => state.busy === 'reset';
+  return html`<div class="vpanel" id="settings-reset" data-test="reset-panel" data-open="${() => String(open())}" inert="${() => !open()}"><div class="vinner"><form class="fields" data-test="reset-form" @submit="${(e) => a.resetPassphrase(form(e), e.target)}">
+        <h3>Set a new passphrase</h3>
+        <p class="muted small">${() => `Forgot it? The words or private key of this wallet, ${shortHash(state.wallet)}, set a new one. Nothing else changes.`}</p>
+        <label>Wallet: its 12 or 24 words or its private key
+          <textarea name="wallet" rows="3" autocomplete="off" autocapitalize="off" spellcheck="false" required @input="${a.cleanImport}"></textarea>
+        </label>
+        <label>New passphrase, at least ${MIN_PASSPHRASE} characters <input name="pass1" type="password" autocomplete="new-password" required></label>
+        <label>Repeat it <input name="pass2" type="password" autocomplete="new-password" required></label>
+        <p class="error small" role="alert" data-test="reset-error" hidden="${() => !state.resetError}">${() => state.resetError}</p>
+        <div class="actions"><button class="primary" type="submit" data-test="reset-yes" disabled="${() => !!state.busy}">${() => (busy() ? 'Setting it…' : 'Set it')}</button><button type="button" disabled="${busy}" @click="${a.closeReset}">Cancel</button></div>
+      </form></div></div>`;
 }
 
 function backup(a) {
@@ -114,7 +140,7 @@ export function aliasForm(a, job, who, use, { address: showAddress = true } = {}
       <label hidden="${() => !!state.connected}">Wallet passphrase (it signs the link)
         <input name="passphrase" type="password" autocomplete="current-password" disabled="${() => !!state.connected}" data-test="${`alias-${job}-pass`}">
       </label>
-      <p class="error small" role="alert" data-test="${`alias-${job}-error`}" hidden="${() => !state[`aliasError_${job}`]}">${() => state[`aliasError_${job}`]}</p>
+      ${passError(a, () => state[`aliasError_${job}`], { test: `alias-${job}-error` })}
       <div class="actions">
         <button class="primary" type="submit" data-test="${`alias-${job}-use`}" disabled="${busy}">${() => (busy() ? 'Saving…' : 'Use this alias')}</button>
         <button type="button" data-test="${`alias-${job}-back`}" hidden="${() => !other()}" disabled="${busy}" @click="${() => a.setAliasFor(job, null)}">Use this app's alias</button>
@@ -287,6 +313,18 @@ function device(a) {
   </section>`;
 }
 
+const DISCORD_URL = 'https://discord.gg/va6FK77R3F'; // the one satorinet.io gives
+/** What a lost phone leaves open, from what is sealed and what is not (docs/design/keys.md#a-lost-device). */
+const lostText = () => `Lost a phone with this app? ${state.connected ? `Your funds are in ${state.connected.name}, behind its own lock.` : 'Its wallet stays locked behind your passphrase.'} Its alias and Nostr key ${state.connected ? "aren't locked" : "don't"}: whoever can open that browser can predict as you, spend the alias's gas and change where the Satori Service sends your rewards. If the phone was not locked${state.connected ? '' : ', or the passphrase is a weak one'}, move your SATORI to a new wallet.`;
+function help() {
+  return html`
+  <section class="card settings-section" id="settings-help" data-test="help">
+    <h2>Help</h2>
+    <p class="small">Ask a person on <a href="${DISCORD_URL}" target="_blank" rel="noopener">Satori's Discord</a>. Nobody from Satori will ever ask for your words or your passphrase.</p>
+    <p class="muted small" data-test="help-lost">${lostText}</p>
+  </section>`;
+}
+
 /** The daily reminder (docs/design/push.md): a push once a day, when today's predictions aren't in. */
 function reminder(a) {
   const r = () => state.reminder;
@@ -341,6 +379,7 @@ export function settingsTab(a) {
     ${backup(a)}
     ${restoreCard(a)}
     ${keys(a)}
+    ${help()}
     ${advanced(a)}
   </section>`;
 }

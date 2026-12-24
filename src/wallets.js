@@ -9,7 +9,8 @@
 import { setAsideDatabase } from './db/recover.js';
 
 export const FIRST_FILE = 'satori-mvp.duckdb';
-export const ALREADY = 'This wallet is already in this app: switch to it from the Wallet tab.';
+/** Its error carries that wallet's id (walletId): Setup's button opens it on the form that sets a new passphrase. */
+export const ALREADY = 'This wallet is already in this app: switch to it. If its passphrase is forgotten, its words or private key set a new one there.';
 const IDB = 'satori';
 const STORE = 'app';
 const KEY = 'wallets';
@@ -36,7 +37,8 @@ export function withAdded(list, address = null) {
 /** The active wallet's address (after its setup, or as each start reads it); refused when another wallet has it. */
 export function withAddress(list, address) {
   const l = listOf(list);
-  if (l.wallets.some((w) => w.id !== l.active && same(w.address, address))) throw new Error(ALREADY);
+  const other = l.wallets.find((w) => w.id !== l.active && same(w.address, address));
+  if (other) throw Object.assign(new Error(ALREADY), { walletId: other.id });
   return { ...l, wallets: l.wallets.map((w) => (w.id === l.active ? { ...w, address } : w)) };
 }
 
