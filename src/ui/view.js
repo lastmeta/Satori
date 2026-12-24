@@ -22,6 +22,7 @@ import { settingsTab, install, RUNS_WHILE_OPEN } from './settings.js';
 import { serviceTab, contractTab } from './pages.js';
 import { EXPLAIN_URL } from './how.js';
 import { SERVICE_STAKE } from '../central/index.js';
+import { watchSecrets } from './secretshown.js';
 
 export { state };
 export { CATALOG_SHOWN } from './streams.js';
@@ -135,7 +136,7 @@ function setup(a) {
       ${install(a)}
     </div>
 
-    <div hidden="${showStep('words')}">
+    <div data-secret hidden="${showStep('words')}">
       <h2>Your wallet’s 24 words</h2>
       <p class="muted">Write them down in order and keep them safe. They are the only way to recover
         your wallet if this browser loses its data.</p>
@@ -146,7 +147,7 @@ function setup(a) {
       </div>
     </div>
 
-    <form hidden="${showStep('confirm')}" @submit="${(e) => a.confirmWords(form(e), e.target)}">
+    <form data-secret hidden="${showStep('confirm')}" @submit="${(e) => a.confirmWords(form(e), e.target)}">
       <h2>Check your words</h2>
       <p class="muted">Enter these words from your list.</p>
       <div class="fields">${() => state.confirmAt.map((i) => html`
@@ -162,7 +163,7 @@ function setup(a) {
       </div>
     </form>
 
-    <form hidden="${showStep('restore')}" @submit="${(e) => a.restoreWords(form(e), e.target)}">
+    <form data-secret hidden="${showStep('restore')}" @submit="${(e) => a.restoreWords(form(e), e.target)}">
       <h2>Import a wallet</h2>
       <label>Wallet: its 12 or 24 words or its private key
         <textarea name="wallet" rows="3" autocomplete="off" autocapitalize="off" spellcheck="false" required data-test="import-wallet" @input="${a.cleanImport}"></textarea>
@@ -332,6 +333,7 @@ export function render(root, a) {
   addEventListener('click', (e) => { if (state.menuOpen && !e.target.closest?.('.tabmenu')) state.menuOpen = false; });
   addEventListener('keydown', (e) => { if (e.key === 'Escape') state.menuOpen = false; });
   watchModelWidth(root);
+  watchSecrets(root);
   // the Game's screen gives Share's line its room as it eases open and shut, so its buttons stay above the bar
   const said = root.querySelector('.said');
   new ResizeObserver(() => root.style.setProperty('--said', `${said.offsetHeight}px`)).observe(said);

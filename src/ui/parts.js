@@ -65,7 +65,7 @@ export { sparkPath } from './format.js'; // a trend line (pure, so the views tha
 export function backupPanel(a, keys, test = 'backup', label = 'Wallet passphrase to show the backup') {
   const mine = (k) => keys.includes(k);
   return html`<form class="inline-unlock" data-test="${`${test}-prompt`}" hidden="${() => !mine(state.backupAsk)}" @submit="${(e) => a.showBackup(form(e), e.target)}"><input name="pass" type="password" aria-label="${label}" placeholder="Wallet passphrase" autocomplete="current-password" required hidden="${() => !!state.connected}" disabled="${() => !!state.connected}"><button class="primary" type="submit" disabled="${() => state.revealing}">${() => (state.revealing ? 'Checking…' : state.connected ? `Confirm in ${state.connected.name}` : 'Show')}</button><button type="button" @click="${a.cancelBackup}">Cancel</button>${passError(a, () => state.backupError)}</form>
-    <div class="backup" hidden="${() => !mine(state.backup)}">
+    <div class="backup" data-secret hidden="${() => !mine(state.backup)}">
       <div hidden="${() => state.backup === 'nostr' || state.backup === 'retired'}">
         <h3>${() => ({ alias: 'Alias', offchain: 'Satori Service alias', onchain: 'Satori contract alias' }[state.backup] ?? 'Wallet')} words</h3>
         ${wordList(() => state.backupWords.split(' ').filter(Boolean))}
