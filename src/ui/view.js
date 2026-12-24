@@ -18,8 +18,8 @@ import { adminTab } from './admin.js';
 import { rolesTabs } from './roles.js';
 import { safeTab } from './safe.js';
 import { ROLES, ROLE_IDS } from '../neuron/roles.js';
-import { settingsTab, install, RUNS_WHILE_OPEN, RUNS_IN_APP } from './settings.js';
-import { atSetup } from './phone.js';
+import { settingsTab, install, runsText } from './settings.js';
+import { here, dataLost } from './phone.js';
 import { serviceTab, contractTab } from './pages.js';
 import { EXPLAIN_URL } from './how.js';
 import { SERVICE_STAKE } from '../central/index.js';
@@ -108,6 +108,8 @@ const EVRMORE_HOW = 'https://youtu.be/-q1Mh7W6AZY';
 /** Setup's way back (docs/design/wallets.md#several-wallets): the app's other wallets that were set up. */
 const otherWallets = () => state.wallets.wallets.filter((w) => !w.active && w.address);
 
+const keptKeys = () => `The keys ${here('this browser', 'this app')} could not open are kept.`;
+
 function setup(a) {
   return html`
   <section class="card narrow setup" hidden="${show('setup')}">
@@ -116,9 +118,9 @@ function setup(a) {
       <p data-test="what-is">${WHAT_IS} <a href="${EXPLAIN_URL}" target="_blank" rel="noopener">What is Satori?</a></p>
       <p data-test="setup-invited" hidden="${() => !state.invitedBy}">${() => (state.invitedBy ? invitedNote(state.invitedBy) : '')}</p>
       <p class="muted">Your <strong>wallet</strong> holds your funds: here, encrypted with your passphrase, or in
-        ${atSetup('your own wallet app (MetaMask or another)', "this phone's wallet")}, connected. The app signs its own
+        ${here('your own wallet app (MetaMask or another)', "this phone's wallet")}, connected. The app signs its own
         work with a key it keeps for itself, so it runs on its own.</p>
-      <p class="muted" data-test="runs-while-open">${atSetup(RUNS_WHILE_OPEN, RUNS_IN_APP)}</p>
+      <p class="muted" data-test="runs-while-open">${runsText()}</p>
       ${Date.now() < EVRMORE_LAST ? html`<p data-test="evrmore-note">Held SATORI on Evrmore? Import that wallet by Dec 31,
         your time, to claim it on Base. After Dec 31, SATORI on a wallet not imported can never be claimed on Base. Once your
         wallet is imported, there is no deadline to claim. That is what the video means by “no deadline”.
@@ -142,7 +144,7 @@ function setup(a) {
     <div data-secret hidden="${showStep('words')}">
       <h2>Your wallet’s 24 words</h2>
       <p class="muted">Write them down in order and keep them safe. They are the only way to recover your wallet if
-        ${atSetup('this browser loses its data', 'you uninstall the Satori app, clear its storage or lose this phone')}.</p>
+        ${dataLost()}.</p>
       ${wordList(() => state.words)}
       <div class="actions">
         <button class="primary" @click="${a.toConfirm}">I wrote them down</button>
@@ -182,7 +184,7 @@ function setup(a) {
       <h2>Connect a wallet</h2>
       <p class="muted">Your wallet stays in your wallet app. It asks you each time the wallet is needed: to stake, claim
         or send. The app predicts on its own meanwhile.</p>
-      <p class="muted" hidden="${() => state.connectFound !== null}">${atSetup('Looking for wallets in this browser…', "Looking for this phone's wallet…")}</p>
+      <p class="muted" hidden="${() => state.connectFound !== null}">${here('Looking for wallets in this browser…', "Looking for this phone's wallet…")}</p>
       <div data-test="relay-choices" hidden="${() => state.connectFound?.length !== 0}">
         <p class="muted small">No wallet in this browser: connect your wallet app instead.</p>
         <div class="actions connect-choices">
@@ -213,9 +215,9 @@ function setup(a) {
     <form hidden="${showStep('passphrase')}" @submit="${(e) => a.createKeys(form(e), e.target)}">
       <h2>Choose a passphrase</h2>
       <p class="muted" data-test="pass-note" hidden="${() => !state.passNote}">${() => state.passNote}</p>
-      <p class="muted">It encrypts the wallet ${atSetup('in this browser', 'on this phone')}. At least ${MIN_PASSPHRASE} characters, in any
+      <p class="muted">It encrypts the wallet ${here('in this browser', 'on this phone')}. At least ${MIN_PASSPHRASE} characters, in any
         language or script; a longer phrase is stronger.</p>
-      <p data-test="no-reset">Nobody can reset it for you: forget it, and the wallet's words or private key are the way back. ${atSetup('Settings › Backup', 'Menu › Settings › Backup, here in the Satori tab,')} shows them.</p>
+      <p data-test="no-reset">Nobody can reset it for you: forget it, and the wallet's words or private key are the way back. ${here('Settings › Backup', 'Menu › Settings › Backup, here in the Satori tab,')} shows them.</p>
       <label>Passphrase <input name="pass1" type="password" autocomplete="new-password" required></label>
       <label>Repeat passphrase <input name="pass2" type="password" autocomplete="new-password" required></label>
       ${errorLine(a)}
@@ -250,14 +252,14 @@ export function render(root, a) {
   <main>
     <div class="said" data-open="${() => String(state.shareSaid)}"><div><p class="notice small" role="status" data-test="share-said">${INVITE_EARNS}</p></div></div>
     <div class="notice small" role="status" data-test="notice" hidden="${() => !state.recovered || state.noticeDismissed}">
-      <span title="${() => `Kept in this site's storage as ${state.recovered}`}">${RECOVERED_NOTICE}</span>
+      <span title="${() => `Kept in ${here("this site's storage", "this app's storage")} as ${state.recovered}`}">${RECOVERED_NOTICE}</span>
       <button class="small-btn" @click="${a.dismissNotice}">Dismiss</button>
     </div>
     <div class="notice small" role="status" data-test="set-aside-notice" hidden="${() => !state.setAside || state.screen !== 'setup'}">
-      <span>${() => `The old database was set aside as ${state.setAside}, in ${atSetup("this site's storage", "this app's storage")}. Import your wallet again, or import its Docker files.`}</span>
+      <span>${() => `The old database was set aside as ${state.setAside}, in ${here("this site's storage", "this app's storage")}. Import your wallet again, or import its Docker files.`}</span>
     </div>
     <div class="notice small" role="status" data-test="import-again-notice" hidden="${() => !state.keyGone || state.screen !== 'setup'}">
-      <span>${() => `${state.keyGone?.connected ? 'Connect' : 'Import'} ${state.keyGone?.wallet ? `wallet ${state.keyGone.wallet}` : 'the wallet'} again. The keys ${atSetup('this browser', 'this app')} could not open are kept.`}</span>
+      <span>${() => `${state.keyGone?.connected ? 'Connect' : 'Import'} ${state.keyGone?.wallet ? `wallet ${state.keyGone.wallet}` : 'the wallet'} again. ${keptKeys()}`}</span>
     </div>
     <p class="muted center" data-test="opening" hidden="${() => state.screen !== 'loading' || !!state.cached}">${() => openingText(state.engine)}</p>
     <section class="card narrow" hidden="${show('elsewhere')}">
@@ -268,17 +270,17 @@ export function render(root, a) {
     <section class="card narrow" hidden="${show('fatal')}">
       <h2>Satori could not start</h2>
       <p class="error" data-test="fatal">${() => state.fatal}</p>
-      <p class="muted small" hidden="${() => !!state.keyGone}">Nothing was deleted: your keys and data stay in this browser’s storage for this site.
+      <p class="muted small" hidden="${() => !!state.keyGone}">Nothing was deleted: your keys and data stay in ${here('this browser’s storage for this site', 'this app’s storage on this phone')}.
         Reload to try again. If it keeps failing, report this message at
         <a href="https://github.com/lastmeta/Satori/issues" target="_blank" rel="noopener">github.com/lastmeta/Satori/issues</a>.
-        Meanwhile your 24 words (or the Docker files) can set the app up in another browser.</p>
+        Meanwhile your 24 words (or the Docker files) can set ${here('the app up in another browser', 'Satori up in a browser, at app.satorinet.io')}.</p>
       <p class="muted small" data-test="key-gone" hidden="${() => !state.keyGone}">${() => (state.keyGone?.unlock
         ? "The wallet's passphrase makes them again. Forgot it? Import the wallet again."
         : state.keyGone?.connected
           ? (state.keyGone.from === 'wallet'
             ? 'Connect the wallet again: its alias and Nostr keys come back with it.'
             : 'Connect the wallet again, then put back the alias and Nostr keys you saved (Settings › Restore keys).')
-          : "The wallet's 24 words or private key, or its Docker files, bring them back.")} The keys this browser could not open are kept.</p>
+          : "The wallet's 24 words or private key, or its Docker files, bring them back.")} ${keptKeys}</p>
       <form class="unlock" hidden="${() => !state.keyGone?.unlock}" @submit="${(e) => a.finishUpdate(form(e), e.target)}">
         <input name="pass" type="password" aria-label="Wallet passphrase to make the keys again" placeholder="Wallet passphrase" autocomplete="current-password" required>
         <button class="primary" type="submit" data-test="unlock-again" disabled="${() => !!state.busy}">${() => (state.busy === 'unlock' ? 'Unlocking…' : 'Unlock')}</button>
@@ -292,8 +294,8 @@ export function render(root, a) {
     <section class="card narrow" hidden="${show('damaged')}">
       <h2>Satori's database can't be opened</h2>
       <p class="error" data-test="damaged-error">${() => state.fatal}</p>
-      <p class="muted small">It may be damaged. You can set it aside and start again: the file is kept in this browser's
-        storage for this site under another name, never deleted. Your keys are in it too, so you then import
+      <p class="muted small">It may be damaged. You can set it aside and start again: the file is kept in
+        ${here("this browser's storage for this site", "this app's storage on this phone")} under another name, never deleted. Your keys are in it too, so you then import
         your wallet again from its 24 words or private key, or import the Docker files, or connect it again: in the Satori
         phone app its alias and Nostr keys come back with it; otherwise put back the ones you saved (Settings ›
         Restore keys). Reload first if you want to try again.</p>

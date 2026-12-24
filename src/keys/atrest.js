@@ -6,10 +6,13 @@
 //   const stored = await toRest(record, key)          // to store: { ...record, sealed } in place of alias, nostr, retired, offchain, onchain
 //   const record = await fromRest(stored, key)        // as read: the plain record again
 import { base64 } from '@scure/base';
+import { here } from '../ui/phone.js';
 
 export const DEVICE_KEY = 'device-key';
-export const KEY_GONE = "This app's keys are sealed with this browser's own key, and it is gone.";
-export const KEY_UNREAD = "This browser's own key, which opens this app's keys, could not be read. Reload to try again.";
+export const KEY_GONE = here("This app's keys are sealed with this browser's own key, and it is gone.",
+  "This app's keys are sealed with a key of its own on this phone, and it is gone.");
+export const KEY_UNREAD = here("This browser's own key, which opens this app's keys, could not be read. Reload to try again.",
+  "The key on this phone that opens this app's keys could not be read. Reload to try again.");
 const subtle = () => globalThis.crypto.subtle;
 
 async function seal(key, bytes) {

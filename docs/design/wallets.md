@@ -101,7 +101,7 @@ importing the wallet brings them back with nothing else to keep.
   gets a new alias and Nostr key: Stake again there, or keep Backup's copies.
   [Restoring](#restoring-a-connected-wallets-keys) puts backed-up ones back.
 - **The one exception: the Satori phone app.** Its Satori tab is this site in
-  its own web view, its wallet connected, and the web view's
+  its own web view, and with the phone's wallet connected there, the web view's
   storage goes with an uninstall or Clear storage: random keys would be lost
   although the person kept their wallet's words. The phone app holds the secret
   itself, and no signature makes these keys, so it gives them: at Connect,
@@ -115,13 +115,14 @@ importing the wallet brings them back with nothing else to keep.
   Connect: a locked or slow app must not quietly get keys that will not come
   back. No other wallet is sent the ask.
 - **Its words in that tab**: a browser's sentences that are untrue there
-  say what is true (`src/ui/phone.js`). Of a wallet in use (storage, how
-  Satori runs, the camera, the reminder, a wallet's removal), told by the
-  keys: a connected wallet with `from: 'wallet'`; a wallet made or imported in
-  the tab reads the browser's. Setup has no keys yet, so its sentences
-  (Create, Connect, the passphrase and its two notices among them) are told by
+  say what is true (`here()`, `src/ui/phone.js`), whatever the wallet: none yet,
+  made or imported in the tab, or the phone's, connected. The tab is told by
   `window.satoriGoPort`, the object the app's web view puts in this site's
-  pages before anything of the site's runs.
+  pages before anything of the site's runs; no browser has it, and the user
+  agent is never read. What comes back with the phone's wallet (the alias and
+  Nostr key made from it) is said only while that wallet is in use with those
+  keys (`keysFromPhone()`, `src/ui/state.js`): the storage line and
+  [Leaving](keys.md#leaving).
 - **The record says where they came from**: `from: 'wallet' | 'random'`. Settings › Backup shows every key: the wallet's
   words, the alias's and the Nostr key's private keys (derived: "no need to
   back them up, but you can see them here", saying for a connected wallet that

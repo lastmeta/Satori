@@ -204,6 +204,10 @@ export const state = reactive({
   noticeDismissed: false,
 });
 
+/** The wallet in use is the phone's, connected, its alias and Nostr key made from it (src/keys/connect.js derivedKeys):
+ * what comes back with that wallet is said of it alone. Not so once Restore keys has put others in their place. */
+export const keysFromPhone = () => !!state.connected && state.keysFrom === 'wallet';
+
 /**
  * How a page load starts what a wallet's Setup, or one that did not open, leaves on screen: another wallet opened without a
  * reload (main.js openWalletHere) starts from these, as a reload would.

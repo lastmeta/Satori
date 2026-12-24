@@ -2,6 +2,7 @@
 // after. The running app's parts come from src/main.js (createActions), its changing ones read (and set) when used.
 //   const actions = createActions({ exclusive, go, …, get db() { return db; }, … })
 import { state } from './ui/view.js';
+import { here } from './ui/phone.js';
 import {
   cleanKeyText, generateSecret, keyFromText, readerError, publicKey, evmAddress, wordsOf, newKeys, readDockerFiles, passphraseOk, MIN_PASSPHRASE,
   IMPORT_MAX,
@@ -260,7 +261,7 @@ export function createActions(app) {
       const { keptAs } = await resetPassphrase(f.wallet, f.pass1);
       actions.closeReset();
       state.resetDone = `New passphrase set. The wallet is unlocked.${keptAs
-        ? ' Its sub-wallets are no longer listed: that key does not make the words it was imported from. Those stay in this browser, sealed with the old passphrase.' : ''}`;
+        ? ` Its sub-wallets are no longer listed: that key does not make the words it was imported from. Those stay ${here('in this browser', 'on this phone')}, sealed with the old passphrase.` : ''}`;
     }),
     cancelUnlock() {
       app.afterUnlock = null;

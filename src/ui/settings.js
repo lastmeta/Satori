@@ -4,7 +4,7 @@
 // (central's URL), the Satori Network, the Base RPC and the batch's max fee. Each section has an id (#settings-<name>)
 // Home's action card scrolls to, opening Advanced when the section is in it.
 import { html } from '@arrow-js/core';
-import { state } from './state.js';
+import { state, keysFromPhone } from './state.js';
 import { here } from './phone.js';
 import { backupPanel, form, idRow, passError, servicePause } from './parts.js';
 import { MIN_PASSPHRASE } from '../keys/index.js';
@@ -19,9 +19,8 @@ const walletName = () => state.wallets.wallets.find((w) => w.active)?.name ?? ''
 export const RESET_ROUTE = '#settings/reset';
 
 /** How Satori runs (docs/intent/ui.md: say it plainly), on Setup and in Settings › This device. */
-export const RUNS_WHILE_OPEN = "Satori works while it's open. Leave it open, or install it, and it predicts on its own.";
-export const RUNS_IN_APP = "Satori works while it's open. Leave it open and it predicts on its own.";
-export const runsText = () => here(RUNS_WHILE_OPEN, RUNS_IN_APP);
+const RUNS_WHILE_OPEN = "Satori works while it's open. Leave it open, or install it, and it predicts on its own.";
+export const runsText = () => here(RUNS_WHILE_OPEN, "Satori works while it's open. Leave it open and it predicts on its own.");
 
 /**
  * Install Satori (Chromium's prompt), or this browser's way to add it (iOS, Safari on a Mac, Firefox on Android:
@@ -298,7 +297,8 @@ function appearance(a) {
   <section class="card settings-section" id="settings-appearance">
     <h2>Appearance</h2>
     <div class="segmented" role="group" aria-label="Theme">${Object.entries(THEME_WORDS).map(([t, word]) => html`<button class="small-btn" data-test="${`theme-${t}`}" aria-pressed="${() => String(state.theme === t)}" @click="${() => a.setTheme(t)}">${word}</button>`)}</div>
-    <p class="muted small">System follows this device's light or dark setting. Kept on this device only.</p>
+    <p class="muted small">${here("System follows this device's light or dark setting. Kept on this device only.",
+      'This tab starts light or dark as the Satori app is set: a choice here lasts until the tab loads again, as after switching wallets or closing the app.')}</p>
   </section>`;
 }
 
@@ -319,6 +319,19 @@ const DISCORD_URL = 'https://discord.gg/va6FK77R3F'; // the one satorinet.io giv
 /** What a lost phone leaves open, from what is sealed and what is not (docs/design/keys.md#a-lost-device). */
 const lostText = () => `Lost a phone with this app? ${state.connected ? `Your funds are in ${state.connected.name}, behind its own lock` : 'Its wallet stays locked behind your passphrase'}, but whoever can open the app there can predict as you and change where your rewards go. If that phone had no lock${state.connected ? '' : ', or the passphrase is a weak one'}, move your SATORI to a new wallet.`;
 /**
+ * Off this device, in the phone app: this page's data goes only with the app's, and the phone's own wallet with it. By the
+ * wallet in use: the phone's, connected (its keys come back with it, or Restore keys gave it others), or one kept here.
+ */
+function offPhone() {
+  const gone = "This page's data goes when you uninstall the Satori app or clear its storage, and";
+  if (!state.connected) {
+    return `${gone} this phone's wallet goes with it. First, in the app, save that wallet's words. Then here, save the words and private key of each wallet made or imported in this tab (Backup › Wallet words), and any Earlier keys that hold funds. The 24 words work in Satori; other wallet apps take the private key instead. Without the words or key, what a wallet holds is gone.`;
+  }
+  return `${gone} your wallet goes with it: save its words in the app first. ${keysFromPhone() ? 'They bring back this alias and Nostr key too.'
+    : 'They do not bring back this alias and Nostr key: if you want them again, or the alias holds ETH, save them too (Backup › Alias key, Nostr key, Earlier keys).'}`;
+}
+
+/**
  * How to stop, take Satori off the device, and what stays: the three answers, each [lead, text], for the kind of wallet
  * in use (docs/design/keys.md#leaving).
  */
@@ -330,7 +343,7 @@ const leavingText = () => {
   const off = here(['Off this device.', connected
     ? `Stop first. Your wallet stays in ${connected.name}. Your alias and Nostr keys are kept only here: if you want them again, or the alias holds ETH, save them first (Backup › Alias key, Nostr key, Earlier keys). Then clear this site's data in your browser, and remove Satori's icon if you installed it.`
     : "Stop first. Save each wallet's words and private key (Backup › Wallet words), and any Earlier keys that hold funds. The 24 words work in Satori; other wallet apps take the private key instead. Then clear this site's data in your browser, and remove Satori's icon if you installed it. Without the words or key, what a wallet holds is gone."],
-  ['Off this device.', "This page's data goes when you uninstall the Satori app or clear its storage, and your wallet goes with it: save its words in the app first. They bring back this alias and Nostr key too."]);
+  ['Off this device.', offPhone()]);
   return [stop, off, stays];
 };
 function help() {

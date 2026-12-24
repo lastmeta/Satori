@@ -117,8 +117,10 @@ yes, then reads `estimate()`. Settings › This device shows it:
 
 - **Storage: kept** (persistent), or
 - **Storage: the browser may clear it; install Satori or back up your words** (in the Satori
-  phone app's tab: what comes back with the wallet,
-  [wallets.md](wallets.md#derived-keys)),
+  phone app's tab: **the phone may clear it**, and what to keep by the wallet in
+  use: "back up your words" for one made or imported there; for the phone's,
+  connected, that its alias and Nostr keys come back with it, or to save them
+  where they would not, [wallets.md](wallets.md#derived-keys)),
 
 each with what is used of the quota (`41 MB of 11 GB used`; the precache
 counts). `status().storage` is `{ persisted, usage, quota }` (bytes). After

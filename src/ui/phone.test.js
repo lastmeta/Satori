@@ -1,6 +1,7 @@
 // The Satori phone app's Satori tab is this site in the app's web view (src/ui/phone.js): where a browser's sentence is
-// untrue there, what is true is said; in a browser the words stay as they are.
-import { describe, expect, test, vi } from 'vitest';
+// untrue there, what is true is said, told by the object the view gives the page, whatever the wallet; in a browser the
+// words stay as they are.
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import { state } from './state.js';
 import { removeWalletText, storageText } from './format.js';
 import { runsText } from './settings.js';
@@ -12,9 +13,6 @@ vi.mock('./view.js', async () => ({ state: (await import('./state.js')).state })
 
 // each sentence: what says it, in a browser, in the app
 const SENTENCES = {
-  "Settings' storage line": [() => storageText({ persisted: false, usage: 512_000, quota: 1_200_000_000 }),
-    'Storage: the browser may clear it; install Satori or back up your words · 0.5 MB of 1.2 GB used',
-    'Storage: the phone may clear it; your alias and Nostr keys come back with your wallet · 0.5 MB of 1.2 GB used'],
   "Settings' how Satori runs": [() => runsText(),
     "Satori works while it's open. Leave it open, or install it, and it predicts on its own.",
     "Satori works while it's open. Leave it open and it predicts on its own."],
@@ -29,18 +27,49 @@ const SENTENCES = {
     'Remove 0xabab…abab? It leaves this list, and its 24 words are the way back: back them up first (switch to it, then Settings › Backup). Its file stays set aside on this phone, never deleted. Enter that wallet\'s passphrase to remove it.'],
 };
 const CONNECTED = { name: 'Satori GO', found: true, relay: false };
-const as = (connected, keysFrom) => Object.assign(state, { connected, keysFrom });
+// each wallet in use: [connected, where its alias and Nostr key came from], and what its storage line keeps in the app
+const WALLETS = {
+  'no keys yet': [null, '', 'back up your words'],
+  'a wallet made or imported here': [null, 'wallet', 'back up your words'],
+  "the phone's wallet, connected": [CONNECTED, 'wallet', 'your alias and Nostr keys come back with your wallet'],
+  'connected, keys of its own (Restore keys)': [CONNECTED, 'random', 'save your alias and Nostr keys'],
+};
+const inApp = () => vi.stubGlobal('window', { satoriGoPort: {} });
+afterEach(() => vi.unstubAllGlobals());
 
-describe.each(Object.entries(SENTENCES))('%s', (_, [say, browser, app]) => {
-  test('in the phone app (a connected wallet whose keys came from it)', async () => {
-    as(CONNECTED, 'wallet');
+describe.each(Object.entries(WALLETS))('%s', (_, [connected, keysFrom, keeps]) => {
+  const use = () => Object.assign(state, { connected, keysFrom });
+
+  test.each(Object.entries(SENTENCES))('%s: what is true in the phone app', async (_, [say, , app]) => {
+    inApp();
+    use();
     expect(await say()).toBe(app);
   });
 
-  test('in a browser: before any keys, a wallet in the app, a connected wallet with keys of its own', async () => {
-    for (const [connected, keysFrom] of [[null, ''], [null, 'wallet'], [CONNECTED, 'random']]) {
-      as(connected, keysFrom);
-      expect(await say()).toBe(browser);
-    }
+  test.each(Object.entries(SENTENCES))("%s: a browser's words in a browser", async (_, [say, browser]) => {
+    use();
+    expect(await say()).toBe(browser);
   });
+
+  test("Settings' storage line", () => {
+    use();
+    const line = () => storageText({ persisted: false, usage: 512_000, quota: 1_200_000_000 });
+    expect(line()).toBe('Storage: the browser may clear it; install Satori or back up your words · 0.5 MB of 1.2 GB used');
+    inApp();
+    expect(line()).toBe(`Storage: the phone may clear it; ${keeps} · 0.5 MB of 1.2 GB used`);
+  });
+});
+
+// src/keys/atrest.js: its two failures are said as the page is loaded
+test("the keys that will not open, or their key that could not be read: the phone app's words there", async () => {
+  const load = async () => {
+    vi.resetModules();
+    const { KEY_GONE, KEY_UNREAD } = await import('../keys/atrest.js');
+    return [KEY_GONE, KEY_UNREAD];
+  };
+  expect(await load()).toEqual(["This app's keys are sealed with this browser's own key, and it is gone.",
+    "This browser's own key, which opens this app's keys, could not be read. Reload to try again."]);
+  inApp();
+  expect(await load()).toEqual(["This app's keys are sealed with a key of its own on this phone, and it is gone.",
+    "The key on this phone that opens this app's keys could not be read. Reload to try again."]);
 });

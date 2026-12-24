@@ -1,6 +1,7 @@
 // Small display helpers. Times are unix seconds.
 import { skipText } from '../neuron/health.js';
 import { here } from './phone.js';
+import { state, keysFromPhone } from './state.js';
 import { shortHash } from '../util.js';
 import { displayValueOf, directionToDisplay, orientationFor, orientationOf } from '../chain/streamOrientation.js';
 
@@ -411,15 +412,19 @@ const WAY_BACK = {
 export const removeWalletText = (address, kind) => {
   const ask = `Remove ${address ? shortHash(address) : 'this wallet'}? It leaves this list`;
   if (kind === 'unset') return `${ask}: this app holds no keys for it.`;
-  const where = kind === 'wallet' ? 'on this phone' : here('in this browser', 'on this phone'); // 'wallet': only the phone app makes one
+  const where = here('in this browser', 'on this phone');
   return `${ask}${WAY_BACK[kind] ?? ''}. Its file stays set aside ${where}, never deleted.${kind === 'passphrase' ? " Enter that wallet's passphrase to remove it." : ''}`;
 };
+
+/** In the phone app, what to keep should the storage be cleared, by the wallet in use: what would not come back. */
+const keepInApp = () => (keysFromPhone() ? 'your alias and Nostr keys come back with your wallet'
+  : state.connected ? 'save your alias and Nostr keys' : 'back up your words');
 
 /** Home's storage line (docs/design/pwa.md): kept (persistent) or not, and how much is used. */
 export function storageText(s) {
   if (!s) return 'Storage: …';
   const kept = s.persisted ? 'Storage: kept' : here('Storage: the browser may clear it; install Satori or back up your words',
-    'Storage: the phone may clear it; your alias and Nostr keys come back with your wallet');
+    `Storage: the phone may clear it; ${keepInApp()}`);
   return s.usage == null ? kept : `${kept} · ${bytes(s.usage)} of ${bytes(s.quota)} used`;
 }
 

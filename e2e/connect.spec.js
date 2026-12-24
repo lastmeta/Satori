@@ -357,6 +357,7 @@ test('the Satori phone app: the keys asked of it at Connect come back with the w
   const pair = { alias: bytesToHex(made.alias), nostr: made.nostr };
   await installWallet(context, app, GO);
   await neverKept(context);
+  await context.addInitScript(() => { window.satoriGoPort = { postMessage() {}, onmessage: null }; }); // the app's tab (src/ui/phone.js)
 
   expect(await openApp(page)).toBe('setup');
   await page.locator('[data-test=connect-wallet]').click();
@@ -401,7 +402,7 @@ test('the Satori phone app: the keys asked of it at Connect come back with the w
   await page.goto('/e2e/store/');
   await dropDeviceKey(page);
   expect(await openApp(page)).toBe('fatal');
-  await expect(page.locator('[data-test=key-gone]')).toHaveText('Connect the wallet again: its alias and Nostr keys come back with it. The keys this browser could not open are kept.');
+  await expect(page.locator('[data-test=key-gone]')).toHaveText('Connect the wallet again: its alias and Nostr keys come back with it. The keys this app could not open are kept.');
   await shot(page, page.locator('[data-test=fatal]').locator('..'), 'satori-go-key-gone-phone');
   await page.getByRole('button', { name: 'Import the wallet again' }).click();
   await page.locator('[data-test=connect-wallet]').click();

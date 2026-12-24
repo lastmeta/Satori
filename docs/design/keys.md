@@ -182,8 +182,9 @@ short (`lostText`, `src/ui/settings.js`):
 
 How to stop, take Satori off the device, and what stays, from the code;
 Settings › Help says it under "Leaving Satori" (`leavingText`,
-`src/ui/settings.js`), by the kind of wallet: in the app, connected in a
-browser, or the Satori phone app's tab ([phone.js](../../src/ui/phone.js)).
+`src/ui/settings.js`): in a browser by the kind of wallet, in the app or
+connected; in the Satori phone app's tab ([phone.js](../../src/ui/phone.js)) its
+own answers, the second by the wallet in use (`offPhone`).
 
 - **Stop.** Off drops the daily reminder and the Game's Remind me (one
   subscription); with neither set and every tab closed, nothing of the app's
@@ -198,9 +199,12 @@ browser, or the Satori phone app's tab ([phone.js](../../src/ui/phone.js)).
   written as words ([One key, one secret](#one-key-one-secret)): another
   wallet app derives another address from them, and takes the private key. A
   connected wallet stays in its app; its alias and Nostr keys, random in a
-  browser, are kept only here. In the phone app the wallet is the app's own,
-  and its words bring back the alias and Nostr key
-  ([derived keys](wallets.md#derived-keys)). What removing an installed app's
+  browser, are kept only here. In the phone app's tab the data goes with the
+  app's (an uninstall, Clear storage), and the phone's own wallet with it, so
+  its words are saved first. They bring back the alias and Nostr key made from
+  it ([derived keys](wallets.md#derived-keys)), not ones put in by Restore
+  keys, which are saved too. A wallet made or imported in the tab goes as well,
+  so its words and private key are saved. What removing an installed app's
   icon takes is not known here (no phone tried).
 - **What stays.** Staking is delegation, so the SATORI never left the wallet.
   Base and the relays are public, and nothing asks a relay to delete. The

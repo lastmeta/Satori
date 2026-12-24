@@ -6,6 +6,7 @@ import { POLL_EVERY_S } from './index.js';
 import { leading, workText, HERO } from './work.js';
 import { nextStep } from './play.js';
 import { SERVICE_STAKE } from '../central/index.js';
+import { here, dataLost } from '../ui/phone.js';
 
 export const CADENCE_S = POLL_EVERY_S; // 11 h, Lite's
 export const GRACE_S = 3600;
@@ -576,8 +577,8 @@ export function healthOf({ now, rows = [], central, base, nostr, storage, app, b
     ...nextStepReason({ base, days, dismissed: nextStepDismissed, now })];
   if (!backedUp && (backupSkipped || storage?.persisted === false)) {
     reasons.push(reason('backup', null, { button: 'Back up', act: { do: 'backup' }, text: backupSkipped
-      ? 'Your wallet’s 24 words are not backed up yet. They are the only way to recover your wallet if this browser loses its data.'
-      : 'This browser may clear Satori’s storage, your keys with it. Back up your wallet’s 24 words.' }));
+      ? `Your wallet’s 24 words are not backed up yet. They are the only way to recover your wallet if ${dataLost()}.`
+      : `${here('This browser', 'The phone')} may clear Satori’s storage, your keys with it. Back up your wallet’s 24 words.` }));
   }
   reasons.sort((a, b) => PRIORITY.indexOf(a.id) - PRIORITY.indexOf(b.id));
   const told = reasons.filter((r) => r.status !== 'advice' && r.status !== 'note'); // what the hero says: advice is the card's, a note the chip's
