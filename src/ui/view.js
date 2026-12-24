@@ -98,10 +98,10 @@ const tabMenu = (a) => html`<div class="tabmenu">
   </div>`;
 
 /**
- * Setup's line for an Evrmore holder, till 12-31-2026 ends (UTC): the last day a key gets in for the airdrop's year-end load
- * (Discord #announcements, 2026-11-02). Its link: the team's video guide (Discord #tutorials).
+ * Setup's line for an Evrmore holder, till Dec 31 has ended everywhere (12:00 UTC on 01-01-2027): the last day a key gets in
+ * for the airdrop's year-end load (Discord #announcements, 2026-11-02). Its link: the team's video guide (Discord #tutorials).
  */
-const EVRMORE_LAST = Date.UTC(2027, 0, 1);
+const EVRMORE_LAST = Date.UTC(2027, 0, 1, 12);
 const EVRMORE_HOW = 'https://youtu.be/-q1Mh7W6AZY';
 
 /** Setup's way back (docs/design/wallets.md#several-wallets): the app's other wallets that were set up. */
@@ -118,8 +118,10 @@ function setup(a) {
         own wallet app (MetaMask or another), connected. The app signs its own work with a key it keeps for itself, so it
         runs on its own.</p>
       <p class="muted" data-test="runs-while-open">${RUNS_WHILE_OPEN}</p>
-      ${Date.now() < EVRMORE_LAST ? html`<p data-test="evrmore-note">Held SATORI on Evrmore? Import that wallet by Dec 31 to
-        claim it on Base. <a href="${EVRMORE_HOW}" target="_blank" rel="noopener">Watch how</a></p>` : ''}
+      ${Date.now() < EVRMORE_LAST ? html`<p data-test="evrmore-note">Held SATORI on Evrmore? Import that wallet by Dec 31,
+        your time, to claim it on Base. After Dec 31, SATORI on a wallet not imported can never be claimed on Base. Once your
+        wallet is imported, there is no deadline to claim. That is what the video means by “no deadline”.
+        <a href="${EVRMORE_HOW}" target="_blank" rel="noopener">Watch how</a></p>` : ''}
       <div class="actions">
         <button class="primary" @click="${a.newWords}">Create a wallet</button>
         <button @click="${() => a.goStep('restore')}">Import</button>
