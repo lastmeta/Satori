@@ -18,7 +18,8 @@ import { adminTab } from './admin.js';
 import { rolesTabs } from './roles.js';
 import { safeTab } from './safe.js';
 import { ROLES, ROLE_IDS } from '../neuron/roles.js';
-import { settingsTab, install, RUNS_WHILE_OPEN } from './settings.js';
+import { settingsTab, install, RUNS_WHILE_OPEN, RUNS_IN_APP } from './settings.js';
+import { atSetup } from './phone.js';
 import { serviceTab, contractTab } from './pages.js';
 import { EXPLAIN_URL } from './how.js';
 import { SERVICE_STAKE } from '../central/index.js';
@@ -114,10 +115,10 @@ function setup(a) {
       <h2>Set up Satori</h2>
       <p data-test="what-is">${WHAT_IS} <a href="${EXPLAIN_URL}" target="_blank" rel="noopener">What is Satori?</a></p>
       <p data-test="setup-invited" hidden="${() => !state.invitedBy}">${() => (state.invitedBy ? invitedNote(state.invitedBy) : '')}</p>
-      <p class="muted">Your <strong>wallet</strong> holds your funds: here, encrypted with your passphrase, or in your
-        own wallet app (MetaMask or another), connected. The app signs its own work with a key it keeps for itself, so it
-        runs on its own.</p>
-      <p class="muted" data-test="runs-while-open">${RUNS_WHILE_OPEN}</p>
+      <p class="muted">Your <strong>wallet</strong> holds your funds: here, encrypted with your passphrase, or in
+        ${atSetup('your own wallet app (MetaMask or another)', "this phone's wallet")}, connected. The app signs its own
+        work with a key it keeps for itself, so it runs on its own.</p>
+      <p class="muted" data-test="runs-while-open">${atSetup(RUNS_WHILE_OPEN, RUNS_IN_APP)}</p>
       ${Date.now() < EVRMORE_LAST ? html`<p data-test="evrmore-note">Held SATORI on Evrmore? Import that wallet by Dec 31,
         your time, to claim it on Base. After Dec 31, SATORI on a wallet not imported can never be claimed on Base. Once your
         wallet is imported, there is no deadline to claim. That is what the video means by “no deadline”.
@@ -140,8 +141,8 @@ function setup(a) {
 
     <div data-secret hidden="${showStep('words')}">
       <h2>Your wallet’s 24 words</h2>
-      <p class="muted">Write them down in order and keep them safe. They are the only way to recover
-        your wallet if this browser loses its data.</p>
+      <p class="muted">Write them down in order and keep them safe. They are the only way to recover your wallet if
+        ${atSetup('this browser loses its data', 'you uninstall the Satori app, clear its storage or lose this phone')}.</p>
       ${wordList(() => state.words)}
       <div class="actions">
         <button class="primary" @click="${a.toConfirm}">I wrote them down</button>
@@ -181,7 +182,7 @@ function setup(a) {
       <h2>Connect a wallet</h2>
       <p class="muted">Your wallet stays in your wallet app. It asks you each time the wallet is needed: to stake, claim
         or send. The app predicts on its own meanwhile.</p>
-      <p class="muted" hidden="${() => state.connectFound !== null}">Looking for wallets in this browser…</p>
+      <p class="muted" hidden="${() => state.connectFound !== null}">${atSetup('Looking for wallets in this browser…', "Looking for this phone's wallet…")}</p>
       <div data-test="relay-choices" hidden="${() => state.connectFound?.length !== 0}">
         <p class="muted small">No wallet in this browser: connect your wallet app instead.</p>
         <div class="actions connect-choices">
@@ -212,9 +213,9 @@ function setup(a) {
     <form hidden="${showStep('passphrase')}" @submit="${(e) => a.createKeys(form(e), e.target)}">
       <h2>Choose a passphrase</h2>
       <p class="muted" data-test="pass-note" hidden="${() => !state.passNote}">${() => state.passNote}</p>
-      <p class="muted">It encrypts the wallet in this browser. At least ${MIN_PASSPHRASE} characters, in any
+      <p class="muted">It encrypts the wallet ${atSetup('in this browser', 'on this phone')}. At least ${MIN_PASSPHRASE} characters, in any
         language or script; a longer phrase is stronger.</p>
-      <p data-test="no-reset">Nobody can reset it for you: forget it, and the wallet's words or private key are the way back. Settings › Backup shows them.</p>
+      <p data-test="no-reset">Nobody can reset it for you: forget it, and the wallet's words or private key are the way back. ${atSetup('Settings › Backup', 'Menu › Settings › Backup, here in the Satori tab,')} shows them.</p>
       <label>Passphrase <input name="pass1" type="password" autocomplete="new-password" required></label>
       <label>Repeat passphrase <input name="pass2" type="password" autocomplete="new-password" required></label>
       ${errorLine(a)}
@@ -253,10 +254,10 @@ export function render(root, a) {
       <button class="small-btn" @click="${a.dismissNotice}">Dismiss</button>
     </div>
     <div class="notice small" role="status" data-test="set-aside-notice" hidden="${() => !state.setAside || state.screen !== 'setup'}">
-      <span>${() => `The old database was set aside as ${state.setAside}, in this site's storage. Import your wallet again, or import its Docker files.`}</span>
+      <span>${() => `The old database was set aside as ${state.setAside}, in ${atSetup("this site's storage", "this app's storage")}. Import your wallet again, or import its Docker files.`}</span>
     </div>
     <div class="notice small" role="status" data-test="import-again-notice" hidden="${() => !state.keyGone || state.screen !== 'setup'}">
-      <span>${() => `${state.keyGone?.connected ? 'Connect' : 'Import'} ${state.keyGone?.wallet ? `wallet ${state.keyGone.wallet}` : 'the wallet'} again. The keys this browser could not open are kept.`}</span>
+      <span>${() => `${state.keyGone?.connected ? 'Connect' : 'Import'} ${state.keyGone?.wallet ? `wallet ${state.keyGone.wallet}` : 'the wallet'} again. The keys ${atSetup('this browser', 'this app')} could not open are kept.`}</span>
     </div>
     <p class="muted center" data-test="opening" hidden="${() => state.screen !== 'loading' || !!state.cached}">${() => openingText(state.engine)}</p>
     <section class="card narrow" hidden="${show('elsewhere')}">

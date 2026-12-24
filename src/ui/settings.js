@@ -20,7 +20,8 @@ export const RESET_ROUTE = '#settings/reset';
 
 /** How Satori runs (docs/intent/ui.md: say it plainly), on Setup and in Settings › This device. */
 export const RUNS_WHILE_OPEN = "Satori works while it's open. Leave it open, or install it, and it predicts on its own.";
-export const runsText = () => here(RUNS_WHILE_OPEN, "Satori works while it's open. Leave it open and it predicts on its own.");
+export const RUNS_IN_APP = "Satori works while it's open. Leave it open and it predicts on its own.";
+export const runsText = () => here(RUNS_WHILE_OPEN, RUNS_IN_APP);
 
 /**
  * Install Satori (Chromium's prompt), or this browser's way to add it (iOS, Safari on a Mac, Firefox on Android:

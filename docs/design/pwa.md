@@ -132,7 +132,8 @@ it.
 
 **How it runs, said plainly** (2026-10-19): Setup and Settings › This
 device say "Satori works while it's open. Leave it open, or install it, and
-it predicts on its own."
+it predicts on its own." In the Satori phone app's tab, without "or install
+it" ([wallets.md](wallets.md#derived-keys)).
 
 - **Chromium** (Chrome, Edge, Samsung Internet; computers and Android): the
   page keeps `beforeinstallprompt` and shows **Install Satori** with "Keeps
