@@ -14,6 +14,8 @@ const PASS = 'correct horse battery';
 const DB = 'satori-mvp.duckdb';
 const WORDS_12 = 'abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about'; // it has sub-wallets
 const OFF_APP = "Off this device. This page's data goes when you uninstall the Satori app or clear its storage, and";
+// what only this page holds, for any of its wallets: said whichever is in use
+const ONLY_HERE = "save the words and private key of each wallet made or imported in this tab (Backup › Wallet words), the alias and Nostr keys of a connected one where the phone's words do not bring them back, and any Earlier keys that hold funds";
 const DAMAGED = (kept) => `It may be damaged. You can set it aside and start again: the file is kept in ${kept} under another name, never deleted. Your keys are in it too, so you then import your wallet again from its 24 words or private key, or import the Docker files, or connect it again: in the Satori phone app its alias and Nostr keys come back with it; otherwise put back the ones you saved (Settings › Restore keys). Reload first if you want to try again.`;
 const NOTE = (kept, set) => `Nothing was deleted: your keys and data stay in ${kept}. Reload to try again. If it keeps failing, report this message at github.com/lastmeta/Satori/issues. Meanwhile your 24 words (or the Docker files) can set ${set}.`;
 
@@ -55,7 +57,7 @@ const WORDS = {
     reminder: "This app can't wake Satori with a notification.",
     theme: 'This tab starts light or dark as the Satori app is set: a choice here lasts until the tab loads again, as after switching wallets or closing the app.',
     stop: 'Stop. Close the Satori app itself. Leaving this tab does not stop it.',
-    off: `${OFF_APP} this phone's wallet goes with it. First, in the app, save that wallet's words. Then here, save the words and private key of each wallet made or imported in this tab (Backup › Wallet words), and any Earlier keys that hold funds. The 24 words work in Satori; other wallet apps take the private key instead. Without the words or key, what a wallet holds is gone.`,
+    off: `${OFF_APP} this phone's wallet goes with it. First, in the app, save that wallet's words. Then here, ${ONLY_HERE}. The 24 words work in Satori; other wallet apps take the private key instead. Without the words or key, what a wallet holds is gone.`,
     skipped: 'Your wallet’s 24 words are not backed up yet. They are the only way to recover your wallet if you uninstall the Satori app, clear its storage or lose this phone.',
     may: 'The phone may clear Satori’s storage, your keys with it. Back up your wallet’s 24 words.',
     camera: "The camera is blocked for this app: allow it in your phone's settings, or type the address.",
@@ -229,5 +231,21 @@ for (const where of ['app', 'browser']) {
       off: `${OFF_APP} your wallet goes with it: save its words in the app first. They do not bring back this alias and Nostr key: if you want them again, or the alias holds ETH, save them too (Backup › Alias key, Nostr key, Earlier keys).`,
     };
     await settingsSay(page, { ...says, ...own });
+
+    // a wallet made here too, the phone's in use again: it goes with the app as well, and Leaving says so
+    let next = page.waitForEvent('load', { timeout: LOAD_TIMEOUT });
+    await page.evaluate(() => window.satori.addWallet());
+    await next;
+    expect(await loaded(page)).toBe('setup');
+    await page.evaluate((p) => window.satori.setup({ passphrase: p }), PASS);
+    await home(page);
+    next = page.waitForEvent('load', { timeout: LOAD_TIMEOUT });
+    await page.evaluate(() => window.satori.switchWallet(1));
+    await next;
+    await home(page);
+    await go(page, 'settings');
+    const leaving = page.locator('[data-test=help] [data-test=leaving]');
+    await leaving.locator('summary').click();
+    await expect.soft(leaving.locator('p').nth(1)).toHaveText(where === 'app' ? `${own.off} Then, switching to each other wallet here, ${ONLY_HERE}.` : own.off);
   });
 }

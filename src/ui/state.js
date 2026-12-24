@@ -208,6 +208,9 @@ export const state = reactive({
  * what comes back with that wallet is said of it alone. Not so once Restore keys has put others in their place. */
 export const keysFromPhone = () => !!state.connected && state.keysFrom === 'wallet';
 
+/** The app's other wallets that were set up: Setup's way back to them, and what else goes with this page's data. */
+export const otherWallets = () => state.wallets.wallets.filter((w) => !w.active && w.address);
+
 /**
  * How a page load starts what a wallet's Setup, or one that did not open, leaves on screen: another wallet opened without a
  * reload (main.js openWalletHere) starts from these, as a reload would.

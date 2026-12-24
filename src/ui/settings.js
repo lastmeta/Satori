@@ -4,7 +4,7 @@
 // (central's URL), the Satori Network, the Base RPC and the batch's max fee. Each section has an id (#settings-<name>)
 // Home's action card scrolls to, opening Advanced when the section is in it.
 import { html } from '@arrow-js/core';
-import { state, keysFromPhone } from './state.js';
+import { state, keysFromPhone, otherWallets } from './state.js';
 import { here } from './phone.js';
 import { backupPanel, form, idRow, passError, servicePause } from './parts.js';
 import { MIN_PASSPHRASE } from '../keys/index.js';
@@ -321,14 +321,18 @@ const lostText = () => `Lost a phone with this app? ${state.connected ? `Your fu
 /**
  * Off this device, in the phone app: this page's data goes only with the app's, and the phone's own wallet with it. By the
  * wallet in use: the phone's, connected (its keys come back with it, or Restore keys gave it others), or one kept here.
+ * Whichever it is, what only this page holds for any of its wallets is named.
  */
 function offPhone() {
   const gone = "This page's data goes when you uninstall the Satori app or clear its storage, and";
+  const onlyHere = "save the words and private key of each wallet made or imported in this tab (Backup › Wallet words), the alias and Nostr keys of a connected one where the phone's words do not bring them back, and any Earlier keys that hold funds";
   if (!state.connected) {
-    return `${gone} this phone's wallet goes with it. First, in the app, save that wallet's words. Then here, save the words and private key of each wallet made or imported in this tab (Backup › Wallet words), and any Earlier keys that hold funds. The 24 words work in Satori; other wallet apps take the private key instead. Without the words or key, what a wallet holds is gone.`;
+    return `${gone} this phone's wallet goes with it. First, in the app, save that wallet's words. Then here, ${onlyHere}. The 24 words work in Satori; other wallet apps take the private key instead. Without the words or key, what a wallet holds is gone.`;
   }
-  return `${gone} your wallet goes with it: save its words in the app first. ${keysFromPhone() ? 'They bring back this alias and Nostr key too.'
-    : 'They do not bring back this alias and Nostr key: if you want them again, or the alias holds ETH, save them too (Backup › Alias key, Nostr key, Earlier keys).'}`;
+  const keys = keysFromPhone() ? 'They bring back this alias and Nostr key too.'
+    : 'They do not bring back this alias and Nostr key: if you want them again, or the alias holds ETH, save them too (Backup › Alias key, Nostr key, Earlier keys).';
+  const others = otherWallets().length ? ` Then, switching to each other wallet here, ${onlyHere}.` : '';
+  return `${gone} your wallet goes with it: save its words in the app first. ${keys}${others}`;
 }
 
 /**

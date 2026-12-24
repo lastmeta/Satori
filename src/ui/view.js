@@ -4,7 +4,7 @@
 // typing is never lost to a re-render. Secrets typed into forms are read on submit, not kept in state.
 import { html, watch } from '@arrow-js/core';
 import { MIN_PASSPHRASE } from '../keys/index.js';
-import { state } from './state.js';
+import { state, otherWallets } from './state.js';
 import { form, wordList } from './parts.js';
 import { lockInText, engineText, openingText, shortHash, invitedNote, INVITE_EARNS, WHAT_IS } from './format.js';
 import { home } from './home.js';
@@ -104,9 +104,6 @@ const tabMenu = (a) => html`<div class="tabmenu">
  */
 const EVRMORE_LAST = Date.UTC(2027, 0, 1, 12);
 const EVRMORE_HOW = 'https://youtu.be/-q1Mh7W6AZY';
-
-/** Setup's way back (docs/design/wallets.md#several-wallets): the app's other wallets that were set up. */
-const otherWallets = () => state.wallets.wallets.filter((w) => !w.active && w.address);
 
 const keptKeys = () => `The keys ${here('this browser', 'this app')} could not open are kept.`;
 

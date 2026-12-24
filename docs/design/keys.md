@@ -204,7 +204,8 @@ own answers, the second by the wallet in use (`offPhone`).
   its words are saved first. They bring back the alias and Nostr key made from
   it ([derived keys](wallets.md#derived-keys)), not ones put in by Restore
   keys, which are saved too. A wallet made or imported in the tab goes as well,
-  so its words and private key are saved. What removing an installed app's
+  so its words and private key are saved, and Leaving says so whichever wallet
+  is in use. What removing an installed app's
   icon takes is not known here (no phone tried).
 - **What stays.** Staking is delegation, so the SATORI never left the wallet.
   Base and the relays are public, and nothing asks a relay to delete. The
