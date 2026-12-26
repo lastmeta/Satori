@@ -9,6 +9,8 @@ import { createRelay } from '../src/nostr/relay.js';
 import { loaded, openApp, polled, LOAD_TIMEOUT } from './load.js';
 import { stubCentral } from './stub.js';
 import { fakeSatori, E18 } from '../test/fake-satori.js';
+import { fakeWallet } from '../test/fake-wallet.js';
+import { installWallet } from './wallet-app.js';
 
 const fx = JSON.parse(readFileSync(new URL('../test/fixtures/alias-parity.json', import.meta.url)));
 const [A, B] = fx.vectors;
@@ -276,6 +278,38 @@ test('a switch to the wallet the run holds, from the page and from Setup: it ope
   await page.locator('[data-test=already-reset]').filter({ visible: true }).click();
   await expect(page.locator('[data-test=reset-panel]')).toHaveAttribute('data-open', 'true', { timeout: LOAD_TIMEOUT });
   expect((await call(page, 'status')).wallet).toBe(B.ethAddress);
+  release();
+  expect(errors).toEqual([]);
+});
+
+test('a wallet already here, its file held by the run: Setup still reads what kind it is', async ({ context, page }) => {
+  test.setTimeout(240_000);
+  const { chain, stub, errors } = await standIns(context, page);
+  await installWallet(context, fakeWallet({ key: `0x${'3c'.repeat(32)}`, transport: chain.rpc.transport }));
+  const connect = async () => { await call(page, 'connectWallets'); return call(page, 'connect', 'test.wallet'); };
+
+  // A in use; B, a connected wallet (no passphrase: its words are in its wallet app), in the list and not open
+  stub.batch = batchAt(T0);
+  expect(await openApp(page)).toBe('setup');
+  await call(page, 'setup', { passphrase: PASS, walletWords: A.words });
+  await polled(page);
+  expect(await reloading(page, () => call(page, 'addWallet'))).toBe('setup');
+  stub.batch = [];
+  await connect();
+  await polled(page);
+  expect(await reloading(page, () => call(page, 'switchWallet', 1))).toBe('home');
+  await polled(page);
+
+  // a third wallet's Setup, the run held at B's poll; B's wallet app connected again there
+  await tellDaily(context);
+  await seed(page, 10);
+  stub.batch = batchAt(T0 + 3600);
+  const release = stub.hold('batch');
+  const polls = stub.polls.length;
+  expect(await reloading(page, () => call(page, 'addWallet'))).toBe('setup');
+  await expect.poll(() => stub.polls.length, { timeout: LOAD_TIMEOUT }).toBe(polls + 1);
+  // a connected wallet is told to switch, nothing of a passphrase it has none of
+  await expect(connect()).rejects.toThrow(/already in this app: switch to it\.(?! If)/);
   release();
   expect(errors).toEqual([]);
 });

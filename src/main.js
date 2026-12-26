@@ -752,7 +752,8 @@ async function listedWith(address) {
     return withAddress(wallets, address);
   } catch (err) {
     const other = wallets.wallets.find((w) => w.id === err.walletId);
-    const stored = other && await readStoredKeys(other.file).catch(() => null); // a file that won't read: the switch says so
+    const done = other && await closedWallets.letGo(other.file); // the daily run may hold it
+    const stored = other && await readStoredKeys(other.file).catch(() => null).finally(done); // one that won't read: the switch says so
     if (stored?.wallet?.kind === 'connected') Object.assign(err, { message: ALREADY_CONNECTED, connected: true });
     throw err;
   }
