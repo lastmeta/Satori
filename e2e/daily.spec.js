@@ -3,6 +3,7 @@
 // Service, the Satori contract (test/fake-satori.js behind /rpc) and the relay are stand-ins: nothing leaves the machine.
 import { expect, test } from '@playwright/test';
 import { readFileSync } from 'node:fs';
+import net from 'node:net';
 import WebSocket from 'ws';
 import { createRelay } from '../src/nostr/relay.js';
 import { loaded, openApp, polled, LOAD_TIMEOUT } from './load.js';
@@ -31,89 +32,6 @@ const reloading = async (page, fn) => {
   return loaded(page);
 };
 
-test("a second wallet's run beside the open one: predicts, sends its batch, is closed; the switch to it works", async ({ context, page }) => {
-  test.setTimeout(240_000);
-  const chain = fakeSatori({ round: ROUND, hour: 9 });
-  const stub = await stubCentral(context, { rpc: chain.rpc });
-  stub.batch = batchAt(T0);
-  const errors = [];
-  page.on('pageerror', (e) => errors.push(String(e)));
-
-  // wallet A, then wallet B beside it (B writes to the test relay), then back to A: B is in the list, not open
-  expect(await openApp(page)).toBe('setup');
-  await call(page, 'setup', { passphrase: PASS, walletWords: A.words });
-  await polled(page);
-  expect(await reloading(page, () => call(page, 'addWallet'))).toBe('setup');
-  await call(page, 'setup', { passphrase: PASS, walletWords: B.words });
-  await polled(page);
-  await call(page, 'setRelays', { relays: [RELAY] });
-  const bAlias = (await call(page, 'base')).alias.address.toLowerCase();
-  const me = (await call(page, 'status')).nostr.pubkey;
-  expect(await reloading(page, () => call(page, 'switchWallet', 1))).toBe('home');
-  await polled(page);
-  expect((await call(page, 'status')).wallet).toBe(A.ethAddress);
-
-  // B stakes with its alias, after it was last open: its batch is the run's to send
-  const bWallet = B.ethAddress.toLowerCase();
-  Object.assign(chain.s.delegateOf, { [bWallet]: bAlias });
-  chain.s.balance[bWallet] = 100n * E18;
-  chain.rpc.eth[bAlias] = 10n ** 17n;
-
-  // both wallets' polls are held at the Service, then let go together: both databases write at once
-  stub.batch = batchAt(T0 + 3600);
-  const release = stub.hold('batch');
-  const polls = stub.polls.length;
-  const batches = stub.batches.length;
-  const since = Math.floor(Date.now() / 1000);
-  await page.evaluate(async (from) => {
-    const { createClosedWallets } = await import('/src/neuron/dailywallet.js');
-    const { openOpfsDb, hasDatabase } = await import('/src/db/opfs.js');
-    const { deviceKey } = await import('/src/keys/atrest.js');
-    const { appGet, appPut, readWallets } = await import('/src/wallets.js');
-    const { defaultsFrom, DEV_DEFAULTS } = await import('/src/config.js');
-    const w = (await readWallets()).wallets.find((x) => x.id === 2);
-    let key;
-    const closed = createClosedWallets({ has: hasDatabase, open: openOpfsDb, version: 'e2e', ws: true,
-      restKey: () => (key ??= deviceKey({ get: appGet, put: appPut })), defaults: defaultsFrom({}, DEV_DEFAULTS) });
-    const out = {};
-    window.daily = { out, file: w.file, done: closed.run(w, async (name, fn) => { out[name] = await fn(); return out[name]; }, from) };
-  }, since);
-  await page.evaluate(() => { window.opened = window.satori.poll(); });
-  await expect.poll(() => stub.polls.length, { timeout: LOAD_TIMEOUT }).toBe(polls + 2);
-  release();
-  const got = await page.evaluate(async () => ({ ran: await window.daily.done, out: window.daily.out, open: await window.opened }));
-  expect(got.out).toEqual({ offchain: { state: 'sent', count: 2 }, game: { state: 'sent', count: 1 } });
-  expect(got.open.submit.successful).toBe(2); // the open wallet's own poll, meanwhile
-  expect(stub.batches.length).toBe(batches + 2);
-  expect(Object.keys(chain.s.predicted)).toEqual([`${bAlias}:${ROUND}`]);
-
-  // B's produced streams are on the relay it writes to
-  const reader = createRelay(RELAY, { WebSocket });
-  reader.connect();
-  await expect.poll(() => reader.state).toBe('open');
-  await expect.poll(async () => (await reader.fetch([{ kinds: [34601], authors: [me] }]))
-    .map((e) => e.tags.find((t) => t[0] === 'd')[1]).sort()).toEqual(['bitcoin_pred', 'eth_pred', 'satori-contract-1_pred']);
-  reader.close();
-
-  // B's file was let go of: it opens again in this page (the browser gives a file to one holder at a time)
-  expect(await page.evaluate(async () => {
-    const { openOpfsDb } = await import('/src/db/opfs.js');
-    const db = await openOpfsDb(`opfs://${window.daily.file}`);
-    const n = (await db.streams()).filter((s) => s.made_at != null).length;
-    await db.close();
-    return n;
-  })).toBe(2);
-  expect((await call(page, 'status')).screen).toBe('home'); // A's database still answers
-
-  // the switch to B: it opens, with what the run stored
-  expect(await reloading(page, () => call(page, 'switchWallet', 2))).toBe('home');
-  const b = await call(page, 'status');
-  expect(b.wallet).toBe(B.ethAddress);
-  expect(b.central.lastPoll).toMatchObject({ new: 2, predicted: 2 });
-  expect(b.central.lastSubmit).toMatchObject({ successful: 2 });
-  expect(errors).toEqual([]);
-});
-
 // The wiring (src/main.js): on only where the page is told `window.satoriGoDaily === true`, which the phone app's web view
 // puts there with the build that runs the daily job.
 
@@ -139,8 +57,8 @@ async function standIns(context, page) {
   return { chain, stub, errors };
 }
 
-/** Wallet A in use, B in the list and not open. A sent its predictions; B none (its polls found no stream). */
-async function twoWallets(page, stub) {
+/** Wallet A in use, B in the list and not open. A sent its predictions; B none (its polls found no stream). `onB`: while B is open. */
+async function twoWallets(page, stub, onB = async () => {}) {
   expect(await openApp(page)).toBe('setup');
   stub.batch = batchAt(T0);
   await call(page, 'setup', { passphrase: PASS, walletWords: A.words });
@@ -149,6 +67,7 @@ async function twoWallets(page, stub) {
   stub.batch = [];
   await call(page, 'setup', { passphrase: PASS, walletWords: B.words });
   await polled(page);
+  await onB();
   expect(await reloading(page, () => call(page, 'switchWallet', 1))).toBe('home');
   await polled(page);
 }
@@ -166,6 +85,77 @@ async function heldAtB(context, page, stub) {
   await expect.poll(() => stub.polls.length, { timeout: 25_000 }).toBe(polls + 1);
   return release;
 }
+
+test("a second wallet's run beside the open one: predicts, sends its batch, is closed; the switch to it works", async ({ context, page }) => {
+  test.setTimeout(240_000);
+  const { chain, stub, errors } = await standIns(context, page);
+
+  // wallet A, and wallet B beside it, which writes to the test relay: B is in the list, not open
+  let bAlias;
+  let me;
+  await twoWallets(page, stub, async () => {
+    await call(page, 'setRelays', { relays: [RELAY] });
+    bAlias = (await call(page, 'base')).alias.address.toLowerCase();
+    me = (await call(page, 'status')).nostr.pubkey;
+  });
+  expect((await call(page, 'status')).wallet).toBe(A.ethAddress);
+  await tellDaily(context);
+  await reload(page);
+  await polled(page);
+
+  // B stakes with its alias, after it was last open: its batch is the run's to send
+  const bWallet = B.ethAddress.toLowerCase();
+  Object.assign(chain.s.delegateOf, { [bWallet]: bAlias });
+  chain.s.balance[bWallet] = 100n * E18;
+  chain.rpc.eth[bAlias] = 10n ** 17n;
+
+  // the run's time of day just past, A has sent since: B's poll, then the open wallet's own, are held at the Service and
+  // let go together, so both databases write at once
+  stub.batch = batchAt(T0 + 3600);
+  const release = stub.hold('batch');
+  const polls = stub.polls.length;
+  const batches = stub.batches.length;
+  await seed(page, 10);
+  await page.evaluate(() => { window.ran = window.satori.runDaily(); });
+  await expect.poll(() => stub.polls.length, { timeout: LOAD_TIMEOUT }).toBe(polls + 1);
+  await page.evaluate(() => { window.opened = window.satori.poll(); });
+  await expect.poll(() => stub.polls.length, { timeout: LOAD_TIMEOUT }).toBe(polls + 2);
+  release();
+  const got = await page.evaluate(async () => ({ ran: await window.ran, open: await window.opened }));
+  expect(got.ran).toMatchObject({ ran: true, left: 0, wallets: [
+    { id: 1, offchain: { state: 'sent' }, game: { state: 'unstaked' }, done: true },
+    { id: 2, offchain: { state: 'sent', count: 2 }, game: { state: 'sent', count: 1 }, done: true },
+  ] });
+  expect(got.open.submit.successful).toBe(2); // the open wallet's own poll, meanwhile
+  expect(stub.batches.length).toBe(batches + 2);
+  expect(Object.keys(chain.s.predicted)).toEqual([`${bAlias}:${ROUND}`]);
+
+  // B's produced streams are on the relay it writes to
+  const reader = createRelay(RELAY, { WebSocket });
+  reader.connect();
+  await expect.poll(() => reader.state).toBe('open');
+  await expect.poll(async () => (await reader.fetch([{ kinds: [34601], authors: [me] }]))
+    .map((e) => e.tags.find((t) => t[0] === 'd')[1]).sort()).toEqual(['bitcoin_pred', 'eth_pred', 'satori-contract-1_pred']);
+  reader.close();
+
+  // B's file was let go of: it opens again in this page (the browser gives a file to one holder at a time)
+  expect(await page.evaluate(async () => {
+    const { openOpfsDb } = await import('/src/db/opfs.js');
+    const db = await openOpfsDb('opfs://satori-2.duckdb');
+    const n = (await db.streams()).filter((s) => s.made_at != null).length;
+    await db.close();
+    return n;
+  })).toBe(2);
+  expect((await call(page, 'status')).screen).toBe('home'); // A's database still answers
+
+  // the switch to B: it opens, with what the run stored
+  expect(await reloading(page, () => call(page, 'switchWallet', 2))).toBe('home');
+  const b = await call(page, 'status');
+  expect(b.wallet).toBe(B.ethAddress);
+  expect(b.central.lastPoll).toMatchObject({ new: 2, predicted: 2 });
+  expect(b.central.lastSubmit).toMatchObject({ successful: 2 });
+  expect(errors).toEqual([]);
+});
 
 for (const [who, port] of [['a browser', false], ["today's phone app", true]]) {
   test(`${who} runs nothing of the daily run: no time saved, a saved one not run, the wallet not open left alone`, async ({ context, page }) => {
@@ -185,7 +175,11 @@ for (const [who, port] of [['a browser', false], ["today's phone app", true]]) {
     await expect.poll(() => stub.registered.length, { timeout: LOAD_TIMEOUT }).toBe(before[1] + 1); // this page's own
     await page.waitForTimeout(3000);
     expect([stub.polls.length, stub.registered.length]).toEqual([before[0], before[1] + 1]);
+    expect(await call(page, 'status')).not.toHaveProperty('daily');
+    expect(await call(page, 'runDaily')).toEqual({ ran: false, why: 'Only the Satori phone app predicts by itself once a day' });
+    await expect(call(page, 'setDaily', false)).rejects.toThrow('Only the Satori phone app');
     expect(Object.keys(await record(page)).sort()).toEqual(['minute', 'on']); // as seeded: nothing run
+    expect([stub.polls.length, stub.registered.length]).toEqual([before[0], before[1] + 1]);
     expect(errors).toEqual([]);
   });
 }
@@ -283,5 +277,126 @@ test('a switch to the wallet the run holds, from the page and from Setup: it ope
   await expect(page.locator('[data-test=reset-panel]')).toHaveAttribute('data-open', 'true', { timeout: LOAD_TIMEOUT });
   expect((await call(page, 'status')).wallet).toBe(B.ethAddress);
   release();
+  expect(errors).toEqual([]);
+});
+
+/** What the call answers, or 'no answer' after 10 s: a door that hangs is a failure, not a test that times out. */
+const answer = (page, fn, ...args) => page.evaluate(([f, a]) => Promise.race([window.satori[f](...a),
+  new Promise((r) => { setTimeout(r, 10_000, 'no answer'); })]), [fn, args]);
+
+test("window.satori's door: the run on Setup, a failed one's wait, a second page answered at once, off", async ({ context, page }) => {
+  test.setTimeout(240_000);
+  const { stub, errors } = await standIns(context, page);
+  await twoWallets(page, stub);
+  await tellDaily(context);
+
+  // as the phone app's job calls it, on a page just loaded: the neuron not up yet, its register held
+  await seed(page, 10); // since then the open wallet has sent; B has found no stream to send
+  const release = stub.hold('register');
+  const registers = stub.registered.length;
+  await page.reload();
+  await page.evaluate(() => { window.ran = window.satori.runDaily(); });
+  await expect.poll(() => stub.registered.length, { timeout: LOAD_TIMEOUT }).toBe(registers + 1);
+  await page.waitForTimeout(2000);
+  expect((await record(page)).run).toBeUndefined(); // the run has not begun: the neuron's start comes first
+  release();
+  expect(await page.evaluate(() => window.ran)).toMatchObject({ ran: true, left: 0, wallets: [{ id: 1, done: true }, { id: 2, done: true }] });
+  expect(stub.registered.length).toBe(registers + 2); // the page's own, once, and B's in the run
+
+  // a third wallet's Setup: no neuron runs in this page, A and B are both run from their files
+  expect(await reloading(page, () => call(page, 'addWallet'))).toBe('setup');
+  await seed(page, 10); // since then A has sent, B not
+  stub.batch = batchAt(T0 + 3600);
+  stub.fail = [400]; // the Service refuses B's predictions, once
+  const at = Date.now() / 1000;
+  expect(await call(page, 'runDaily')).toMatchObject({ ran: true, left: 1, wallets: [
+    { id: 1, offchain: { state: 'sent' }, done: true },
+    { id: 2, offchain: { state: 'not', retry: true }, done: true },
+  ] });
+  expect(await call(page, 'runDaily')).toEqual({ ran: false, why: 'waiting to try again' });
+  const { daily } = await call(page, 'status');
+  expect(daily).toMatchObject({ on: true, due: true, running: false, last: { left: 1 } });
+  expect(daily.next).toBeGreaterThan(at + 110);
+  expect(daily.next).toBeLessThan(Date.now() / 1000 + 125);
+
+  // another page of this browser: the first holds the neuron, and the second is told so, not held till it closes
+  const other = await context.newPage();
+  await other.goto('/');
+  expect(await answer(other, 'runDaily')).toEqual({ ran: false, why: 'Satori is open in another page' });
+  await expect(answer(other, 'setDaily', false)).rejects.toThrow('open in another page');
+  expect((await call(other, 'status')).daily).toMatchObject({ on: true, last: { left: 1 } });
+  await other.close();
+
+  expect(await call(page, 'setDaily', false)).toMatchObject({ on: false, due: false, next: null });
+  expect(await call(page, 'runDaily')).toEqual({ ran: false, why: 'off' });
+  expect(errors).toEqual([]);
+});
+
+/** A way to the test relay (:7781) that can be shut: a socket that comes while it is shut waits for open(). */
+async function wayToRelay() {
+  let shut = false;
+  const waiting = [];
+  const sockets = new Set();
+  const join = (from) => {
+    const to = net.connect(7781, '127.0.0.1');
+    sockets.add(to);
+    to.on('error', () => from.destroy());
+    from.pipe(to).pipe(from);
+  };
+  const server = net.createServer((from) => {
+    sockets.add(from);
+    from.on('error', () => {});
+    if (shut) waiting.push(from);
+    else join(from);
+  });
+  await new Promise((r) => { server.listen(0, '127.0.0.1', r); });
+  return {
+    url: `ws://localhost:${server.address().port}`,
+    shut() { shut = true; },
+    open() { shut = false; waiting.splice(0).forEach(join); },
+    close() { for (const x of sockets) x.destroy(); server.close(); },
+  };
+}
+
+test("runDaily() answers once the open wallet's sends to the relays are out; a relay that never opens never fails the run", async ({ context, page }) => {
+  test.setTimeout(240_000);
+  const { stub, errors } = await standIns(context, page);
+  const way = await wayToRelay();
+  expect(await openApp(page)).toBe('setup');
+  await call(page, 'setup', { passphrase: PASS, walletWords: A.words });
+  await polled(page); // no stream: nothing sent yet
+  await call(page, 'setRelays', { relays: [way.url] });
+  const me = (await call(page, 'status')).nostr.pubkey;
+  const reader = createRelay(RELAY, { WebSocket });
+  reader.connect();
+  const since = Math.floor(Date.now() / 1000);
+  const onRelay = async () => (await reader.fetch([{ kinds: [34601], authors: [me], since }]))
+    .map((e) => e.tags.find((t) => t[0] === 'd')[1]).sort();
+
+  // the page's own start makes the day's run and sends, with no relay open yet, as on a page the phone app just loaded
+  await tellDaily(context);
+  await seed(page, 10);
+  way.shut();
+  stub.batch = batchAt(T0 + 3600);
+  await reload(page);
+  await ranToday(page);
+  await page.evaluate(() => { window.ran = window.satori.runDaily(); });
+  expect(await page.evaluate(() => Promise.race([window.ran, new Promise((r) => { setTimeout(r, 3000, 'waiting'); })]))).toBe('waiting');
+  way.open();
+  expect(await page.evaluate(() => window.ran)).toEqual({ ran: false, why: 'not due' });
+  expect(await onRelay()).toEqual(['bitcoin_pred', 'eth_pred']);
+
+  // the relay never opens: the answer comes all the same, and the run has nothing left
+  way.shut();
+  await reload(page);
+  await polled(page);
+  stub.batch = batchAt(T0 + 7200);
+  expect((await call(page, 'poll')).submit.successful).toBe(2);
+  await seed(page, 10);
+  const t0 = Date.now();
+  expect(await call(page, 'runDaily')).toMatchObject({ ran: true, left: 0, wallets: [{ id: 1, offchain: { state: 'sent' }, done: true }] });
+  expect(Date.now() - t0).toBeGreaterThan(5000); // it waited for the send, as far as the bound
+  reader.close();
+  way.close();
   expect(errors).toEqual([]);
 });

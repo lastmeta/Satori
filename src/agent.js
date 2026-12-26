@@ -25,6 +25,7 @@ import { readFavorites, writeFavorites } from './ui/prefs.js';
 import { valueText, unitText } from './ui/format.js';
 import { walletsView } from './wallets.js';
 import { applyUpdate, install, storage } from './pwa/index.js';
+import { runsDaily } from './ui/phone.js';
 import { turnReminder, remindOnce } from './pwa/push.js';
 
 export function createAgent(app) {
@@ -35,6 +36,7 @@ export function createAgent(app) {
     relinkWallet, reminderPlayer, removeWallet, restoreKeys, retrainOf, roleAction, safeAction, session, setAsideDb, importAgain,
     setBaseSettings, setCentral, setAliasFor, setPool, setReward, setSubscribed, setup, since, switchWallet, theSafe, unlock, walletOps,
     work, leaveWorkerPool, deriveSubWallets, useSubWallet, resetPassphrase,
+    runDaily, setDaily, dailyStatus,
   } = app;
 
   /** Central's stream meta: the object its JSON text holds, the text if it is not JSON, or null. */
@@ -76,8 +78,18 @@ export function createAgent(app) {
         setAside: state.setAside, // a database file that would not open, set aside under this name (this page load), or null
         // the last training pass (docs/design/models.md#the-training-pass): { central, nostr, base, stopped, ms }, or null
         train: app.trainer?.last ?? null,
+        // the Satori phone app's daily run (src/neuron/daily.js), only where that app says it runs it
+        ...(runsDaily() && { daily: await dailyStatus() }),
       };
     },
+    /**
+     * The daily run, if it is due (the Satori phone app's job calls it): every wallet of the list predicts once a day. It
+     * answers once the run and the open wallet's sends to the relays are done → { ran: true, at, day, wallets, left }, or
+     * { ran: false, why }. Needs no unlock, and no wallet on screen.
+     */
+    async runDaily() { return runDaily(); },
+    /** Turn the daily run on or off (on from the start). → status().daily */
+    async setDaily(on) { return setDaily(on); },
     /** On Setup: the wallets in this browser that can be connected (EIP-6963, else window.ethereum; with none, MetaMask Connect and
      * WalletConnect) → [{ rdns, name }]. */
     async connectWallets() {

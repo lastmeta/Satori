@@ -13,6 +13,7 @@ import { cycle, registerSession, createPoller, failedCycle, SERVICE_PAUSED } fro
 import { createBase } from './base.js';
 import { createActivity } from './activity.js';
 import { createNostr, networkStreams, contractCalls } from './nostr.js';
+import { TIMEOUT_MS } from '../nostr/relay.js';
 import { SKIP } from './skip.js';
 
 const RELAY_TRIES = 60; // 250 ms apart: how long a relay is waited for before the run goes on without one
@@ -20,6 +21,20 @@ const RELAY_TRIES = 60; // 250 ms apart: how long a relay is waited for before t
 const nowS = () => Date.now() / 1000;
 const UNLOCK = { state: 'not', why: 'Unlock it once' };
 const LET_GO = 'the wallet is being switched to or removed';
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/**
+ * `list`, our own streams, to the relays `nostr` writes to: once one is open (up to RELAY_TRIES), then until each send
+ * has its answer or has timed out. Throws when none opens.
+ */
+export async function sendOwn(nostr, list) {
+  if (!list.length) return;
+  for (let i = 0; !(await nostr.publishOwn(list)); i++) {
+    if (i >= RELAY_TRIES) throw new Error('no relay opened');
+    await sleep(250);
+  }
+  await Promise.race([nostr.idle(), sleep(TIMEOUT_MS)]); // idle() is the open flow's intake too: a busy one has no end
+}
 
 /**
  * The off-chain part: paused; else what it sent since this run's day began; else a poll (`poll` → cycle()'s result).
@@ -93,11 +108,7 @@ export function createClosedWallets({ has, open, restKey, version, defaults, ws 
       nostr = createNostr({ db, key: session.nostr, aliasPubkey: session.alias.pubkey, central: () => central, ws, now, makeRelay,
         defaults: { relays: defaults.relays, centralWrite: defaults.centralWrite, wss: defaults.wss } });
       await nostr.start({ sendOnly: true });
-      for (let i = 0; !(await nostr.publishOwn(list)); i++) {
-        if (i >= RELAY_TRIES) throw new Error('no relay opened');
-        await new Promise((r) => setTimeout(r, 250));
-      }
-      await nostr.idle();
+      await sendOwn(nostr, list);
     } catch (err) {
       console.warn('[satori] daily run: publishing to the relays', err);
     } finally {

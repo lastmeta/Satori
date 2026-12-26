@@ -1,6 +1,6 @@
 // One wallet's part of the daily run (src/neuron/dailywallet.js): two wallets' own database files, a stand-in for the
 // Satori Service, the fake Satori contract and stand-in relays. Nothing leaves the machine.
-import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { custom } from 'viem';
 import { memoryConn } from '../../test/memory-db.js';
 import { fakeSatori, E18 } from '../../test/fake-satori.js';
@@ -8,7 +8,7 @@ import { openDb } from '../db/index.js';
 import { createSession } from '../session.js';
 import { connectedRecord } from '../keys/index.js';
 import { CentralError } from '../central/index.js';
-import { createClosedWallets, runOpenWallet, walletRunner } from './dailywallet.js';
+import { createClosedWallets, runOpenWallet, sendOwn, walletRunner } from './dailywallet.js';
 import { SERVICE_PAUSED } from './index.js';
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 }); // DuckDB's wasm starts in the first test
@@ -344,5 +344,57 @@ describe("which way a wallet's run goes", () => {
       await expect(a.run(WALLETS[0])).rejects.toThrow('not running');
       expect(a.calls).toEqual([]);
     }
+  });
+});
+
+describe("a wallet's own streams to the relays, as runDaily() waits for them", () => {
+  const LIST = [{ stream: 'bitcoin_pred' }, { stream: 'eth_pred' }];
+  /** The flow: a relay open from try `opens` on; `idle`: resolves when every send has its answer. */
+  const flow = ({ opens = 1, idle = async () => {} } = {}) => {
+    const f = { tries: 0, publishOwn: async (list) => (++f.tries >= opens ? list.length : 0), idle };
+    return f;
+  };
+  /** Its end, once: undefined while it waits. */
+  const watched = (p) => {
+    const w = { end: undefined };
+    p.then(() => { w.end = 'sent'; }, (err) => { w.end = err.message; });
+    return w;
+  };
+  beforeEach(() => { vi.useFakeTimers(); });
+  afterEach(() => { vi.useRealTimers(); });
+
+  test('waits for a relay to open, then for the sends to be answered', async () => {
+    let answer;
+    const nostr = flow({ opens: 3, idle: () => new Promise((r) => { answer = r; }) });
+    const w = watched(sendOwn(nostr, LIST));
+    await vi.advanceTimersByTimeAsync(600);
+    expect([nostr.tries, w.end]).toEqual([3, undefined]); // sent on the third try, not answered yet
+    answer();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(w.end).toBe('sent');
+    expect(nostr.tries).toBe(3); // sent once
+  });
+
+  test('no relay in 15 s: given up', async () => {
+    const w = watched(sendOwn(flow({ opens: Infinity }), LIST));
+    await vi.advanceTimersByTimeAsync(14_000);
+    expect(w.end).toBe(undefined);
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(w.end).toBe('no relay opened');
+  });
+
+  // idle() is also the open flow's intake: events still coming in from the relays
+  test('a flow that never falls idle holds it no longer than a send has to answer', async () => {
+    const w = watched(sendOwn(flow({ idle: () => new Promise(() => {}) }), LIST));
+    await vi.advanceTimersByTimeAsync(9000);
+    expect(w.end).toBe(undefined);
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(w.end).toBe('sent');
+  });
+
+  test('nothing to send: nothing waited for', async () => {
+    const nostr = flow({ opens: Infinity });
+    await sendOwn(nostr, []);
+    expect(nostr.tries).toBe(0);
   });
 });

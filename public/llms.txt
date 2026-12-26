@@ -576,7 +576,7 @@ the page's JS context:
   unlocked wallet locks on its own, ms, or null; `setAside`: the name a damaged database file was set aside under at
   this page load, or null; `alias`: this app's own alias; `serviceAlias`, `contractAlias`: the
   aliases the Satori Service and the Satori contract know this app by, `alias` unless another was set, see
-  `setServiceAlias`).
+  `setServiceAlias`). `daily`: there only in the Satori phone app where it predicts by itself once a day (`runDaily()`).
   `screen` is `setup` (no keys yet), `home` (running), `finish` (an earlier
   version's wallet whose public key was not in clear: `unlock(passphrase)`
   once, then it runs), `elsewhere` (another tab runs the neuron; this one
@@ -1446,6 +1446,20 @@ the page's JS context:
   to the Satori Service: no polls, no models for its streams, no predictions sent, and `poll()` answers `{ paused: true }`;
   `false` resumes, with a poll at once. The Satori contract and the relays carry on. `status().central.paused` says
   which. Screen: `service-pause` (Settings), `network-pause` (Home's Service card).
+- `await satori.runDaily()` (the Satori phone app only; its daily job calls it) → `{ ran: true, at, day, wallets, left }`
+  or `{ ran: false, why }`: every wallet of this app predicts once a day, the Satori Service's streams and, when staked
+  and automatic, the Satori contract's batch, the wallets not on screen too, each from its own file. A day starts at the
+  time of day of the first prediction this app sent in the phone app, and lasts to that time the next day. `wallets`:
+  `{ id, address, name, offchain, game, done, seconds }`, each part `{ state, count, why, retry }` (`state`: `sent`,
+  `none`, `not`, and for `offchain` `paused`, for `game` `manual`, `unstaked` or `played`; `retry`: it failed for now).
+  `left`: how many wallets still have something to try again; the next call waits 2, 10, 30 min, then an hour (`why`:
+  `waiting to try again`; else `off`, `not due`, `no prediction yet`, or that another page holds Satori). It needs no
+  unlock and no wallet on screen, and answers once the run and the sends to the relays are done, so the page may be
+  closed then.
+- `await satori.setDaily(on)` → `status().daily` (only on the person's request): the daily run, on from the start;
+  `false` stops it. `status().daily` is `{ on, minute, time, due, next, running, last }`: `time` the time of day it
+  runs ('09:05', null before the first prediction), `due` whether today's is waiting, `next` when a run would next start
+  (unix s, or null), `last` the last run's `{ at, day, wallets, left }` or null.
 - `await satori.setReminder(on)` → `reminder()` (only on the person's request; `true` asks the browser for notification
   permission): the daily reminder (Settings › This device). On, once a day at the time of day it was turned on (the device's time zone), if today's
   predictions aren't on the Satori contract, the app's service worker sends the day's batch from the alias (automatic,

@@ -63,7 +63,7 @@ import { shortHash, fmtNum } from './ui/format.js';
 import { RESET_ROUTE } from './ui/settings.js';
 import { runsDaily } from './ui/phone.js';
 import { createDaily } from './neuron/daily.js';
-import { createClosedWallets, walletRunner } from './neuron/dailywallet.js';
+import { createClosedWallets, sendOwn, walletRunner } from './neuron/dailywallet.js';
 import { startPwa, registerWorker, keepStorage } from './pwa/index.js';
 import { startReminder, followPlayer, followNotifications } from './pwa/push.js';
 
@@ -113,8 +113,8 @@ const closedWallets = createClosedWallets({ has: hasDatabase, open: openOpfsDb, 
   ws: import.meta.env.DEV });
 const daily = createDaily({
   store: { get: appGet, put: appPut },
-  // no list yet: the one wallet, whose address the record tells it by
-  wallets: async () => (await readWallets())?.wallets ?? [{ ...activeOf(null), address: state.wallet || null }],
+  // no list yet: the one wallet, its address unknown until its keys are read
+  wallets: async () => (await readWallets())?.wallets ?? [{ ...activeOf(null), address: state.wallet || undefined }],
   runWallet: walletRunner({ closed: closedWallets, page: () => ({ path: dbPath, screen: state.screen, db, poller, pollNow, base }) }),
 });
 /** The daily run, if it is due. */
@@ -124,6 +124,34 @@ function runDue() {
 /** A prediction was sent: the first one saves the time of day the run keeps. */
 function predicted() {
   if (runsDaily()) daily.predicted().catch((err) => console.warn('[satori] daily run: saving its time', err));
+}
+
+// the door (window.satori, agent.js): the phone app's job calls it on a page it has just loaded, and may close it at the answer
+const PHONE_ONLY = 'Only the Satori phone app predicts by itself once a day';
+let pageUp; // boot()'s end: the screen that stands
+let begun; // the neuron's first register, then its poll schedule
+let heldElsewhere; // boot() found another page holding the neuron
+const inAnotherPage = new Promise((r) => { heldElsewhere = r; });
+/** Why this page can't answer for the daily run, or null once its neuron is up; another page is never waited for. */
+async function notUp() {
+  await Promise.race([pageUp, inAnotherPage]);
+  if (state.screen === 'elsewhere') return 'Satori is open in another page';
+  await pageUp;
+  await begun;
+  return null;
+}
+async function runDaily() {
+  const why = runsDaily() ? await notUp() : PHONE_ONLY;
+  if (why) return { ran: false, why };
+  const r = await daily.run();
+  await Promise.all(sends); // the open wallet's, whether this call made the run or the page's own start did
+  return r;
+}
+async function setDaily(on) {
+  const why = runsDaily() ? await notUp() : PHONE_ONLY;
+  if (why) throw new Error(why);
+  await daily.setOn(on);
+  return daily.status();
 }
 
 /** status().central: central's state, and the reward address as last read ({ address, at, error, reading }). */
@@ -350,23 +378,28 @@ async function runCycle(report) {
   if (r.submit?.successful > 0) predicted();
   await refresh();
   await activity.central(r, state.central.pending); // Home still shows the last step, then the answer (src/ui/hold.js)
-  if (r.poll?.predicted > 0) void publishNetwork(r.poll.at);
+  if (r.poll?.predicted > 0) publishNetwork(r.poll.at);
   return r;
 }
 
+/** The open wallet's streams under way to the relays: runDaily() answers once they are out. */
+const sends = new Set();
+/** Our own streams to the relays, never failing what made them; in the phone app, once a relay is open (sendOwn). */
+function publishMine(list) {
+  const sent = Promise.resolve(list).then((l) => (runsDaily() ? sendOwn(nostr, l) : nostr?.publishOwn(l)))
+    .catch((err) => console.warn('[satori] publishing to the relays', err))
+    .finally(() => sends.delete(sent));
+  sends.add(sent);
+}
+
 /** Every stream this app produces goes to the relays (CLAUDE.md): a poll's Satori Service predictions. */
-async function publishNetwork(since) {
-  try {
-    await nostr?.publishOwn(networkStreams(await db.streams(), since));
-  } catch (err) {
-    console.warn('[satori] publishing the Satori Service predictions to the relays', err);
-  }
+function publishNetwork(since) {
+  publishMine(db.streams().then((rows) => networkStreams(rows, since)));
 }
 
 /** The Satori contract's predictions to the relays too, whether the app's batch or the game played by hand. */
 function publishContract(games, at) {
-  const list = contractCalls(games, at);
-  if (list.length) nostr?.publishOwn(list).catch((err) => console.warn('[satori] publishing the contract calls to the relays', err));
+  publishMine(contractCalls(games, at));
 }
 
 async function startNeuron() {
@@ -443,7 +476,7 @@ async function startNeuron() {
   fillSettings();
   keepStorage(); // after setup and on each load until the browser keeps it: the keys live in this storage
   // register, as Lite does, then the schedule: a new neuron or a due poll polls at once, a time still ahead is kept
-  registerWith(c).catch((err) => console.error('[satori] register', err))
+  begun = registerWith(c).catch((err) => console.error('[satori] register', err))
     .then(() => poller.start()).catch((err) => console.error('[satori] poll schedule', err))
     .finally(() => {
       signIn?.end();
@@ -1454,7 +1487,7 @@ async function boot() {
   startPwa();
   followNotifications();
   // one tab runs the neuron; another waits, says so, and takes over when that one closes (no reload)
-  releaseTab = await claimTab(undefined, undefined, { onWait: () => { state.screen = 'elsewhere'; } });
+  releaseTab = await claimTab(undefined, undefined, { onWait: () => { state.screen = 'elsewhere'; heldElsewhere(); } });
   if (state.screen === 'elsewhere') state.screen = 'loading';
   wallets = await readWallets().catch(() => null); // IndexedDB can't say: the first wallet, as before any list
   dbPath = pathOf(activeOf(wallets));
@@ -1511,6 +1544,7 @@ window.satori = createAgent({
   relinkWallet, reminderPlayer, removeWallet, restoreKeys, retrainOf, roleAction, safeAction, session, setAsideDb, importAgain,
   setBaseSettings, setCentral, setAliasFor, setPool, setReward, setSubscribed, setup, since, switchWallet, theSafe, unlock, walletOps,
   work, leaveWorkerPool, deriveSubWallets, useSubWallet, resetPassphrase,
+  runDaily, setDaily, dailyStatus: daily.status,
   get activity() { return activity; },
   get base() { return base; },
   get db() { return db; },
@@ -1522,4 +1556,4 @@ window.satori = createAgent({
   get wallets() { return wallets; },
 });
 
-boot();
+pageUp = boot();

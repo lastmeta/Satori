@@ -278,6 +278,16 @@ describe('the count and the report are of the wallets in the list now', () => {
     expect(r.wallets.map((w) => [w.address, w.name])).toEqual([['0xa', null], ['0xc', 'New']]);
   });
 
+  // an app with one wallet has no list, and a page that hasn't read its keys (still loading, another page holding the
+  // neuron) doesn't know its address: the one wallet there is
+  test("the one wallet, its address not read here: the last run is still its own", async () => {
+    const env = setup();
+    env.wallets = [WALLETS[0]];
+    await env.daily.run();
+    env.wallets = [{ ...WALLETS[0], address: undefined }];
+    expect((await env.make().status()).last).toMatchObject({ left: 0, wallets: [{ id: 1, address: '0xa', offchain: SENT }] });
+  });
+
   test('one that turns out never set up leaves no entry behind', async () => {
     let calls = 0;
     const t = { now: at(26, 9) };

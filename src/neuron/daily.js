@@ -62,8 +62,11 @@ function nextRun(s, now) {
 const answered = (part) => !!part && !part.retry;
 /** A wallet's run not over: cut off before its end (no `done`), or a part that failed for now. */
 const unfinished = (w) => !w.done || Object.values(w).some((part) => part?.retry);
-/** Whether an entry of the record is this wallet's: a removed wallet's id and file are given again, so its address too. */
-const isOf = (entry, w) => entry.id === w.id && (entry.address == null || entry.address === w.address);
+/**
+ * Whether an entry of the record is this wallet's: a removed wallet's id and file are given again, so its address too.
+ * An address of undefined is one not read here (an app with no list has the one wallet, so its id says it).
+ */
+const isOf = (entry, w) => entry.id === w.id && (entry.address == null || w.address === undefined || entry.address === w.address);
 /** The entries of the wallets in the list now, in its order and by its names. */
 const ofList = (entries, list) => list.flatMap((w) => {
   const entry = entries.find((e) => isOf(e, w));
