@@ -161,8 +161,9 @@ async function heldAtB(context, page, stub) {
   stub.batch = batchAt(T0 + 3600);
   const release = stub.hold('batch');
   const polls = stub.polls.length;
-  await reload(page); // the run at the start
-  await expect.poll(() => stub.polls.length, { timeout: LOAD_TIMEOUT }).toBe(polls + 1);
+  await reload(page);
+  // the run at the start: under the 30 s of the first look at the clock, which would run it too
+  await expect.poll(() => stub.polls.length, { timeout: 25_000 }).toBe(polls + 1);
   return release;
 }
 
