@@ -1,20 +1,23 @@
 // The daily run, for the Satori phone app (the owner, 2026-12-26): every wallet of this app's list predicts once a day. The
-// first prediction saves the time of day; each day after, the run is due from that time. This file holds the rules and
-// the order; what one wallet's run does is `runWallet`.
+// first prediction saves the time of day. A run's day begins at that time and lasts to that time the next day, whatever
+// the calendar says: its run is due from its start until finished (Android may start it hours late), and one not
+// finished when the next day starts is lost to it. This file holds the rules and the order; what one wallet's run does
+// is `runWallet`.
 //
 //   const daily = createDaily({ store: { get, put }, wallets, runWallet, now })
 //   wallets() → [{ id, file, address, name }]
-//   runWallet(wallet, step) → false for a wallet never set up; it calls step(name, fn) for each part ('offchain',
-//     'game'): fn() → { state, count?, why?, retry? }. A part already answered today is not run again, unless its answer
+//   runWallet(wallet, step, since) → false for a wallet never set up. `since` (unix s): when this run's day began; a
+//     wallet that sent since then has predicted for it. It calls step(name, fn) for each part ('offchain', 'game'):
+//     fn() → { state, count?, why?, retry? }. A part already answered for this day is not run again, unless its answer
 //     said `retry` (it failed for now).
 //
-// Kept in IndexedDB satori/app under DAILY: { on, minute, day (the last day a run finished), run: { day, wallets }, last,
-// tries, retryAt }. One page runs the neuron (claimTab), so one page writes it.
+// Kept in IndexedDB satori/app under DAILY: { on, minute, day (the last run day finished, by the date it began), run:
+// { day, wallets }, last, tries, retryAt }. One page runs the neuron (claimTab), so one page writes it.
 import { serial } from '../util.js';
 import { RETRY_S } from './index.js';
 
 export const DAILY = 'daily';
-const LATER_S = 3600; // a failed run's next try on the page's own, once RETRY_S is used up
+const LATER_S = 3600; // a failed run's next try, once RETRY_S is used up
 
 const two = (n) => String(n).padStart(2, '0');
 /** The local calendar day of a time (unix s): '2026-12-26'. */
@@ -26,27 +29,46 @@ const minuteOf = (s) => {
   const d = new Date(s * 1000);
   return d.getHours() * 60 + d.getMinutes();
 };
-const dayBefore = (s) => {
-  const d = new Date(s * 1000);
-  d.setDate(d.getDate() - 1);
-  return localDay(d.getTime() / 1000);
-};
 /** A time of day (minutes after local midnight) → '14:05'. */
 const clock = (minute) => (minute == null ? null : `${two(Math.floor(minute / 60))}:${two(minute % 60)}`);
+/** The time of day `minute` on the calendar day `days` from that of `s` (unix s). */
+const onDay = (s, minute, days = 0) => {
+  const d = new Date(s * 1000);
+  d.setDate(d.getDate() + days);
+  d.setHours(0, minute, 0, 0);
+  return d.getTime() / 1000;
+};
+/** When the run day holding `now` began: the saved time of day, the last time it came. */
+const dayStart = (minute, now) => onDay(now, minute, onDay(now, minute) <= now ? 0 : -1);
+const nextStart = (minute, now) => onDay(now, minute, onDay(now, minute) > now ? 0 : 1);
+const runDay = (minute, now) => localDay(dayStart(minute, now));
 
-/**
- * Whether today's run is due: on, a time saved, none finished today, and either today's time has come, a run of today
- * stopped short, or a day was missed (none finished since before yesterday: made now, and it is today's).
- */
-export function isDue({ on = true, minute = null, day = null, run = null } = {}, now) {
-  const today = localDay(now);
-  if (!on || minute == null || day === today) return false;
-  return minuteOf(now) >= minute || run?.day === today || (day ?? '') < dayBefore(now);
+/** Whether a run is due: on, a time saved, none finished for this run day (or a later one: a clock set back). */
+export function isDue({ on = true, minute = null, day = null } = {}, now) {
+  return on && minute != null && (day ?? '') < runDay(minute, now);
+}
+
+/** A failed run's wait while it stands: its end (unix s), else 0. A new run day starts with none. */
+const waitOf = (s, now) => (s.run && s.run.day >= runDay(s.minute, now) && s.retryAt > now ? s.retryAt : 0);
+
+/** When a run would next start (unix s, the phone app's job): now if one is due, a failed one's wait over, else the next day's time. */
+function nextRun(s, now) {
+  if (!s.on || s.minute == null) return null;
+  const turn = nextStart(s.minute, now);
+  const wait = waitOf(s, now);
+  return Math.ceil(wait ? Math.min(wait, turn) : isDue(s, now) ? now : turn);
 }
 
 const answered = (part) => !!part && !part.retry;
 /** A wallet's run not over: cut off before its end (no `done`), or a part that failed for now. */
 const unfinished = (w) => !w.done || Object.values(w).some((part) => part?.retry);
+/** Whether an entry of the record is this wallet's: a removed wallet's id and file are given again, so its address too. */
+const isOf = (entry, w) => entry.id === w.id && (entry.address == null || entry.address === w.address);
+/** The entries of the wallets in the list now, in its order and by its names. */
+const ofList = (entries, list) => list.flatMap((w) => {
+  const entry = entries.find((e) => isOf(e, w));
+  return entry ? [{ ...entry, name: w.name ?? null }] : [];
+});
 const errorText = (err) => String(err?.message ?? err);
 
 export function createDaily({ store, wallets, runWallet, now = () => Date.now() / 1000 }) {
@@ -60,13 +82,9 @@ export function createDaily({ store, wallets, runWallet, now = () => Date.now() 
     return s;
   });
 
-  /** A prediction was sent: the first one saves the time of day. */
-  const predicted = () => update((s) => { s.minute ??= minuteOf(now()); });
-
-  async function walletRun(w, had) {
+  async function walletRun(w, had, since) {
     const out = { ...had, id: w.id, address: w.address, name: w.name ?? null };
     delete out.done;
-    delete out.retry;
     delete out.why;
     const t0 = now();
     const keep = () => update((s) => {
@@ -80,39 +98,42 @@ export function createDaily({ store, wallets, runWallet, now = () => Date.now() 
       } catch (err) {
         out[name] = { state: 'not', why: errorText(err), retry: true };
       }
-      if (out[name].state === 'sent') await predicted();
       await keep();
       return out[name];
     };
     try {
-      if ((await runWallet(w, step)) === false) return;
+      if ((await runWallet(w, step, since)) === false) return update((s) => { delete s.run.wallets[w.file]; });
       out.done = true;
     } catch (err) {
-      Object.assign(out, { why: errorText(err) }); // before or between its parts: not done, so it is run again
+      out.why = errorText(err); // before or between its parts: not done, so it is run again
     }
-    await keep();
+    return keep();
   }
 
   async function runNow() {
     const s = await read();
-    const today = localDay(now());
-    if (!s.on) return { ran: false, why: 'off' };
-    if (s.day === today) return { ran: false, why: 'already run today', ...s.last };
-    if (s.minute != null && !isDue(s, now())) return { ran: false, why: 'not due' };
-    await update((u) => { if (u.run?.day !== today) Object.assign(u, { run: { day: today, wallets: {} }, tries: 0, retryAt: 0 }); });
+    const t = now();
+    const not = !s.on ? 'off' : s.minute == null ? 'no prediction yet' : !isDue(s, t) ? 'not due'
+      : waitOf(s, t) ? 'waiting to try again' : null;
+    if (not) return { ran: false, why: not };
+    const day = runDay(s.minute, t);
+    const since = dayStart(s.minute, t);
+    await update((u) => { if ((u.run?.day ?? '') < day) Object.assign(u, { run: { day, wallets: {} }, tries: 0, retryAt: 0 }); });
     let stopped = false;
     for (const w of await wallets()) {
       const u = await read();
       if (!u.on) { stopped = true; break; }
-      const had = u.run.wallets[w.file];
+      const entry = u.run.wallets[w.file];
+      const had = entry && isOf(entry, w) ? entry : undefined;
       if (had && !unfinished(had)) continue;
-      await walletRun(w, had);
+      await walletRun(w, had, since);
     }
+    const list = await wallets(); // as it is now: a wallet removed during the run or before it is in neither
     const end = await update((u) => {
-      const list = Object.values(u.run.wallets);
-      u.last = { at: now(), day: today, wallets: list, left: list.filter(unfinished).length };
+      const mine = ofList(Object.values(u.run.wallets), list);
+      u.last = { at: now(), day: u.run.day, wallets: mine, left: mine.filter(unfinished).length };
       if (stopped) return;
-      if (!u.last.left) Object.assign(u, { day: today, tries: 0, retryAt: 0 });
+      if (!u.last.left) Object.assign(u, { day: u.run.day, tries: 0, retryAt: 0 });
       else {
         u.tries = (u.tries ?? 0) + 1;
         u.retryAt = now() + (RETRY_S[u.tries - 1] ?? LATER_S);
@@ -121,21 +142,19 @@ export function createDaily({ store, wallets, runWallet, now = () => Date.now() 
     return { ran: true, ...end.last };
   }
 
-  /** Today's run, now; a call during one returns it. */
-  const run = () => (running ??= runNow().finally(() => { running = null; }));
-
   return {
-    predicted,
-    run,
-    /** The open page's own start: the run when it is due (and a failed one's wait is over), else null. */
-    async auto() {
-      const s = await read();
-      return isDue(s, now()) && now() >= (s.retryAt ?? 0) ? run() : null;
-    },
+    /** A prediction was sent: the first one saves the time of day. */
+    predicted: () => update((s) => { s.minute ??= minuteOf(now()); }),
+    /** The run, when it is due (the open page's own start, the phone app's job); a call during one returns it. */
+    run: () => (running ??= runNow().finally(() => { running = null; })),
     setOn: (on) => update((s) => { s.on = !!on; }),
     async status() {
       const s = await read();
-      return { on: s.on, minute: s.minute, time: clock(s.minute), due: isDue(s, now()), running: !!running, last: s.last ?? null };
+      const mine = s.last && ofList(s.last.wallets, await wallets());
+      return {
+        on: s.on, minute: s.minute, time: clock(s.minute), due: isDue(s, now()), next: nextRun(s, now()), running: !!running,
+        last: mine ? { ...s.last, wallets: mine, left: mine.filter(unfinished).length } : null,
+      };
     },
   };
 }
