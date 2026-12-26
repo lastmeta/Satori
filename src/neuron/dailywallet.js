@@ -31,11 +31,12 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 export async function sendOwn(nostr, list) {
   if (!list.length) return;
   const end = Date.now() + RELAY_WAIT_MS;
-  const late = sleep(RELAY_WAIT_MS);
+  let over = false; // the timer's word too: a clock set back meanwhile would leave the loop turning
+  const late = sleep(RELAY_WAIT_MS).then(() => { over = true; });
   for (;;) {
     const opening = nostr.nextOpen(); // asked before the try: an opening during it is not missed
     if (await nostr.publishOwn(list)) break;
-    if (Date.now() >= end) throw new Error('no relay opened');
+    if (over || Date.now() >= end) throw new Error('no relay opened');
     await Promise.race([opening, late]);
   }
   await Promise.race([nostr.idle(), sleep(TIMEOUT_MS)]); // idle() is the open flow's intake too: a busy one has no end

@@ -443,6 +443,21 @@ describe("a wallet's own streams to the relays, as runDaily() waits for them", (
     expect(w.end).toBe('no relay opened');
   });
 
+  test('a clock set back during the wait: the timer ends it at 15 s all the same, not a loop without end', async () => {
+    const nostr = flow();
+    const publish = nostr.publishOwn;
+    let tries = 0;
+    nostr.publishOwn = async (list) => {
+      if (++tries > 100) throw new Error('tried without end');
+      return publish(list);
+    };
+    const w = watched(sendOwn(nostr, LIST));
+    await now();
+    vi.setSystemTime(Date.now() - 3_600_000);
+    await vi.advanceTimersByTimeAsync(16_000);
+    expect(w.end).toBe('no relay opened');
+  });
+
   // idle() is also the open flow's intake: events still coming in from the relays
   test('a flow that never falls idle holds it no longer than a send has to answer', async () => {
     const w = watched(sendOwn(flow({ open: true, idle: () => new Promise(() => {}) }), LIST));
