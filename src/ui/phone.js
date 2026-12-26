@@ -4,5 +4,11 @@
 // in the tab, or the phone's connected one. No browser has it; never the user agent.
 export const here = (browser, app) => (globalThis.window?.satoriGoPort ? app : browser);
 
+/**
+ * Whether the phone app runs the daily job (src/neuron/daily.js): its web view puts `window.satoriGoDaily = true` there
+ * with `satoriGoPort`, from the build that has the job. A browser, and a phone app before it, have none. Read when used.
+ */
+export const runsDaily = () => globalThis.window?.satoriGoDaily === true;
+
 /** Create's step and Home's card: what takes a wallet with it, said once. */
 export const dataLost = () => here('this browser loses its data', 'you uninstall the Satori app, clear its storage or lose this phone');

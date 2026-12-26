@@ -61,6 +61,9 @@ import { isHttps } from './util.js';
 import { defaultsFrom, DEV_DEFAULTS, BUILD_DEFAULTS, versionOf } from './config.js';
 import { shortHash, fmtNum } from './ui/format.js';
 import { RESET_ROUTE } from './ui/settings.js';
+import { runsDaily } from './ui/phone.js';
+import { createDaily } from './neuron/daily.js';
+import { createClosedWallets, walletRunner } from './neuron/dailywallet.js';
 import { startPwa, registerWorker, keepStorage } from './pwa/index.js';
 import { startReminder, followPlayer, followNotifications } from './pwa/push.js';
 
@@ -103,6 +106,25 @@ const restKey = () => (restKeyOf ??= deviceKey({ get: appGet, put: appPut }));
 const session = createSession({ db: { get: (k) => db.get(k), set: (k, v) => db.set(k, v), checkpoint: () => db.checkpoint() }, restKey });
 /** The wallet's signer while it is open (src/keyring.js): held nowhere else. */
 const keyring = createKeyring({ session, projectId: DEFAULTS.walletConnect });
+
+// ── the daily run (src/neuron/daily.js): the phone app's, on only where it says it runs the job (runsDaily) ──
+/** The list's wallets not open in this page, each opened for its run alone (src/neuron/dailywallet.js). */
+const closedWallets = createClosedWallets({ has: hasDatabase, open: openOpfsDb, restKey, version: VERSION, defaults: DEFAULTS,
+  ws: import.meta.env.DEV });
+const daily = createDaily({
+  store: { get: appGet, put: appPut },
+  // no list yet: the one wallet, whose address the record tells it by
+  wallets: async () => (await readWallets())?.wallets ?? [{ ...activeOf(null), address: state.wallet || null }],
+  runWallet: walletRunner({ closed: closedWallets, page: () => ({ path: dbPath, screen: state.screen, db, poller, pollNow, base }) }),
+});
+/** The daily run, if it is due. */
+function runDue() {
+  if (runsDaily()) daily.run().catch((err) => console.error('[satori] daily run', err));
+}
+/** A prediction was sent: the first one saves the time of day the run keeps. */
+function predicted() {
+  if (runsDaily()) daily.predicted().catch((err) => console.warn('[satori] daily run: saving its time', err));
+}
 
 /** status().central: central's state, and the reward address as last read ({ address, at, error, reading }). */
 const centralStatus = async () => ({ ...(await statusOf({ db, central, registration, poller })), reward: reward?.status ?? null });
@@ -325,6 +347,7 @@ async function runCycle(report) {
   // never throws: errors are in r and in the status; seed: the alias draws each target's spec
   const r = await cycle({ db, central, seed: session.alias.pubkey, backfill, report });
   console[r.poll.error || r.submit?.error ? 'warn' : 'info']('[satori] central cycle', r);
+  if (r.submit?.successful > 0) predicted();
   await refresh();
   await activity.central(r, state.central.pending); // Home still shows the last step, then the answer (src/ui/hold.js)
   if (r.poll?.predicted > 0) void publishNetwork(r.poll.at);
@@ -402,7 +425,12 @@ async function startNeuron() {
     alias, walletAddress: walletPublic.evmAddress, wallet: () => keyring.wallet, chain: () => base.channels() });
   await refreshNostr();
   base = createBase({ db, alias: session.contractAlias, walletAddress: walletPublic.evmAddress, wallet: () => keyring.wallet, central: () => central, defaultRpc: DEFAULTS.rpc,
-    onChange: refreshBase, onCheck: (r) => { activity.base(r); if (r.sent) publishContract(r.sent.games, r.sent.at); }, onConfigDiffers: (keys, url) => activity.configDiffers(keys, url), work,
+    onChange: refreshBase, onCheck: (r) => {
+    activity.base(r);
+    if (!r.sent) return;
+    publishContract(r.sent.games, r.sent.at);
+    predicted();
+  }, onConfigDiffers: (keys, url) => activity.configDiffers(keys, url), work,
     sw: { get: appGet, put: appPut, handoff: leaveHandoff } });
   if (invitedBy) await base.holdReferrer(invitedBy); // the invite link's ?ref=, kept until Stake registers it
   state.base = { ...state.base, play: await base.play() }; // at once (the database): the Game tab never shows the wrong switch
@@ -416,7 +444,11 @@ async function startNeuron() {
   keepStorage(); // after setup and on each load until the browser keeps it: the keys live in this storage
   // register, as Lite does, then the schedule: a new neuron or a due poll polls at once, a time still ahead is kept
   registerWith(c).catch((err) => console.error('[satori] register', err))
-    .then(() => poller.start()).catch((err) => console.error('[satori] poll schedule', err)).finally(() => signIn?.end());
+    .then(() => poller.start()).catch((err) => console.error('[satori] poll schedule', err))
+    .finally(() => {
+      signIn?.end();
+      runDue(); // after the schedule's own start: the open wallet's part waits for that poll, and counts what it sends
+    });
   backfill().then(refresh).catch((err) => console.error('[satori] history', err)); // streams still needing history get it now, not at the first poll
   nostr.start().catch((err) => console.error('[satori] nostr start', err));
   base.start();
@@ -437,6 +469,7 @@ async function tick(why) {
   autoLock.check(); // a device that slept past the wallet's deadline locks it now
   await activity.beat();
   catchUpAll({ poll: poller.catchUp, base: base.catchUp, relays: nostr.catchUp, train: () => void trainer.run() }, why);
+  runDue();
 }
 function wakeUps() {
   setInterval(() => void tick('tick'), 30_000);
@@ -643,6 +676,7 @@ async function reopenWith(list) {
   const other = pathOf(activeOf(list)) !== dbPath;
   // the push's wake (src/pwa/wake.js) is this wallet's alias's: gone until the next wallet's first check leaves its own
   if (other) await Promise.all([appPut(HANDOFF, null), appPut(SW_BATCH, null)]).catch(() => {});
+  if (other) await closedWallets.letGo(activeOf(list).file); // the daily run's, if it holds it: the next page opens it
   setTimeout(() => {
     if (other) releaseTab(); // the next page opens another wallet's file: this page's open database is not in its way
     location.reload();
@@ -704,14 +738,16 @@ const openWalletHere = (id) => exclusive('wallets', async () => {
   dbPath = pathOf(activeOf(wallets));
   session.forget(); // and with atLoad, nothing of the wallet Setup was for: as a reload would start
   Object.assign(state, atLoad, { screen: 'loading', engine: null });
+  const done = await closedWallets.letGo(activeOf(wallets).file); // the daily run may hold it
   dbOpening = openOpfsDb(dbPath, { onStep: (e) => { state.engine = e; } });
   dbOpening.catch(() => {}); // openWallet's own await reports it
-  await openWallet();
+  await openWallet().finally(done);
 });
 /** What removing a wallet asks for and says: its kind (removalKind), read from its file. 'passphrase' alone asks one. */
 async function removeNeeds(id) {
   const { file } = withoutWallet(wallets, Number(id));
-  return removalKind(await readStoredKeys(file));
+  const done = await closedWallets.letGo(file);
+  return removalKind(await readStoredKeys(file).finally(done));
 }
 /**
  * Remove a wallet that is not in use, with that wallet's passphrase (the owner, 2026-10-28): its entry gone, its database
@@ -719,10 +755,15 @@ async function removeNeeds(id) {
  */
 const removeWallet = (id, passphrase) => exclusive('wallets', async () => {
   const { list, file } = withoutWallet(wallets, Number(id));
-  const stored = await readStoredKeys(file);
-  if (stored) await checkWalletPassphrase(stored, passphrase);
-  await setAsideWalletFile(file);
-  await keepWallets(list);
+  const done = await closedWallets.letGo(file); // the daily run may hold it
+  try {
+    const stored = await readStoredKeys(file);
+    if (stored) await checkWalletPassphrase(stored, passphrase);
+    await setAsideWalletFile(file);
+    await keepWallets(list);
+  } finally {
+    done();
+  }
   Object.assign(state, { walletRemove: 0, walletRemoveNeeds: '' });
 });
 
@@ -1427,6 +1468,7 @@ async function boot() {
     if (state.cached) state.lastCard = state.cached.health.action ?? null;
   }
   await openWallet({ fresh });
+  if (state.screen !== 'home') runDue(); // the open wallet on Setup, or not running: the others' run all the same
   if (toReset && state.screen === 'home') actions.openReset();
 }
 

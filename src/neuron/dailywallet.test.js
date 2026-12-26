@@ -8,7 +8,7 @@ import { openDb } from '../db/index.js';
 import { createSession } from '../session.js';
 import { connectedRecord } from '../keys/index.js';
 import { CentralError } from '../central/index.js';
-import { createClosedWallets, runOpenWallet } from './dailywallet.js';
+import { createClosedWallets, runOpenWallet, walletRunner } from './dailywallet.js';
 import { SERVICE_PAUSED } from './index.js';
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 }); // DuckDB's wasm starts in the first test
@@ -49,11 +49,12 @@ const use = async (w, fn) => {
 
 /** The Satori Service: one stream; `down`: its poll fails. */
 function fakeService() {
-  const s = { down: false, registered: [], sent: [] };
+  const s = { down: false, hold: null, registered: [], sent: [] };
   s.make = ({ alias }) => ({
     url: 'https://service.example',
     register: async () => { s.registered.push(alias.evmAddress); return {}; },
     observations: async () => {
+      await s.hold;
       if (s.down) throw new CentralError(0, 'unreachable');
       return [{ stream_uuid: 'u-btc', stream: { uuid: 'u-btc', name: 'bitcoin' }, value: '100', observed_at: String(T - 100) }];
     },
@@ -223,10 +224,29 @@ describe('a wallet not open in the page', () => {
     const done = await closed.letGo(WALLETS[0].file);
     expect(opened).toEqual([]);
     release();
-    await running;
+    await expect(running).rejects.toThrow('switched to or removed'); // not done: run again
     await expect(run(closed, WALLETS[0])).rejects.toThrow('switched to or removed');
     done();
     expect(await run(closed, WALLETS[0])).toMatchObject({ offchain: { state: 'sent' } });
+  });
+
+  test("let go mid-run: the part under way is not taken for answered, the next is not started, the wallet is not done", async () => {
+    await stake(WALLETS[0]);
+    const closed = closedWallets();
+    let release;
+    service.hold = new Promise((r) => { release = r; });
+    const out = {};
+    const running = closed.run(WALLETS[0], async (name, fn) => {
+      out[name] = await fn().catch((err) => ({ state: 'not', why: err.message, retry: true }));
+    }, SINCE);
+    running.catch(() => {});
+    await expect.poll(() => service.registered.length).toBe(1);
+    (await closed.letGo(WALLETS[0].file))(); // and allowed again at once, as Remove's question does
+    release();
+    await expect(running).rejects.toThrow('switched to or removed');
+    const gone = { state: 'not', why: 'the wallet is being switched to or removed', retry: true };
+    expect(out).toEqual({ offchain: gone, game: gone });
+    expect(chain.s.predicted).toEqual({});
   });
 });
 
@@ -280,5 +300,49 @@ describe('the open wallet', () => {
     const a = app({ play: 'manual' });
     expect((await answers(a)).game).toEqual({ state: 'manual' });
     expect(a.calls).not.toContain('predict');
+  });
+});
+
+describe("which way a wallet's run goes", () => {
+  const runner = (screen) => {
+    const calls = [];
+    const closed = { run: async (w) => { calls.push(`closed ${w.file}`); return true; } };
+    const parts = { poller: { idle: async () => {} }, pollNow: async () => ({ poll: {}, submit: { successful: 4 } }),
+      base: { play: async () => 'manual' }, db: { get: async () => undefined, sentBetween: async () => [] } };
+    const runWallet = walletRunner({ closed, page: () => ({ path: `opfs://${WALLETS[0].file}`, screen, now, ...parts }) });
+    const out = {};
+    return { calls, out, run: (w) => runWallet(w, async (name, fn) => { out[name] = await fn(); }, SINCE) };
+  };
+
+  test('a wallet not open goes from its own file, whatever the page shows', async () => {
+    for (const screen of ['home', 'setup', 'damaged']) {
+      const a = runner(screen);
+      expect(await a.run(WALLETS[1])).toBe(true);
+      expect(a.calls).toEqual([`closed ${WALLETS[1].file}`]);
+    }
+  });
+
+  test('the open one by the running parts, its file never opened again', async () => {
+    const a = runner('home');
+    expect(await a.run(WALLETS[0])).toBe(true);
+    expect(a.out).toEqual({ offchain: { state: 'sent', count: 4 }, game: { state: 'manual' } });
+    expect(a.calls).toEqual([]);
+  });
+
+  test("the open one on Setup is not set up; an earlier version's says it needs one Unlock", async () => {
+    const a = runner('setup');
+    expect(await a.run(WALLETS[0])).toBe(false);
+    const b = runner('finish');
+    expect(await b.run(WALLETS[0])).toBe(true);
+    expect(b.out).toEqual({ offchain: { state: 'not', why: 'Unlock it once' }, game: { state: 'not', why: 'Unlock it once' } });
+    expect([...a.calls, ...b.calls]).toEqual([]);
+  });
+
+  test('the open one not running (a file that will not open, a failed start) is tried again later', async () => {
+    for (const screen of ['damaged', 'fatal', 'loading']) {
+      const a = runner(screen);
+      await expect(a.run(WALLETS[0])).rejects.toThrow('not running');
+      expect(a.calls).toEqual([]);
+    }
   });
 });

@@ -5,6 +5,7 @@
 //   await closed.run(wallet, step, since)   // → false for one never set up
 //   const done = await closed.letGo(file)   // its database closed, and not opened again until done()
 //   await runOpenWallet(step, since, { db, poller, pollNow, base })   // the open one: its running parts
+//   createDaily({ runWallet: walletRunner({ closed, page }), … })     // whichever of the two a wallet of the list needs
 import { createSession } from '../session.js';
 import { pathOf } from '../wallets.js';
 import { createCentral } from '../central/index.js';
@@ -18,6 +19,7 @@ const RELAY_TRIES = 60; // 250 ms apart: how long a relay is waited for before t
 
 const nowS = () => Date.now() / 1000;
 const UNLOCK = { state: 'not', why: 'Unlock it once' };
+const LET_GO = 'the wallet is being switched to or removed';
 
 /**
  * The off-chain part: paused; else what it sent since this run's day began; else a poll (`poll` → cycle()'s result).
@@ -58,6 +60,20 @@ export async function runOpenWallet(step, since, { db, poller, pollNow, base, no
   await step('offchain', () => service({ db, since, now, settle: poller.idle, poll: pollNow }));
   await step('game', () => contract({ db, base, since }));
 }
+
+/**
+ * daily.js's runWallet: the wallet open in the page by its running parts, every other from its own file (`closed`).
+ * `page()` → { path (the open database's), screen, db, poller, pollNow, base }, as they are when the wallet's turn comes.
+ */
+export const walletRunner = ({ closed, page }) => async (w, step, since) => {
+  const { path, screen, ...parts } = page();
+  if (pathOf(w) !== path) return closed.run(w, step, since);
+  if (screen === 'setup') return false;
+  if (screen === 'finish') for (const name of ['offchain', 'game']) await step(name, () => UNLOCK);
+  else if (screen === 'home') await runOpenWallet(step, since, parts);
+  else throw new Error(`the wallet in use is not running (screen: ${screen})`);
+  return true;
+};
 
 /**
  * The wallets not open in the page, each from its own database file, opened for its run alone. No passphrase: the alias
@@ -124,13 +140,27 @@ export function createClosedWallets({ has, open, restKey, version, defaults, ws 
   return {
     async run(w, step, since) {
       if (!(await has(pathOf(w)))) return false; // never set up: no file, and none is made
-      if (barred.has(w.file)) throw new Error('the wallet is being switched to or removed');
+      if (barred.has(w.file)) throw new Error(LET_GO);
       const opening = open(pathOf(w));
       let closed = null;
       const close = () => (closed ??= opening.then((db) => db.close()).catch((err) => console.warn('[satori] daily run: closing', err)));
-      held = { file: w.file, close }; // before the open ends, so letGo() meanwhile closes it too
+      const mine = { file: w.file, close, gone: false };
+      held = mine; // before the open ends, so letGo() meanwhile closes it too
+      // once let go, the part under way works on a closed database: neither its answer nor its error is taken, and no
+      // part is started
+      const still = () => { if (mine.gone) throw new Error(LET_GO); };
+      const part = (name, fn) => step(name, async () => {
+        still();
+        try {
+          return await fn();
+        } finally {
+          still(); // over its answer, and over its error
+        }
+      });
       try {
-        return await parts(await opening, step, since);
+        const ran = await parts(await opening, part, since);
+        still();
+        return ran;
       } finally {
         await close();
         held = null;
@@ -139,7 +169,10 @@ export function createClosedWallets({ has, open, restKey, version, defaults, ws 
     /** Let go of a wallet's file, before the app switches to it or removes it. → done(): it may be opened again. */
     async letGo(file) {
       barred.add(file);
-      if (held?.file === file) await held.close();
+      if (held?.file === file) {
+        held.gone = true;
+        await held.close();
+      }
       return () => barred.delete(file);
     },
   };

@@ -113,3 +113,169 @@ test("a second wallet's run beside the open one: predicts, sends its batch, is c
   expect(b.central.lastSubmit).toMatchObject({ successful: 2 });
   expect(errors).toEqual([]);
 });
+
+// The wiring (src/main.js): on only where the page is told `window.satoriGoDaily === true`, which the phone app's web view
+// puts there with the build that runs the daily job.
+
+const record = (page) => page.evaluate(async () => (await import('/src/wallets.js')).appGet('daily'));
+/** The record written by hand: the run's time of day `minutesAgo`, none run yet. */
+const seed = (page, minutesAgo) => page.evaluate(async (ago) => {
+  const d = new Date(Date.now() - ago * 60_000);
+  await (await import('/src/wallets.js')).appPut('daily', { on: true, minute: d.getHours() * 60 + d.getMinutes() });
+}, minutesAgo);
+const tellDaily = (context) => context.addInitScript(() => { window.satoriGoDaily = true; });
+const reload = async (page) => { await page.reload(); return loaded(page); };
+/** Every look at the clock the app takes (main.js tick), now. */
+const lookAtClock = (page) => page.evaluate(() => { document.dispatchEvent(new Event('resume')); });
+const ranToday = (page) => expect.poll(async () => (await record(page))?.day ?? null, { timeout: LOAD_TIMEOUT }).not.toBeNull();
+const addressesOf = (page) => call(page, 'wallets').then((w) => w.wallets.map((x) => x.id));
+
+/** The stubs: the Satori Service and the contract (neither wallet staked). */
+async function standIns(context, page) {
+  const chain = fakeSatori({ round: ROUND, hour: 9 });
+  const stub = await stubCentral(context, { rpc: chain.rpc });
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  return { chain, stub, errors };
+}
+
+/** Wallet A in use, B in the list and not open. A sent its predictions; B none (its polls found no stream). */
+async function twoWallets(page, stub) {
+  expect(await openApp(page)).toBe('setup');
+  stub.batch = batchAt(T0);
+  await call(page, 'setup', { passphrase: PASS, walletWords: A.words });
+  await polled(page);
+  expect(await reloading(page, () => call(page, 'addWallet'))).toBe('setup');
+  stub.batch = [];
+  await call(page, 'setup', { passphrase: PASS, walletWords: B.words });
+  await polled(page);
+  expect(await reloading(page, () => call(page, 'switchWallet', 1))).toBe('home');
+  await polled(page);
+}
+
+/** The daily run held at B's poll: B's file is open in it. */
+async function heldAtB(context, page, stub) {
+  await twoWallets(page, stub);
+  await tellDaily(context);
+  await seed(page, 10); // since then A has sent, so its run polls nothing: the only poll held is B's
+  stub.batch = batchAt(T0 + 3600);
+  const release = stub.hold('batch');
+  const polls = stub.polls.length;
+  await reload(page); // the run at the start
+  await expect.poll(() => stub.polls.length, { timeout: LOAD_TIMEOUT }).toBe(polls + 1);
+  return release;
+}
+
+for (const [who, port] of [['a browser', false], ["today's phone app", true]]) {
+  test(`${who} runs nothing of the daily run: no time saved, a saved one not run, the wallet not open left alone`, async ({ context, page }) => {
+    test.setTimeout(240_000);
+    if (port) await context.addInitScript(() => { window.satoriGoPort = { postMessage() {} }; });
+    const { stub, errors } = await standIns(context, page);
+    await twoWallets(page, stub);
+    stub.batch = batchAt(T0 + 3600);
+    expect((await call(page, 'poll')).submit.successful).toBe(2);
+    expect(await record(page)).toBeUndefined();
+
+    await seed(page, 10);
+    const before = [stub.polls.length, stub.registered.length];
+    await reload(page);
+    await lookAtClock(page);
+    await polled(page);
+    await expect.poll(() => stub.registered.length, { timeout: LOAD_TIMEOUT }).toBe(before[1] + 1); // this page's own
+    await page.waitForTimeout(3000);
+    expect([stub.polls.length, stub.registered.length]).toEqual([before[0], before[1] + 1]);
+    expect(Object.keys(await record(page)).sort()).toEqual(['minute', 'on']); // as seeded: nothing run
+    expect(errors).toEqual([]);
+  });
+}
+
+test("told of the daily run: the first prediction sent saves its time, and the run predicts for the wallet not open", async ({ context, page }) => {
+  test.setTimeout(240_000);
+  const { stub, errors } = await standIns(context, page);
+  await twoWallets(page, stub);
+  await tellDaily(context);
+  await reload(page);
+  await polled(page);
+  expect(await record(page)).toBeUndefined(); // nothing sent since it was told: no time yet
+
+  stub.batch = batchAt(T0 + 3600);
+  const batches = stub.batches.length;
+  expect((await call(page, 'poll')).submit.successful).toBe(2);
+  await expect.poll(async () => (await record(page))?.minute).toEqual(expect.any(Number));
+  await lookAtClock(page);
+  await ranToday(page);
+  const { last } = await record(page);
+  expect(last).toMatchObject({ left: 0, wallets: [
+    { id: 1, offchain: { state: 'sent' }, game: { state: 'unstaked' }, done: true }, // its count: with its setup's, in the same minute
+    { id: 2, offchain: { state: 'sent', count: 2 }, game: { state: 'unstaked' }, done: true },
+  ] });
+  expect(stub.batches.length).toBe(batches + 2); // the open wallet's once, the other's once
+  expect(errors).toEqual([]);
+});
+
+test("told of the daily run: a batch sent on the contract saves the time too", async ({ context, page }) => {
+  test.setTimeout(240_000);
+  await tellDaily(context);
+  const { chain, stub, errors } = await standIns(context, page);
+  expect(await openApp(page)).toBe('setup');
+  await call(page, 'setup', { passphrase: PASS, walletWords: A.words });
+  await polled(page); // no stream: nothing sent to the Service
+  expect(await record(page)).toBeUndefined();
+  const alias = (await call(page, 'base')).alias.address.toLowerCase();
+  Object.assign(chain.s.delegateOf, { [A.ethAddress.toLowerCase()]: alias });
+  chain.s.balance[A.ethAddress.toLowerCase()] = 100n * E18;
+  chain.rpc.eth[alias] = 10n ** 17n;
+  expect((await call(page, 'predictBase')).sent).toBeTruthy();
+  await expect.poll(async () => (await record(page))?.minute).toEqual(expect.any(Number));
+  expect(stub.batches).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+test("a wallet removed while the run holds its file: let go, removed, and the day's run ends without it", async ({ context, page }) => {
+  test.setTimeout(240_000);
+  const { stub, errors } = await standIns(context, page);
+  const release = await heldAtB(context, page, stub);
+  await page.evaluate(() => { location.hash = '#wallet'; });
+  const rows = page.locator('[data-test=wallet-row]');
+  await rows.nth(1).locator('[data-test=wallet-remove]').click();
+  const pass = page.locator('[data-test=wallet-remove-pass]');
+  await expect(pass).toBeVisible({ timeout: 30_000 }); // its file read for its kind
+  await pass.fill(PASS);
+  await page.locator('[data-test=wallet-remove-yes]').click();
+  await expect(rows).toHaveCount(1, { timeout: 30_000 });
+  release();
+  await ranToday(page);
+  expect((await record(page)).last).toMatchObject({ left: 0, wallets: [{ id: 1 }] });
+  expect(await addressesOf(page)).toEqual([1]);
+  expect(errors).toEqual([]);
+});
+
+test('a switch to the wallet the run holds, from the page and from Setup: it opens', async ({ context, page }) => {
+  test.setTimeout(240_000);
+  const { stub, errors } = await standIns(context, page);
+  let release = await heldAtB(context, page, stub);
+  expect(await reloading(page, () => call(page, 'switchWallet', 2))).toBe('home');
+  release();
+  expect((await call(page, 'status')).wallet).toBe(B.ethAddress);
+
+  // back to A, then a third wallet's Setup, where B's words are given: B opens in the same page, without a reload
+  expect(await reloading(page, () => call(page, 'switchWallet', 1))).toBe('home');
+  await polled(page);
+  await page.evaluate(async () => { // B's run of the day again, held: Setup's start runs it
+    const { appGet, appPut } = await import('/src/wallets.js');
+    const { day, run, last, ...rest } = await appGet('daily');
+    await appPut('daily', rest);
+  });
+  release = stub.hold('batch');
+  const polls = stub.polls.length;
+  expect(await reloading(page, () => call(page, 'addWallet'))).toBe('setup');
+  await expect.poll(() => stub.polls.length, { timeout: LOAD_TIMEOUT }).toBe(polls + 1);
+  await page.getByRole('button', { name: 'Import', exact: true }).click();
+  await page.locator('[data-test=import-wallet]').fill(B.words);
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await page.locator('[data-test=already-reset]').filter({ visible: true }).click();
+  await expect(page.locator('[data-test=reset-panel]')).toHaveAttribute('data-open', 'true', { timeout: LOAD_TIMEOUT });
+  expect((await call(page, 'status')).wallet).toBe(B.ethAddress);
+  release();
+  expect(errors).toEqual([]);
+});
