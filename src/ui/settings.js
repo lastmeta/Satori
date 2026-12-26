@@ -368,7 +368,6 @@ function help() {
   </section>`;
 }
 
-/** The daily reminder (docs/design/push.md): a push once a day, when today's predictions aren't in. */
 /** The daily run (src/neuron/daily.js), in the Daily reminder's place where the phone app runs it: it wakes Satori itself. */
 function dailyRow(a) {
   const d = () => state.daily;
@@ -384,6 +383,7 @@ function dailyRow(a) {
   </div>`;
 }
 
+/** The daily reminder (docs/design/push.md): a push once a day, when today's predictions aren't in. */
 function reminder(a) {
   const r = () => state.reminder;
   return html`
