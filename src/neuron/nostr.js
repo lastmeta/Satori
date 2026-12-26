@@ -29,7 +29,7 @@ import { explainForecast as engineForecast } from '../engine/index.js';
 import { createWork } from './work.js';
 import { createOutbox } from './outbox.js';
 import { createWatch, followFilters, watchable, WATCH_SCAN_S, WATCH_SLACK_S, WATCH_CAP } from './records.js';
-import { isRelayUrl, serial } from '../util.js';
+import { isRelayUrl, serial, turn } from '../util.js';
 import { EPOCH } from '../central/index.js';
 import { RELAY_WINDOW, cadenceOf } from '../window.js';
 import { HISTORY_SPAN_S } from './history.js';
@@ -687,7 +687,7 @@ export function createNostr({ db, key, aliasPubkey, central, defaults, makeRelay
       let win = null;
       for (const c of p.cands) {
         const good = verifyEvent(c.event, checked);
-        if (++looked % VERIFY_SLICE === 0) await new Promise((r) => setTimeout(r, 0));
+        if (++looked % VERIFY_SLICE === 0) await turn();
         if (good) { win = c; break; }
       }
       if (win && ok(win.entry)) {
@@ -839,7 +839,7 @@ export function createNostr({ db, key, aliasPubkey, central, defaults, makeRelay
       if (verifyEvent(unique[i], checked)) out.push(unique[i]);
       if ((i + 1) % VERIFY_SLICE === 0 || i + 1 === unique.length) {
         step(i + 1, unique.length);
-        await new Promise((r) => setTimeout(r, 0));
+        await turn();
       }
     }
     return out;

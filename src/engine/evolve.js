@@ -17,6 +17,7 @@ import {
   STEP_S, MIN_EXTRA_ROWS, MIN_SAMPLES, HOLDOUT, HORIZON_STEPS, forecast as bar1, explainForecast, median, horizonSteps,
 } from './index.js';
 import { prepare, backtestOf, errorsAt, forecastSpec, fitSums, influence, inPool } from './bvar.js';
+import { turn } from '../util.js';
 
 export const LAMBDA1_GRID = [0.05, 0.1, 0.2, 0.5]; // namaste_club's tuner (models.py:589)
 export const LAMBDA2_GRID = [0.25, 0.5, 1.0]; // models.py:590
@@ -127,7 +128,7 @@ export function runModels(o) {
  * onProgress(done, total): 0 at the start, then after each target (the hero's "Building models · 40 of 82").
  */
 export async function runModelsAsync({ onProgress = () => {}, sliceMs = 30, clock = () => performance.now(),
-  pause = () => new Promise((r) => setTimeout(r, 0)), ...o }) {
+  pause = turn, ...o }) {
   const run = models(o);
   const total = o.fresh.length;
   let done = 0;

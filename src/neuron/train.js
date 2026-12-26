@@ -12,6 +12,7 @@
 //   createTrainer({ db, work, read, after, baseHistory }) → { run(), last, baseFits }: one pass at a time, as Home's work
 import { fitter } from '../engine/evolve.js';
 import { explainForecast } from '../engine/index.js';
+import { turn } from '../util.js';
 import { RELAY_WINDOW, cadenceOf as windowCadence } from '../window.js';
 
 /** Bumped when the engine's scoring changes, so every stored fit is computed again. */
@@ -65,9 +66,6 @@ export function lacking({ streams = [], subscriptions = [], lastBatch = null, ba
     .filter((x) => !baseFits.has(x.id));
   return { central, nostr, base, total: central.length + nostr.length + base.length };
 }
-
-/** A turn for the page: scheduler.yield where the browser has it (no 4 ms clamp), else a task. */
-const turn = () => (globalThis.scheduler?.yield ? globalThis.scheduler.yield() : new Promise((r) => setTimeout(r, 0)));
 
 /**
  * One pass over what lacks a fit (lacking()), giving the page a turn between models once `sliceMs` of work has passed;

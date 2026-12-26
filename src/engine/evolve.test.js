@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 import { forecast, explainForecast, STEP_S, MIN_SAMPLES, HOLDOUT } from './index.js';
 import {
   seeded, drawSpec, mutate, repair, accepts, runModels, runModelsAsync, explainModel, fitter, isAlone, LAMBDA1_GRID, LAMBDA2_GRID,
@@ -225,6 +225,34 @@ describe('runModels: one poll', () => {
     expect(seen).toEqual([[0, 4], [1, 4], [2, 4], [3, 4], [4, 4]]); // a target with no history counts too
     expect(pauses).toBeGreaterThan(0);
   });
+
+  // The daily run works in a hidden web view, where chained timers come a second apart, after a minute once a minute:
+  // the models' own turns (the default pause) must not be timers.
+  for (const [path, scheduler] of [
+    ['with scheduler.yield', { yield: vi.fn(async () => {}) }],
+    ['without scheduler.yield (a web view before Chrome 129)', undefined],
+  ]) {
+    test(`runModelsAsync finishes while timers never fire, ${path}`, async () => {
+      const histories = historiesOf(prices, 120);
+      const fresh = ['gold', 'n1', 'n2'];
+      const later = globalThis.setTimeout; // this test's own limit
+      const timers = vi.fn();
+      vi.stubGlobal('setTimeout', timers); // fires nothing
+      vi.stubGlobal('scheduler', scheduler);
+      try {
+        let t = 0;
+        const out = await Promise.race([
+          runModelsAsync({ fresh, histories, seed: ID, clock: () => (t += 10), sliceMs: 5 }), // a turn after every target
+          new Promise((_, no) => later(() => no(new Error('the models wait on a timer')), 3000)),
+        ]);
+        expect(out).toEqual(runModels({ fresh, histories, seed: ID }));
+        expect(timers).not.toHaveBeenCalled();
+        if (scheduler) expect(scheduler.yield).toHaveBeenCalledTimes(3);
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    });
+  }
 
   test(`no proposal before the backtest has ${MIN_SAMPLES} origins`, () => {
     const { specs, forecasts } = runModels({ fresh: ['gold'], histories: historiesOf(prices, 10), seed: ID });

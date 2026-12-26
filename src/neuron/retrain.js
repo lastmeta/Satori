@@ -12,9 +12,7 @@
 import { retrainer, canRetrain } from '../engine/retrain.js';
 import { fitter } from '../engine/evolve.js';
 import { fitKey, statsFrom } from './train.js';
-
-/** A turn for the page: scheduler.yield where the browser has it (no 4 ms clamp), else a task. */
-const turn = () => (globalThis.scheduler?.yield ? globalThis.scheduler.yield() : new Promise((r) => setTimeout(r, 0)));
+import { turn } from '../util.js';
 
 /** Why a retrain can't start: thrown to the caller (the UI shows it; an agent reads it). */
 export class RetrainError extends Error {}
