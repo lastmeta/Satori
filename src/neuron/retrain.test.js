@@ -107,6 +107,26 @@ describe('Retrain', () => {
     expect(await db.pendingCount()).toBe(2); // the two the neuron had
   });
 
+  // the daily run's page is hidden, its timers late: the turn between tries is turn() (util.js), never a timer
+  test('a retrain ends while timers never fire', async () => {
+    await neuron();
+    const rt = runner({ pause: undefined }); // the app's own turn, after every try
+    const later = globalThis.setTimeout; // this test's own limit
+    const timers = vi.fn();
+    vi.stubGlobal('setTimeout', timers); // fires nothing
+    vi.stubGlobal('scheduler', undefined); // the phone's web view, before Chrome 129
+    try {
+      const result = await Promise.race([
+        rt.start('gold').then(() => rt.done('gold')),
+        new Promise((_, no) => later(() => no(new Error('Retrain waits on a timer')), 30_000)),
+      ]);
+      expect(result).toMatchObject({ outcome: 'found', kept: 'new' });
+      expect(timers).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   test('Stop: it ends at its next try and keeps the current champion, without a look at the held-out origins', async () => {
     await neuron();
     let gate = null;

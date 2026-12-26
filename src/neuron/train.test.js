@@ -137,6 +137,26 @@ describe('trainPass: fits what lacks one, from stored history only', () => {
     expect(steps).toEqual([]);
   });
 
+  // the daily run's page is hidden, its timers late: the turn between models is turn() (util.js), never a timer
+  test('the pass ends while timers never fire', async () => {
+    await neuron({ old: true });
+    const streams = await db.streams();
+    const later = globalThis.setTimeout; // this test's own limit
+    const timers = vi.fn();
+    vi.stubGlobal('setTimeout', timers); // fires nothing
+    vi.stubGlobal('scheduler', undefined); // the phone's web view, before Chrome 129
+    try {
+      const out = await Promise.race([
+        trainPass({ db, streams, sliceMs: 0 }), // a turn after every model
+        new Promise((_, no) => later(() => no(new Error('the training pass waits on a timer')), 10_000)),
+      ]);
+      expect(out).toMatchObject({ central: 4, stopped: false });
+      expect(timers).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   test('stopped (a poll began) between models: what was fit is kept, the next pass does the rest (resumable, no queue kept)', async () => {
     await neuron({ old: true });
     let n = 0;

@@ -131,6 +131,23 @@ describe('relays', () => {
     expect(told).toBe(true);
   });
 
+  test('an opening once told does not answer the next nextOpen(): that one waits for the next relay to open', async () => {
+    await boot();
+    await nostr.start({ sendOnly: true });
+    const u = relays.get(USER_RELAY);
+    const first = nostr.nextOpen();
+    u.open();
+    await first;
+    u.drop();
+    let told = false;
+    const second = nostr.nextOpen().then(() => { told = true; });
+    await new Promise((r) => setTimeout(r)); // whatever was already answered has been taken
+    expect(told).toBe(false);
+    u.open();
+    await second;
+    expect(told).toBe(true);
+  });
+
   test("central's relays (read only on the dev server) and the user's (written to); max_streams from central", async () => {
     await boot();
     expect(central.relayConfig).toHaveBeenCalledTimes(1);
@@ -343,6 +360,34 @@ describe('discover', () => {
     // a second discover checks only what it has not seen: the same answer
     expect((await nostr.discover()).map((s) => s.stream_name).sort()).toEqual(['ada', 'btc']);
   });
+  // the daily run's page is hidden, its timers late: between signature checks it takes turn() (util.js), never a timer
+  for (const [what, ask] of [
+    ['discover(), which checks every announcement', () => nostr.discover()],
+    ['discover({ limit }), which checks what it shows', () => nostr.discover({ limit: 45 })],
+  ]) {
+    test(`${what}, ends while timers never fire`, async () => {
+      const timers = vi.fn(); // fires nothing: the page's setTimeout and the one the flow was given
+      await boot({ extra: { setTimeout: timers } });
+      openAll();
+      await settle();
+      relays.get(CENTRAL_RELAY).stored.push(...Array.from({ length: 45 }, (_, i) => announce(`s${i}`, {}, clock - 1000 + i)));
+      const later = globalThis.setTimeout; // this test's own limit
+      vi.stubGlobal('setTimeout', timers);
+      vi.stubGlobal('scheduler', undefined); // the phone's web view, before Chrome 129
+      try {
+        const list = await Promise.race([
+          ask(), // more than a slice of checks, so it takes turns
+          new Promise((_, no) => later(() => no(new Error('the checks wait on a timer')), 30_000)),
+        ]);
+        expect(list).toHaveLength(45);
+        // no zero timer: an earlier test's flow may still be waiting for a relay, 200 ms at a time
+        expect(timers.mock.calls.filter(([, ms]) => !ms)).toEqual([]);
+      } finally {
+        vi.unstubAllGlobals();
+      }
+      await settle();
+    });
+  }
   describe('lazily: only what is asked is checked (a phone, 21,000 announcements)', () => {
         async function ready(extra = []) {
       await boot();
