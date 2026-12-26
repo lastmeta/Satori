@@ -8,16 +8,18 @@ export const appBar = () => !!globalThis.window?.satoriAppBar;
 
 export const toWallet = () => window.satoriGoPort.postMessage('bar:wallet');
 
-/** Says whether `bar` is drawn: at the page's first look, whichever it is, so every new page puts the app right by
- *  itself, then at each change. It is not drawn on the screens before Home, nor in a window as wide as a computer's,
- *  whose tabs are on top. */
+/** Says whether `bar` is drawn: at once, whichever it is, so every new page puts the app right by itself, then at
+ *  each change. It is not drawn on the screens before Home, nor in a window as wide as a computer's, whose tabs are on
+ *  top. */
 export function watchBar(bar) {
   if (!appBar()) return;
   let told;
-  new ResizeObserver(() => {
+  const look = () => {
     const on = bar.offsetHeight > 0;
     if (on === told) return;
     told = on;
     window.satoriGoPort.postMessage(on ? 'bar:on' : 'bar:off');
-  }).observe(bar);
+  };
+  new ResizeObserver(look).observe(bar);
+  look(); // said here: a browser need not call the observer for a box that is not drawn
 }

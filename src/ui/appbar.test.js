@@ -9,7 +9,7 @@ function inPage(window) {
   vi.stubGlobal('window', { ...window, ...(window.app ? { satoriGoPort: { postMessage: (t) => said.push(t) } } : {}) });
   vi.stubGlobal('ResizeObserver', class {
     constructor(told) { resized = told; }
-    observe() { resized(); }
+    observe() {} // no call here: for a box that is not drawn, the spec promises none
   });
   return said;
 }
