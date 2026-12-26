@@ -4,6 +4,12 @@ The history of what changed for agents and for people driving the page,
 newest first. The current reference is /llms.txt; read that first. An entry's
 "below" or "above" meant /llms.txt as it was then.
 
+## Changed 2026-12-26 (the bar in the Satori phone app)
+
+- In the Satori phone app the bottom bar has a fourth button, Wallet (`tab-app-wallet`): a press tells the phone app
+  (`bar:wallet`), which shows its own wallet, and changes nothing of the site. No `window.satori` call does it. A
+  browser and an older app show three buttons, as before.
+
 ## Changed 2026-12-24 (words that are refused, and a wallet already here)
 
 - `setup({ walletWords })` and `resetPassphrase` given 12 or 24 words with one no wallet uses throw a message naming

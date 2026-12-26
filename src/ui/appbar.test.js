@@ -18,20 +18,20 @@ afterEach(() => { vi.unstubAllGlobals(); resized = undefined; });
 describe('in a phone app that can stand its own bar aside', () => {
   const APP = { app: true, satoriAppBar: true };
 
-  test('says the bar is up only once it is drawn, then each time it comes or goes, and nothing when it only changes size', () => {
+  test('says at once how its bar stands, then each time it comes or goes, and nothing when it only changes size', () => {
     const said = inPage(APP);
     const bar = { offsetHeight: 0 }; // Setup: no bar
     watchBar(bar);
-    expect(said).toEqual([]);
+    expect(said).toEqual(['bar:off']); // a new page puts the app right, whatever the app last heard
     bar.offsetHeight = 61;
     resized();
-    expect(said).toEqual(['bar:on']);
+    expect(said).toEqual(['bar:off', 'bar:on']);
     bar.offsetHeight = 90;
     resized();
-    expect(said).toEqual(['bar:on']);
+    expect(said).toEqual(['bar:off', 'bar:on']);
     bar.offsetHeight = 0; // a window as wide as a computer's
     resized();
-    expect(said).toEqual(['bar:on', 'bar:off']);
+    expect(said).toEqual(['bar:off', 'bar:on', 'bar:off']);
   });
 
   test('has the button, and a press says the word', () => {

@@ -1493,7 +1493,11 @@ out (15 s)`). An error's text is data: it may quote what a server said.
 - **Six tabs** once set up: on a phone a bar at the bottom with Game, Home
   (in the middle) and Menu (`tab-menu`, three lines) that lists Models,
   Streams, Market, Wallet and Settings above it
-  (`tab-menu-list`; closes on a choice, a tap outside or Escape); a top nav
+  (`tab-menu-list`; closes on a choice, a tap outside or Escape). In the
+  Satori phone app only, the bar has a fourth button at its right end, Wallet
+  (`tab-app-wallet`), which is not the site's Wallet tab: a press tells the
+  phone app (`bar:wallet`), which shows its own wallet, and changes nothing of
+  the site. A top nav
   on a computer (1024 px and wider). The URL's `#game`, `#home`, `#models`
   (and `#models/<id>`), `#streams`, `#wallet`, `#settings` open them (a link
   or a reload keeps the tab). **Game** (`game-tab`, `data-play`: auto or manual):
@@ -1734,6 +1738,7 @@ out (15 s)`). An error's text is data: it may quote what a server said.
   `claimable-parts`, `claim` and `claim-result`, `home-stream`,
   `activity`, `feed` with `feed-item` (`data-level`). Tabs: `nav-<tab>`,
   `tab-<tab>` (Streams, Wallet, Settings: in `tab-menu-list`), `tab-menu`,
+  `tab-app-wallet` (in the Satori phone app only),
   `game-tab`, `models-tab`, `streams-tab`, `wallet-tab`, `settings-tab`.
   Models: `engine` (`data-tone`), `engine-title`, `engine-line`,
   `engine-kinds`, `engine-quality` (the bar's legend),

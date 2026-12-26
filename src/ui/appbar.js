@@ -8,11 +8,12 @@ export const appBar = () => !!globalThis.window?.satoriAppBar;
 
 export const toWallet = () => window.satoriGoPort.postMessage('bar:wallet');
 
-/** Says when `bar` is drawn and when it is not: it goes on the screens before Home, and in a window as wide as a
- *  computer's, whose tabs are on top. */
+/** Says whether `bar` is drawn: at the page's first look, whichever it is, so every new page puts the app right by
+ *  itself, then at each change. It is not drawn on the screens before Home, nor in a window as wide as a computer's,
+ *  whose tabs are on top. */
 export function watchBar(bar) {
   if (!appBar()) return;
-  let told = false;
+  let told;
   new ResizeObserver(() => {
     const on = bar.offsetHeight > 0;
     if (on === told) return;
