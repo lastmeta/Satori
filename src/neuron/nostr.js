@@ -328,6 +328,17 @@ export function createNostr({ db, key, aliasPubkey, central, defaults, makeRelay
     for (const e of targets) background(flushOutbox(e));
   }
 
+  let opening = null; // nextOpen(): the next relay's opening, while someone waits for it
+  /** Resolves when a relay next opens. */
+  const nextOpen = () => {
+    if (!opening) {
+      let resolve;
+      const promise = new Promise((r) => { resolve = r; });
+      opening = { promise, resolve };
+    }
+    return opening.promise;
+  };
+
   /**
    * A relay (re)connected: announce our `_pred` streams there (start.py:326-328), send what waits for it; the scan for
    * prediction streams, when none has worked in 6 h (the first open after a load starts it).
@@ -335,6 +346,8 @@ export function createNostr({ db, key, aliasPubkey, central, defaults, makeRelay
   function opened(url, relay) {
     const e = relays.get(url);
     if (e?.relay !== relay) return;
+    opening?.resolve();
+    opening = null;
     if (e.peer || sendOnly) return onChange(); // a direct link, or a send alone: nothing to announce, send or scan
     if (writes(e)) background(announce([e]));
     background(flushOutbox(e));
@@ -928,6 +941,7 @@ export function createNostr({ db, key, aliasPubkey, central, defaults, makeRelay
       relays = new Map();
     },
     reconcile,
+    nextOpen,
     /**
      * The catch-up pass (the device slept, so timers fired late or not at all): each relay whose reconnect is due
      * connects now, and the hourly pass runs once an hour has gone by since the last. → a promise when it did

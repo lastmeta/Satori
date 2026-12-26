@@ -118,6 +118,19 @@ beforeEach(() => { clock = 1_792_073_160; });
 const PREDICT = { predict: true }; // these subscriptions predict (a follow alone: its own test)
 
 describe('relays', () => {
+  // the daily run's send waits for the opening itself, never for a timer of its own (dailywallet.js sendOwn)
+  test('nextOpen() resolves as the next relay opens, in a flow that only sends too', async () => {
+    await boot();
+    await nostr.start({ sendOnly: true });
+    let told = false;
+    const opening = nostr.nextOpen().then(() => { told = true; });
+    await nostr.idle();
+    expect(told).toBe(false);
+    relays.get(USER_RELAY).open();
+    await opening;
+    expect(told).toBe(true);
+  });
+
   test("central's relays (read only on the dev server) and the user's (written to); max_streams from central", async () => {
     await boot();
     expect(central.relayConfig).toHaveBeenCalledTimes(1);

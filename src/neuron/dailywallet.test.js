@@ -373,9 +373,16 @@ describe("which way a wallet's run goes", () => {
 
 describe("a wallet's own streams to the relays, as runDaily() waits for them", () => {
   const LIST = [{ stream: 'bitcoin_pred' }, { stream: 'eth_pred' }];
-  /** The flow: a relay open from try `opens` on; `idle`: resolves when every send has its answer. */
-  const flow = ({ opens = 1, idle = async () => {} } = {}) => {
-    const f = { tries: 0, publishOwn: async (list) => (++f.tries >= opens ? list.length : 0), idle };
+  /** The flow, its relay not open until opens(); `idle`: resolves when every send has its answer. */
+  const flow = ({ open = false, idle = async () => {} } = {}) => {
+    const waiting = [];
+    const f = {
+      open, sent: 0, idle,
+      publishOwn: async (list) => (f.open ? (f.sent++, list.length) : 0),
+      nextOpen: () => new Promise((r) => waiting.push(r)),
+      opening: () => { for (const r of waiting.splice(0)) r(); }, // a relay opened, maybe not one we write to
+      opens: () => { f.open = true; f.opening(); },
+    };
     return f;
   };
   /** Its end, once: undefined while it waits. */
@@ -384,32 +391,61 @@ describe("a wallet's own streams to the relays, as runDaily() waits for them", (
     p.then(() => { w.end = 'sent'; }, (err) => { w.end = err.message; });
     return w;
   };
+  const now = () => vi.advanceTimersByTimeAsync(0); // what is ready runs; no time goes by
   beforeEach(() => { vi.useFakeTimers(); });
   afterEach(() => { vi.useRealTimers(); });
 
-  test('waits for a relay to open, then for the sends to be answered', async () => {
+  // a hidden page's timers come late (once a minute after a while), so the opening itself sends
+  test('sends as a relay opens, with no time gone by, then waits for the sends to be answered', async () => {
     let answer;
-    const nostr = flow({ opens: 3, idle: () => new Promise((r) => { answer = r; }) });
+    const nostr = flow({ idle: () => new Promise((r) => { answer = r; }) });
     const w = watched(sendOwn(nostr, LIST));
-    await vi.advanceTimersByTimeAsync(600);
-    expect([nostr.tries, w.end]).toEqual([3, undefined]); // sent on the third try, not answered yet
+    await now();
+    expect([nostr.sent, w.end]).toEqual([0, undefined]);
+    nostr.opens();
+    await now();
+    expect([nostr.sent, w.end]).toEqual([1, undefined]); // sent, not answered yet
     answer();
-    await vi.advanceTimersByTimeAsync(0);
+    await now();
     expect(w.end).toBe('sent');
-    expect(nostr.tries).toBe(3); // sent once
+    expect(nostr.sent).toBe(1); // once
+  });
+
+  test('a relay that opens while a try is under way is not missed', async () => {
+    const nostr = flow();
+    const publish = nostr.publishOwn;
+    let tries = 0;
+    nostr.publishOwn = async (list) => {
+      const n = await publish(list);
+      if (!tries++) nostr.opens();
+      return n;
+    };
+    const w = watched(sendOwn(nostr, LIST));
+    await now();
+    expect([nostr.sent, w.end]).toEqual([1, 'sent']);
   });
 
   test('no relay in 15 s: given up', async () => {
-    const w = watched(sendOwn(flow({ opens: Infinity }), LIST));
+    const w = watched(sendOwn(flow(), LIST));
     await vi.advanceTimersByTimeAsync(14_000);
     expect(w.end).toBe(undefined);
     await vi.advanceTimersByTimeAsync(2000);
     expect(w.end).toBe('no relay opened');
   });
 
+  test("the 15 s are the clock's: past them it gives up, its timer late", async () => {
+    const nostr = flow();
+    const w = watched(sendOwn(nostr, LIST));
+    await now();
+    vi.setSystemTime(Date.now() + 16_000); // the time has gone by, the timer not fired
+    nostr.opening(); // a relay we do not write to
+    await now();
+    expect(w.end).toBe('no relay opened');
+  });
+
   // idle() is also the open flow's intake: events still coming in from the relays
   test('a flow that never falls idle holds it no longer than a send has to answer', async () => {
-    const w = watched(sendOwn(flow({ idle: () => new Promise(() => {}) }), LIST));
+    const w = watched(sendOwn(flow({ open: true, idle: () => new Promise(() => {}) }), LIST));
     await vi.advanceTimersByTimeAsync(9000);
     expect(w.end).toBe(undefined);
     await vi.advanceTimersByTimeAsync(2000);
@@ -417,8 +453,8 @@ describe("a wallet's own streams to the relays, as runDaily() waits for them", (
   });
 
   test('nothing to send: nothing waited for', async () => {
-    const nostr = flow({ opens: Infinity });
+    const nostr = flow();
     await sendOwn(nostr, []);
-    expect(nostr.tries).toBe(0);
+    expect(nostr.sent).toBe(0);
   });
 });
