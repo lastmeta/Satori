@@ -248,6 +248,30 @@ describe('a wallet not open in the page', () => {
     expect(out).toEqual({ offchain: gone, game: gone });
     expect(chain.s.predicted).toEqual({});
   });
+
+  // a part started on the closed database fails and reads as the one above: only what it asks of it shows that it started
+  test('let go between two parts: the next one does not start', async () => {
+    const late = []; // what is asked of the database once it is closed
+    const watched = async (path) => {
+      const db = await open(path);
+      let shut = false;
+      const asked = (name, fn) => (...args) => {
+        if (shut) late.push(name);
+        return fn.apply(db, args);
+      };
+      return { ...Object.fromEntries(Object.entries(db).map(([k, v]) => [k, typeof v === 'function' ? asked(k, v) : v])),
+        close: async () => { await db.close(); shut = true; } };
+    };
+    const closed = closedWallets({ open: watched });
+    let game;
+    const running = closed.run(WALLETS[0], async (name, fn) => {
+      await fn().catch(() => {});
+      if (name === 'offchain') await closed.letGo(WALLETS[0].file);
+      else game = [...late];
+    }, SINCE);
+    await expect(running).rejects.toThrow('switched to or removed');
+    expect(game).toEqual([]);
+  });
 });
 
 describe('the open wallet', () => {

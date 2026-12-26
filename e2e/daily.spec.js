@@ -210,13 +210,15 @@ test("told of the daily run: the first prediction sent saves its time, and the r
   expect(errors).toEqual([]);
 });
 
-test("told of the daily run: a batch sent on the contract saves the time too", async ({ context, page }) => {
+test("told of the daily run: a batch sent on the contract saves the time too, a check that sent nothing does not", async ({ context, page }) => {
   test.setTimeout(240_000);
   await tellDaily(context);
   const { chain, stub, errors } = await standIns(context, page);
   expect(await openApp(page)).toBe('setup');
   await call(page, 'setup', { passphrase: PASS, walletWords: A.words });
   await polled(page); // no stream: nothing sent to the Service
+  expect((await call(page, 'predictBase')).sent).toBeFalsy(); // not staked: checked, nothing sent
+  await page.waitForTimeout(1000); // a time would be written by now
   expect(await record(page)).toBeUndefined();
   const alias = (await call(page, 'base')).alias.address.toLowerCase();
   Object.assign(chain.s.delegateOf, { [A.ethAddress.toLowerCase()]: alias });
