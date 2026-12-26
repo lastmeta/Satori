@@ -2,7 +2,7 @@
 // and the app's wallets: where the phone app runs the job.
 import { describe, expect, test } from 'vitest';
 import { dailySentence, dailyWhen, dailyRows } from './dailyrow.js';
-import { fmtWhen, timeOfDay } from './format.js';
+import { fmtWhen } from './format.js';
 
 const ONE = '0x1111111111111111111111111111111111111111';
 const TWO = '0x2222222222222222222222222222222222222222';
@@ -15,7 +15,7 @@ const lines = (d) => dailyRows(d, WALLETS)[0].lines;
 
 test('the sentence: the first prediction sets the time; then the time of day; off; nothing until read', () => {
   expect(dailySentence(status({ minute: null, time: null }))).toBe('Satori predicts once a day for every wallet here, with the app closed. Your first prediction sets the time.');
-  expect(dailySentence(status())).toBe(`Satori predicts once a day at about ${timeOfDay(545)} for every wallet here, with the app closed.`);
+  expect(dailySentence(status())).toBe('Satori predicts once a day at about 09:05 for every wallet here, with the app closed.');
   expect(dailySentence(status({ on: false }))).toBe("Off: Satori predicts only while it's open.");
   expect(dailySentence(null)).toBe('');
 });

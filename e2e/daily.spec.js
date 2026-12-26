@@ -222,7 +222,7 @@ test("Settings' row, where the app runs the job: the time the first prediction s
   // the first prediction sets the time, on the row at once
   stub.batch = batchAt(T0 + 3600);
   expect((await call(page, 'poll')).submit.successful).toBe(2);
-  await expect(text).toHaveText(/^Satori predicts once a day at about \d{1,2}[:.]\d\d/);
+  await expect(text).toHaveText(/^Satori predicts once a day at about \d\d:\d\d /);
 
   // the run at the next look at the clock: B's poll held, then its predictions refused
   const release = stub.hold('batch');

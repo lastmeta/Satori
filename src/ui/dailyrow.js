@@ -1,6 +1,6 @@
 // What Settings' row of the daily run says (src/ui/settings.js), where the phone app runs the job: `d` is the run's
 // status (src/neuron/daily.js status()), null until read.
-import { fmtWhen, timeOfDay } from './format.js';
+import { fmtWhen } from './format.js';
 import { shortHash } from '../util.js';
 
 /** What it does, and when: on from the start, at the time of day the first prediction saved. */
@@ -8,7 +8,7 @@ export function dailySentence(d) {
   if (!d) return '';
   if (!d.on) return "Off: Satori predicts only while it's open.";
   if (d.minute == null) return 'Satori predicts once a day for every wallet here, with the app closed. Your first prediction sets the time.';
-  return `Satori predicts once a day at about ${timeOfDay(d.minute)} for every wallet here, with the app closed.`;
+  return `Satori predicts once a day at about ${d.time} for every wallet here, with the app closed.`; // 24 h, as the last run's
 }
 
 /** When it ran, or that it is running now. */
