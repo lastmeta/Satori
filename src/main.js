@@ -478,7 +478,6 @@ async function startNeuron() {
   const signIn = firstPollAt(await db.get('next_poll_at'), nowS()) <= nowS() ? work.start('central') : null;
   signIn?.step('register');
   Object.assign(state, { screen: 'home', cached: null }); // live: the last visit's Home gives way
-  readDaily();
   fillSettings();
   keepStorage(); // after setup and on each load until the browser keeps it: the keys live in this storage
   // register, as Lite does, then the schedule: a new neuron or a due poll polls at once, a time still ahead is kept
@@ -1500,6 +1499,7 @@ async function boot() {
   wallets = await readWallets().catch(() => null); // IndexedDB can't say: the first wallet, as before any list
   dbPath = pathOf(activeOf(wallets));
   state.wallets = walletsView(wallets);
+  readDaily(); // here, not at the neuron's start: Setup says by it how Satori runs, before any database is open
   const fresh = await hasDatabase(dbPath).then((has) => !has, () => false); // OPFS can't say: the usual way
   dbOpening = openOpfsDb(dbPath, { onStep: (e) => { state.engine = e; } });
   dbOpening.catch(() => {}); // openWallet's own await reports it

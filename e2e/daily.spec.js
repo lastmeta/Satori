@@ -235,14 +235,16 @@ test("Settings' row, where the app runs the job: the time the first prediction s
   await expect(wallet(0)).toHaveText([/^Satori Service: sent \d+ predictions$/, 'Satori contract: not staked, so nothing to send']);
   await expect(wallet(1)).toHaveText([/^Satori Service: not sent: .+ · will try again$/, 'Satori contract: not staked, so nothing to send']);
 
-  // read again as a page starts
+  // read again as the neuron starts, before its register has answered and before any run of this page
+  const registered = stub.hold('register');
   await reload(page);
-  await expect(when).toHaveText(/^Last run /, { timeout: LOAD_TIMEOUT });
+  await expect(when).toHaveText(/^Last run /, { timeout: 10_000 }); // under the 30 s of the first look at the clock, which reads it too
   await expect(wallet(1).first()).toHaveText(/will try again$/);
 
-  // off: stopped, and nothing is said of trying again, nor of predicting while closed
+  // off, at once, register still unanswered: stopped, and nothing is said of trying again, nor of predicting while closed
   await row.locator('[data-test=daily-off]').click();
   await expect(row.locator('[data-test=daily-off]')).toHaveAttribute('aria-pressed', 'true');
+  registered();
   await expect(text).toHaveText("Off: Satori predicts only while it's open.");
   await expect(wallet(1).first()).toHaveText(/^Satori Service: not sent: (?!.*will try again)/);
   await expect(open).toHaveText("Satori works while it's open. Leave it open and it predicts on its own.");
@@ -257,6 +259,13 @@ test("Settings' row, where the app runs the job: the time the first prediction s
   await expect(names.first()).toHaveText('Spending');
   await call(page, 'removeWallet', 2, PASS);
   await expect(names).toHaveText(['Spending']);
+
+  // the next wallet's Setup says how Satori runs: the run off, as without it
+  await row.locator('[data-test=daily-off]').click();
+  await expect(row.locator('[data-test=daily-off]')).toHaveAttribute('aria-pressed', 'true');
+  expect(await reloading(page, () => call(page, 'addWallet'))).toBe('setup');
+  await expect(page.locator('[data-test=runs-while-open]').filter({ visible: true }))
+    .toHaveText("Satori works while it's open. Leave it open and it predicts on its own.");
   expect(errors).toEqual([]);
 });
 

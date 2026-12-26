@@ -24,7 +24,8 @@ closed; the page lets the file go before a switch, a removal or Setup's way to t
   ([llms.txt](../../public/llms.txt)). The open page runs a due day too: at its start and at every look at the clock.
 - Settings › This device › Daily predictions takes the Daily reminder's place ([push.md](push.md)): Off and On, the time
   of day, when it last ran or that it is running, and each wallet's last result (`src/ui/dailyrow.js`). No control
-  changes the time. It is read at the neuron's start, as a run begins and ends, and after the switch.
+  changes the time. It is read at the page's start (Setup's sentence on how Satori runs goes by it too), as a run
+  begins and ends, and after the switch.
 
 ## What follows from it
 
