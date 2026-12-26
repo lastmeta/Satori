@@ -32,7 +32,7 @@ export function createActions(app) {
     ADMIN_DONE, DEFAULTS, DEV_FEE_DONE, addWallet, adminAction, autoLock, backupOf, baseAction, connectTo, dayDetail,
     devFeeAction, exclusive, finishUpdate, go, keyring, lock, marketAction, nameWallet, nowS, orderWallets, playCalls, pollNow, setServicePaused,
     readPoolNow, readRewardNow, reconnect, recordOf, refreshAdmin, refreshBase, refreshDevFee, refreshNostr, refreshRoles,
-    refreshSafe, relinkWallet, reminderPlayer, removeNeeds, removeWallet, restoreKeys, retiredText, roleAction, safeAction, setAliasFor,
+    refreshSafe, relinkWallet, reminderPlayer, removeNeeds, removeWallet, restoreKeys, retiredText, roleAction, safeAction, setAliasFor, setDailyOn,
     session, setAsideDb, importAgain, setBaseSettings, setCentral, setPool, setReward, setSubscribed, setup, switchWallet, theSafe, unlock,
     walletOps, withWallet, leaveWorkerPool, deriveSubWallets, useSubWallet, resetPassphrase, checkNewWallet,
     openWalletHere,
@@ -868,6 +868,8 @@ export function createActions(app) {
         state.reminder = { ...state.reminder, busy: false };
       }
     },
+    /** The phone app's daily run (Settings › This device): on or off. */
+    setDaily: (on) => setDailyOn(on).catch((err) => console.warn('[satori] daily run', err)),
     /** Pause or resume predictions to the Satori Service (docs/design/central.md#pausing). */
     setServicePaused: (on) => setServicePaused(on).catch((err) => console.warn('[satori] pause', err)),
     /** The Game tab's switch: 'manual' (play by hand: the daily batch is not sent) or 'auto' (docs/design/base.md#played-by-hand). */

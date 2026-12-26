@@ -4,7 +4,8 @@
 // finished when the next day starts is lost to it. This file holds the rules and the order; what one wallet's run does
 // is `runWallet`.
 //
-//   const daily = createDaily({ store: { get, put }, wallets, runWallet, now })
+//   const daily = createDaily({ store: { get, put }, wallets, runWallet, now, onChange })
+//   onChange(): what status() says has changed: a run began or ended, the switch, the first prediction's time
 //   wallets() → [{ id, file, address, name }]
 //   runWallet(wallet, step, since) → false for a wallet never set up. `since` (unix s): when this run's day began; a
 //     wallet that sent since then has predicted for it. It calls step(name, fn) for each part ('offchain', 'game'):
@@ -74,7 +75,7 @@ const ofList = (entries, list) => list.flatMap((w) => {
 });
 const errorText = (err) => String(err?.message ?? err);
 
-export function createDaily({ store, wallets, runWallet, now = () => Date.now() / 1000 }) {
+export function createDaily({ store, wallets, runWallet, now = () => Date.now() / 1000, onChange = () => {} }) {
   const line = serial(); // the record's reads and writes, one at a time
   let running = null;
   const read = async () => ({ on: true, minute: null, ...(await store.get(DAILY)) });
@@ -84,6 +85,8 @@ export function createDaily({ store, wallets, runWallet, now = () => Date.now() 
     await store.put(DAILY, s);
     return s;
   });
+
+  const changed = (change) => update(change).then(onChange);
 
   async function walletRun(w, had, since) {
     const out = { ...had, id: w.id, address: w.address, name: w.name ?? null };
@@ -122,6 +125,7 @@ export function createDaily({ store, wallets, runWallet, now = () => Date.now() 
     const day = runDay(s.minute, t);
     const since = dayStart(s.minute, t);
     await update((u) => { if ((u.run?.day ?? '') < day) Object.assign(u, { run: { day, wallets: {} }, tries: 0, retryAt: 0 }); });
+    onChange(); // it has begun
     let stopped = false;
     for (const w of await wallets()) {
       const u = await read();
@@ -147,10 +151,10 @@ export function createDaily({ store, wallets, runWallet, now = () => Date.now() 
 
   return {
     /** A prediction was sent: the first one saves the time of day. */
-    predicted: () => update((s) => { s.minute ??= minuteOf(now()); }),
+    predicted: () => changed((s) => { s.minute ??= minuteOf(now()); }),
     /** The run, when it is due (the open page's own start, the phone app's job); a call during one returns it. */
-    run: () => (running ??= runNow().finally(() => { running = null; })),
-    setOn: (on) => update((s) => { s.on = !!on; }),
+    run: () => (running ??= runNow().finally(() => { running = null; onChange(); })),
+    setOn: (on) => changed((s) => { s.on = !!on; }),
     async status() {
       const s = await read();
       const mine = s.last && ofList(s.last.wallets, await wallets());

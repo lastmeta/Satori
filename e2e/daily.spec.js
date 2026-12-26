@@ -182,9 +182,83 @@ for (const [who, port] of [['a browser', false], ["today's phone app", true]]) {
     await expect(call(page, 'setDaily', false)).rejects.toThrow('Only the Satori phone app');
     expect(Object.keys(await record(page)).sort()).toEqual(['minute', 'on']); // as seeded: nothing run
     expect([stub.polls.length, stub.registered.length]).toEqual([before[0], before[1] + 1]);
+    // Settings keeps today's: the Daily reminder, and no row of the run
+    await page.evaluate(() => { location.hash = '#settings'; });
+    await expect(page.locator('[data-test=reminder]')).toBeVisible();
+    await expect(page.locator('[data-test=daily]')).toHaveCount(0);
+    await expect(page.locator('#settings-device [data-test=runs-while-open]')).toHaveText(port
+      ? "Satori works while it's open. Leave it open and it predicts on its own."
+      : "Satori works while it's open. Leave it open, or install it, and it predicts on its own.");
     expect(errors).toEqual([]);
   });
 }
+
+/** The phone app's web view with the build that runs the job: both of its words. */
+const phoneApp = (context) => context.addInitScript(() => { window.satoriGoPort = { postMessage() {} }; window.satoriGoDaily = true; });
+
+test("Settings' row, where the app runs the job: the time the first prediction sets, a run under way, what it did by wallet, off", async ({ context, page }) => {
+  test.setTimeout(240_000);
+  const { stub, errors } = await standIns(context, page);
+  await twoWallets(page, stub);
+  await call(page, 'nameWallet', 'Main');
+  await phoneApp(context);
+  await reload(page);
+  await polled(page);
+  await page.evaluate(() => { location.hash = '#settings'; });
+  const row = page.locator('[data-test=daily]');
+  const text = row.locator('[data-test=daily-text]');
+  const when = row.locator('[data-test=daily-when]');
+  const names = row.locator('[data-test=daily-wallets] b');
+  const wallet = (i) => row.locator('[data-test=daily-wallets] li').nth(i).locator('span');
+  const open = page.locator('#settings-device [data-test=runs-while-open]');
+
+  // on from the start, no time yet; the reminder's row gave way
+  await expect(text).toHaveText('Satori predicts once a day for every wallet here, with the app closed. Your first prediction sets the time.');
+  await expect(when).toHaveText('Not run yet');
+  await expect(row.locator('[data-test=daily-on]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('[data-test=reminder]')).toHaveCount(0);
+  await expect(open).toHaveText("Satori predicts on its own while it's open, and once a day with the app closed.");
+
+  // the first prediction sets the time, on the row at once
+  stub.batch = batchAt(T0 + 3600);
+  expect((await call(page, 'poll')).submit.successful).toBe(2);
+  await expect(text).toHaveText(/^Satori predicts once a day at about \d{1,2}[:.]\d\d/);
+
+  // the run at the next look at the clock: B's poll held, then its predictions refused
+  const release = stub.hold('batch');
+  stub.fail = [400];
+  await lookAtClock(page);
+  await expect(when).toHaveText('Running now…', { timeout: LOAD_TIMEOUT });
+  release();
+  await expect(when).toHaveText(/^Last run \w{3} \d/, { timeout: LOAD_TIMEOUT });
+  await expect(names).toHaveText(['Main', `${B.ethAddress.slice(0, 6)}…${B.ethAddress.slice(-4)}`]);
+  await expect(wallet(0)).toHaveText([/^Satori Service: sent \d+ predictions$/, 'Satori contract: not staked, so nothing to send']);
+  await expect(wallet(1)).toHaveText([/^Satori Service: not sent: .+ · will try again$/, 'Satori contract: not staked, so nothing to send']);
+
+  // read again as a page starts
+  await reload(page);
+  await expect(when).toHaveText(/^Last run /, { timeout: LOAD_TIMEOUT });
+  await expect(wallet(1).first()).toHaveText(/will try again$/);
+
+  // off: stopped, and nothing is said of trying again, nor of predicting while closed
+  await row.locator('[data-test=daily-off]').click();
+  await expect(row.locator('[data-test=daily-off]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(text).toHaveText("Off: Satori predicts only while it's open.");
+  await expect(wallet(1).first()).toHaveText(/^Satori Service: not sent: (?!.*will try again)/);
+  await expect(open).toHaveText("Satori works while it's open. Leave it open and it predicts on its own.");
+  expect((await record(page)).on).toBe(false);
+  expect(await call(page, 'runDaily')).toEqual({ ran: false, why: 'off' });
+  await row.locator('[data-test=daily-on]').click();
+  await expect(row.locator('[data-test=daily-on]')).toHaveAttribute('aria-pressed', 'true');
+  expect((await record(page)).on).toBe(true);
+
+  // the names are the list's now: renamed, and one removed
+  await call(page, 'nameWallet', 'Spending');
+  await expect(names.first()).toHaveText('Spending');
+  await call(page, 'removeWallet', 2, PASS);
+  await expect(names).toHaveText(['Spending']);
+  expect(errors).toEqual([]);
+});
 
 test("told of the daily run: the first prediction sent saves its time, and the run predicts for the wallet not open", async ({ context, page }) => {
   test.setTimeout(240_000);

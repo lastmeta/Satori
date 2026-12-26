@@ -120,7 +120,7 @@ function setup(a) {
       <p class="muted">Your <strong>wallet</strong> holds your funds: here, encrypted with your passphrase, or in
         ${here('your own wallet app (MetaMask or another)', "this phone's wallet")}, connected. The app signs its own
         work with a key it keeps for itself, so it runs on its own.</p>
-      <p class="muted" data-test="runs-while-open">${runsText()}</p>
+      <p class="muted" data-test="runs-while-open">${runsText}</p>
       ${Date.now() < EVRMORE_LAST ? html`<p data-test="evrmore-note">Held SATORI on Evrmore? Import that wallet by Dec 31,
         your time, to claim it on Base. After Dec 31, SATORI on a wallet not imported can never be claimed on Base. Once your
         wallet is imported, there is no deadline to claim. That is what the video means by “no deadline”.

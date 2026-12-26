@@ -341,3 +341,40 @@ describe('after a failure, and when next', () => {
     expect((await daily.run()).ran).toBe(true);
   });
 });
+
+// Settings' row shows the run as it is now: it is told when to read it again (main.js)
+describe('it says when what it shows has changed', () => {
+  /** The status at each telling. */
+  const told = (o) => {
+    const env = setup(o);
+    const seen = [];
+    let kept = o?.minute === null ? {} : { minute: 9 * 60 };
+    env.daily = createDaily({
+      store: { get: async () => structuredClone(kept), put: async (_, v) => { kept = structuredClone(v); } },
+      wallets: async () => WALLETS, now: () => env.t.now,
+      runWallet: async (w, step) => { await step('offchain', () => env.fns.offchain(w)); },
+      onChange: () => { seen.push(env.daily.status()); },
+    });
+    env.seen = () => Promise.all(seen.splice(0));
+    return env;
+  };
+
+  test('as a run begins, running, and as it ends, with what it did', async () => {
+    const env = told();
+    let during;
+    env.fns.offchain = async (w) => { during ??= await env.seen(); return SENT; };
+    await env.daily.run();
+    expect(during.at(-1)).toMatchObject({ running: true, last: null });
+    expect((await env.seen()).at(-1)).toMatchObject({ running: false, last: { wallets: [{ id: 1 }, { id: 2 }] } });
+  });
+
+  test('after the switch, and when the first prediction saves the time', async () => {
+    const env = told({ minute: null });
+    await env.daily.predicted();
+    expect((await env.seen()).at(-1)).toMatchObject({ time: '09:00' });
+    await env.daily.setOn(false);
+    expect((await env.seen()).at(-1)).toMatchObject({ on: false });
+    await env.daily.setOn(true);
+    expect((await env.seen()).at(-1)).toMatchObject({ on: true });
+  });
+});

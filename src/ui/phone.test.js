@@ -60,6 +60,20 @@ describe.each(Object.entries(WALLETS))('%s', (_, [connected, keysFrom, keeps]) =
   });
 });
 
+// The job (src/neuron/daily.js) predicts with the app closed: "works while it's open" is not the whole truth there.
+// Switched off, it is again; unread yet (Setup), it is on, as from the start.
+test("Settings' and Setup's how Satori runs, where the phone app runs the daily job", () => {
+  vi.stubGlobal('window', { satoriGoPort: {}, satoriGoDaily: true });
+  const RUNS = "Satori predicts on its own while it's open, and once a day with the app closed.";
+  state.daily = null;
+  expect(runsText()).toBe(RUNS);
+  state.daily = { on: true };
+  expect(runsText()).toBe(RUNS);
+  state.daily = { on: false };
+  expect(runsText()).toBe("Satori works while it's open. Leave it open and it predicts on its own.");
+  state.daily = null;
+});
+
 // src/keys/atrest.js: its two failures are said as the page is loaded
 test("the keys that will not open, or their key that could not be read: the phone app's words there", async () => {
   const load = async () => {

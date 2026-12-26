@@ -192,6 +192,7 @@ export const state = reactive({
   nextStepDismissed: readTime(NEXT_STEP_KEY), // Home's next-step card put away (Not now), s
   phone: false, // a phone (a coarse pointer, or a small screen): Home's hero says "Keep Satori open · " while it works
   storage: null, // { persisted, usage, quota }
+  daily: null, // the phone app's daily run (src/neuron/daily.js status()), read where that app runs it: Settings' row
   reminder: { supported: false, on: false, minute: null, note: '', busy: false, error: '', once: null }, // the daily reminder (src/pwa/push.js); once: the Game's Remind me (unix s)
   version: '', // browser-<package version>+<git short sha> (main.js; Settings › This device)
   theme: themeOf(), // Settings → Appearance: 'system' | 'light' | 'dark', this device's (src/ui/theme.js)

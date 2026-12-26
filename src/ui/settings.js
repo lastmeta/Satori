@@ -5,7 +5,8 @@
 // Home's action card scrolls to, opening Advanced when the section is in it.
 import { html } from '@arrow-js/core';
 import { state, keysFromPhone, otherWallets } from './state.js';
-import { here } from './phone.js';
+import { here, runsDaily } from './phone.js';
+import { dailySentence, dailyWhen, dailyRows } from './dailyrow.js';
 import { backupPanel, form, idRow, passError, servicePause } from './parts.js';
 import { MIN_PASSPHRASE } from '../keys/index.js';
 import { storageText, relayText, BLOCKED_NOTE, shortHash, timeOfDay } from './format.js';
@@ -20,7 +21,9 @@ export const RESET_ROUTE = '#settings/reset';
 
 /** How Satori runs (docs/intent/ui.md: say it plainly), on Setup and in Settings › This device. */
 const RUNS_WHILE_OPEN = "Satori works while it's open. Leave it open, or install it, and it predicts on its own.";
-export const runsText = () => here(RUNS_WHILE_OPEN, "Satori works while it's open. Leave it open and it predicts on its own.");
+export const runsText = () => (runsDaily() && state.daily?.on !== false
+  ? "Satori predicts on its own while it's open, and once a day with the app closed." // the phone app's daily run
+  : here(RUNS_WHILE_OPEN, "Satori works while it's open. Leave it open and it predicts on its own."));
 
 /**
  * Install Satori (Chromium's prompt), or this browser's way to add it (iOS, Safari on a Mac, Firefox on Android:
@@ -309,7 +312,7 @@ function device(a) {
     <p class="${() => (state.storage?.persisted ? 'small muted' : 'small')}" data-test="storage">${() => storageText(state.storage)}</p>
     ${install(a)}
     <p class="small" data-test="runs-while-open">${runsText}</p>
-    ${reminder(a)}
+    ${runsDaily() ? dailyRow(a) : reminder(a)}
     <p class="muted small" data-test="version">Version ${() => state.version}</p>
     <div class="actions" hidden="${() => !state.app.update}"><button class="primary" data-test="update-settings" @click="${a.update}">Update ready, reload</button></div>
   </section>`;
@@ -366,6 +369,21 @@ function help() {
 }
 
 /** The daily reminder (docs/design/push.md): a push once a day, when today's predictions aren't in. */
+/** The daily run (src/neuron/daily.js), in the Daily reminder's place where the phone app runs it: it wakes Satori itself. */
+function dailyRow(a) {
+  const d = () => state.daily;
+  const rows = () => dailyRows(d(), state.wallets.wallets);
+  return html`
+  <div class="reminder daily" data-test="daily">
+    <div class="side-row"><p><b>Daily predictions</b></p>
+      <div class="segmented" role="group" aria-label="Daily predictions">${[[false, 'Off'], [true, 'On']].map(([on, word]) => html`<button class="small-btn" data-test="${`daily-${word.toLowerCase()}`}" aria-pressed="${() => String(d()?.on === on)}" disabled="${() => !d()}" @click="${() => a.setDaily(on)}">${word}</button>`)}</div></div>
+    <p class="muted small" data-test="daily-text">${() => dailySentence(d())}</p>
+    <p class="small" role="status" data-test="daily-when">${() => dailyWhen(d())}</p>
+    <div class="vpanel" data-open="${() => String(rows().length > 0)}"><div class="vinner"><ul class="daily-wallets" data-test="daily-wallets">${() => rows().map((w) => html`
+      <li><b class="small">${w.name}</b>${w.lines.map((line) => html`<span class="muted small">${line}</span>`)}</li>`.key(`${w.id}:${w.name}:${w.lines.join('|')}`))}</ul></div></div>
+  </div>`;
+}
+
 function reminder(a) {
   const r = () => state.reminder;
   return html`

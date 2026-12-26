@@ -112,11 +112,16 @@ const keyring = createKeyring({ session, projectId: DEFAULTS.walletConnect });
 const closedWallets = createClosedWallets({ has: hasDatabase, open: openOpfsDb, restKey, version: VERSION, defaults: DEFAULTS,
   ws: import.meta.env.DEV });
 const daily = createDaily({
+  onChange: readDaily,
   store: { get: appGet, put: appPut },
   // no list yet: the one wallet, its address unknown until its keys are read
   wallets: async () => (await readWallets())?.wallets ?? [{ ...activeOf(null), address: state.wallet || undefined }],
   runWallet: walletRunner({ closed: closedWallets, page: () => ({ path: dbPath, screen: state.screen, db, poller, pollNow, base }) }),
 });
+/** The daily run as it is now, for Settings' row (src/ui/settings.js). */
+function readDaily() {
+  if (runsDaily()) daily.status().then((s) => { state.daily = s; }).catch((err) => console.warn('[satori] daily run: reading it', err));
+}
 /** The daily run, if it is due. */
 function runDue() {
   if (runsDaily()) daily.run().catch((err) => console.error('[satori] daily run', err));
@@ -473,6 +478,7 @@ async function startNeuron() {
   const signIn = firstPollAt(await db.get('next_poll_at'), nowS()) <= nowS() ? work.start('central') : null;
   signIn?.step('register');
   Object.assign(state, { screen: 'home', cached: null }); // live: the last visit's Home gives way
+  readDaily();
   fillSettings();
   keepStorage(); // after setup and on each load until the browser keeps it: the keys live in this storage
   // register, as Lite does, then the schedule: a new neuron or a due poll polls at once, a time still ahead is kept
@@ -1254,6 +1260,7 @@ const actions = createActions({
   refreshSafe, relinkWallet, reminderPlayer, removeNeeds, removeWallet, restoreKeys, retiredText, roleAction, safeAction, session,
   setAsideDb, importAgain, setBaseSettings, setCentral, setAliasFor, setPool, setReward, setSubscribed, setup, switchWallet, theSafe,
   unlock, walletOps, withWallet, leaveWorkerPool, deriveSubWallets, useSubWallet, resetPassphrase, checkNewWallet, openWalletHere,
+  setDailyOn: daily.setOn, // Settings' switch: at once, not the door's wait for the neuron (this page shows it, so it runs it)
   get afterUnlock() { return afterUnlock; },
   set afterUnlock(v) { afterUnlock = v; },
   get base() { return base; },
