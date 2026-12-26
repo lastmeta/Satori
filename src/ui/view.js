@@ -1,5 +1,5 @@
 // The shell: the header, the tabs (Game · Home · Satori Service · Satori Contract · Streams · Models · Market · Wallet · Settings: on a phone a bar of Game, Home
-// and Menu holding the rest; on a computer a top nav; hash routes #game … #settings, #models/<id>), and the screens before Home: Setup, "Unlock to finish the update",
+// and Menu holding the rest, with Wallet after them in the Satori phone app (appbar.js); on a computer a top nav; hash routes #game … #settings, #models/<id>), and the screens before Home: Setup, "Unlock to finish the update",
 // "open in another tab", "could not start", "the database can't be opened". ArrowJS. Every screen and tab is built once and shown or hidden, so
 // typing is never lost to a re-render. Secrets typed into forms are read on submit, not kept in state.
 import { html, watch } from '@arrow-js/core';
@@ -24,6 +24,7 @@ import { serviceTab, contractTab } from './pages.js';
 import { EXPLAIN_URL } from './how.js';
 import { SERVICE_STAKE } from '../central/index.js';
 import { watchSecrets } from './secretshown.js';
+import { appBar, toWallet, watchBar } from './appbar.js';
 
 export { state };
 export { CATALOG_SHOWN } from './streams.js';
@@ -97,6 +98,8 @@ const tabMenu = (a) => html`<div class="tabmenu">
     <button class="menu-btn" data-test="tab-menu" aria-haspopup="menu" aria-expanded="${() => String(!!state.menuOpen)}" data-current="${() => MENU.includes(state.tab)}" @click="${() => { state.menuOpen = !state.menuOpen; }}">${MENU_ICON()}<span>Menu</span></button>
     <div class="menu-list" role="menu" data-test="tab-menu-list" hidden="${() => !state.menuOpen}">${MENU.map((t) => menuLink(a, t))}</div>
   </div>`;
+/** The Satori phone app's way back to its wallet, at the bar's right end, where that app's own bar has its Satori button. */
+const appButton = () => html`<button class="bar-btn" type="button" data-test="tab-app-wallet" @click="${toWallet}">${ICON.wallet()}<span>Wallet</span></button>`;
 
 /**
  * Setup's line for an Evrmore holder, till Dec 31 has ended everywhere (12:00 UTC on 01-01-2027): the last day a key gets in
@@ -330,12 +333,13 @@ export function render(root, a) {
       ${settingsTab(a)}
     </div>
   </main>
-  <nav class="tabbar" aria-label="Sections" hidden="${running}">${BAR.map((t) => barLink(a, t))}${tabMenu(a)}</nav>`(root);
+  <nav class="tabbar" aria-label="Sections" hidden="${running}">${BAR.map((t) => barLink(a, t))}${tabMenu(a)}${appBar() ? appButton() : ''}</nav>`(root);
   // the menu closes on a tap outside it, or Escape
   addEventListener('click', (e) => { if (state.menuOpen && !e.target.closest?.('.tabmenu')) state.menuOpen = false; });
   addEventListener('keydown', (e) => { if (e.key === 'Escape') state.menuOpen = false; });
   watchModelWidth(root);
   watchSecrets(root);
+  watchBar(root.querySelector('.tabbar'));
   // the Game's screen gives Share's line its room as it eases open and shut, so its buttons stay above the bar
   const said = root.querySelector('.said');
   new ResizeObserver(() => root.style.setProperty('--said', `${said.offsetHeight}px`)).observe(said);

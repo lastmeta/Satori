@@ -118,7 +118,7 @@ code.block { display: block; margin-top: 8px; padding: 8px 10px; background: var
 .topnav a[aria-current="page"] { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
 .tabbar {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 10;
-  display: grid; grid-template-columns: repeat(3, 1fr); /* Game, Home, Menu: Home in the middle */
+  display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); /* Game, Home, Menu; in the Satori phone app, Wallet too */
   background: var(--card); border-top: 1px solid var(--line);
   padding: 4px max(4px, env(safe-area-inset-right, 0px)) env(safe-area-inset-bottom, 0px) max(4px, env(safe-area-inset-left, 0px));
 }
@@ -218,8 +218,8 @@ body[data-tab="game"] #app { padding-bottom: calc(4px + var(--bar) + env(safe-ar
 @media (prefers-reduced-motion: reduce) { .gsubmit { transition: none; } }
 @media (min-width: 1024px) { .game { height: calc(100dvh - 68px - 32px); } body[data-tab="game"] #app { padding-bottom: 32px; } }
 .tabmenu { position: relative; display: grid; }
-.menu-btn { min-height: 56px; padding: 0; border: 0; border-radius: 0; background: none; color: var(--muted); display: grid; justify-items: center; align-content: center; gap: 2px; font-size: 0.72rem; width: 100%; }
-.menu-btn svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.menu-btn, .bar-btn { min-height: 56px; padding: 0; border: 0; border-radius: 0; background: none; color: var(--muted); display: grid; justify-items: center; align-content: center; gap: 2px; font-size: 0.72rem; width: 100%; }
+.menu-btn svg, .bar-btn svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .menu-btn[data-current="true"], .menu-btn[aria-expanded="true"] { color: var(--accent); }
 .menu-btn[data-current="true"] { font-weight: 600; }
 .menu-list { position: absolute; right: 0; bottom: calc(100% + 8px); min-width: 180px; display: grid; padding: 6px;
