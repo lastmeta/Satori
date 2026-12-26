@@ -1,8 +1,8 @@
-// The daily run, for the Satori phone app (the owner, 2026-12-26): every wallet of this app's list predicts once a day. The
-// first prediction saves the time of day. A run's day begins at that time and lasts to that time the next day, whatever
-// the calendar says: its run is due from its start until finished (Android may start it hours late), and one not
-// finished when the next day starts is lost to it. This file holds the rules and the order; what one wallet's run does
-// is `runWallet`.
+// The daily run, for the Satori phone app (the owner, 2026-12-26): every wallet of this app's list predicts once a day.
+// The first prediction saves the time of day. A run's day begins at that time and lasts to that time the next day,
+// whatever the calendar says: its run is due from its start until finished (Android may start it hours late), and one
+// not finished when the next day starts is lost to it. This file holds the rules and the order; what one wallet's run
+// does is `runWallet`.
 //
 //   const daily = createDaily({ store: { get, put }, wallets, runWallet, now, onChange })
 //   onChange(): what status() says has changed: a run began or ended, the switch, the first prediction's time
