@@ -128,7 +128,7 @@ const reload = async (page) => { await page.reload(); return loaded(page); };
 /** Every look at the clock the app takes (main.js tick), now. */
 const lookAtClock = (page) => page.evaluate(() => { document.dispatchEvent(new Event('resume')); });
 const ranToday = (page) => expect.poll(async () => (await record(page))?.day ?? null, { timeout: LOAD_TIMEOUT }).not.toBeNull();
-const addressesOf = (page) => call(page, 'wallets').then((w) => w.wallets.map((x) => x.id));
+const idsOf = (page) => call(page, 'wallets').then((w) => w.wallets.map((x) => x.id));
 
 /** The stubs: the Satori Service and the contract (neither wallet staked). */
 async function standIns(context, page) {
@@ -232,24 +232,29 @@ test("told of the daily run: a batch sent on the contract saves the time too", a
   expect(errors).toEqual([]);
 });
 
-test("a wallet removed while the run holds its file: let go, removed, and the day's run ends without it", async ({ context, page }) => {
-  test.setTimeout(240_000);
-  const { stub, errors } = await standIns(context, page);
-  const release = await heldAtB(context, page, stub);
+const onTheWalletTab = async (page) => { // the question first: the wallet's file read for its kind
   await page.evaluate(() => { location.hash = '#wallet'; });
   const rows = page.locator('[data-test=wallet-row]');
   await rows.nth(1).locator('[data-test=wallet-remove]').click();
   const pass = page.locator('[data-test=wallet-remove-pass]');
-  await expect(pass).toBeVisible({ timeout: 30_000 }); // its file read for its kind
+  await expect(pass).toBeVisible({ timeout: 30_000 });
   await pass.fill(PASS);
   await page.locator('[data-test=wallet-remove-yes]').click();
   await expect(rows).toHaveCount(1, { timeout: 30_000 });
-  release();
-  await ranToday(page);
-  expect((await record(page)).last).toMatchObject({ left: 0, wallets: [{ id: 1 }] });
-  expect(await addressesOf(page)).toEqual([1]);
-  expect(errors).toEqual([]);
-});
+};
+for (const [how, remove] of [['on the Wallet tab', onTheWalletTab], ["by an agent's call, no question first", (page) => call(page, 'removeWallet', 2, PASS)]]) {
+  test(`a wallet removed while the run holds its file, ${how}: let go, removed, and the day's run ends without it`, async ({ context, page }) => {
+    test.setTimeout(240_000);
+    const { stub, errors } = await standIns(context, page);
+    const release = await heldAtB(context, page, stub);
+    await remove(page);
+    release();
+    await ranToday(page);
+    expect((await record(page)).last).toMatchObject({ left: 0, wallets: [{ id: 1 }] });
+    expect(await idsOf(page)).toEqual([1]);
+    expect(errors).toEqual([]);
+  });
+}
 
 test('a switch to the wallet the run holds, from the page and from Setup: it opens', async ({ context, page }) => {
   test.setTimeout(240_000);
