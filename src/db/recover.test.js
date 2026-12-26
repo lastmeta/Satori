@@ -75,6 +75,18 @@ describe('setAsideWal', () => {
     await expect(setAsideWal(dir, 'n', 'unreplayed', { now, wait, tries: 5 })).rejects.toThrow(/locked/);
     expect([...dir.files.keys()]).toEqual(['n.wal']);
   });
+  // a hidden page's timers come a minute apart after a while, and the daily run opens files in one
+  test('gives up by the clock when its waits come late', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      const dir = fakeDir({ 'n.wal': 1 }, 99);
+      const late = vi.fn(async () => { vi.setSystemTime(Date.now() + 60_000); });
+      await expect(setAsideWal(dir, 'n', 'unreplayed', { now, wait: late })).rejects.toThrow(/locked/);
+      expect(late).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
 
 describe('setAsideDatabase: a database file that will not open, set aside to start again (never deleted)', () => {

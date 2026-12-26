@@ -39,6 +39,7 @@ const CAP_VOTE = 7; // the hub's capability bit for voting (SatoriHub.sol:144)
  * not charged.
  */
 export const HOOK_GAS = 500_000n;
+const SETTLE_MAX_MS = 15_000; // settled()'s reads and waits together: by the clock too, as a hidden page's timers come late
 /** The contracts behind upgradeable proxies (SatoriUUPS), as config names. */
 export const UPGRADEABLE = ['rewards', 'engine', 'hub', 'voting', 'registry', 'games', 'merkle'];
 
@@ -317,8 +318,10 @@ export function createChain({ config, transport, pollingInterval = 1000, settle 
 
   /** The RPC is load-balanced and lags a block or two: re-read until `check` holds, then trust the receipt. */
   async function settled(check) {
+    const end = Date.now() + SETTLE_MAX_MS;
     for (let i = 0; i < settle.tries; i++) {
       try { if (await check()) return true; } catch { /* a lagging or failing read: try again */ }
+      if (Date.now() >= end) break;
       if (i < settle.tries - 1) await new Promise((r) => setTimeout(r, settle.ms));
     }
     return false;

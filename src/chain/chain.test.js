@@ -366,6 +366,26 @@ describe('claims and sends (the wallet)', () => {
     expect(await lagging(2).alreadyMinted(wallet.evmAddress, receipt.blockNumber)).toBe(5n * E18);
     expect(await lagging(Infinity).alreadyMinted(wallet.evmAddress, receipt.blockNumber)).toBe(5n * E18);
   });
+  // a hidden page's timers come a minute apart after a while, and the daily run sends its batch in one
+  test('a lagging node is read again for 15 s by the clock, however late the waits come', async () => {
+    let asked = 0;
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      const transport = custom({ request: async (q) => {
+        if (q.method === 'eth_call' && q.params[1] !== 'latest') {
+          asked++;
+          vi.setSystemTime(Date.now() + 20_000);
+          throw Object.assign(new Error('header not found'), { code: -32000 });
+        }
+        return rpc.request(q);
+      } }, { retryCount: 0 });
+      const c = createChain({ config: DEFAULTS, transport, pollingInterval: 1, settle: { tries: 5, ms: 1 } });
+      expect(await c.alreadyMinted(wallet.evmAddress, 100n)).toBe(0n);
+      expect(asked).toBe(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
   test('claimAirdrop', async () => {
     s.airdrop[V] = 7n * E18;
     await chain.claimAirdrop(wallet);

@@ -32,15 +32,18 @@ export async function settleWal({ walBytes, checkpoint, setAside }) {
   return null;
 }
 
+const MOVE_MAX_MS = 15_000; // and no longer than this by the clock: a hidden page's timers come late (the daily run's)
+
 /** A file renamed in an OPFS directory, tried `tries` times 100 ms apart while an ended worker still holds it. */
 async function moveWhenFree(dir, from, to, { tries = 50, wait = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
   const handle = await dir.getFileHandle(from);
+  const end = Date.now() + MOVE_MAX_MS;
   for (let i = 1; ; i++) {
     try {
       await handle.move(to);
       return to;
     } catch (err) {
-      if (i >= tries) throw err;
+      if (i >= tries || Date.now() >= end) throw err;
       await wait(100);
     }
   }
