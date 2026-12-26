@@ -348,19 +348,29 @@ test('a switch to the wallet the run holds, from the page and from Setup: it ope
   // back to A, then a third wallet's Setup, where B's words are given: B opens in the same page, without a reload
   expect(await reloading(page, () => call(page, 'switchWallet', 1))).toBe('home');
   await polled(page);
-  await page.evaluate(async () => { // B's run of the day again, held: Setup's start runs it
+  const forgetTheDay = () => page.evaluate(async () => { // none run yet, and no failed run's wait
     const { appGet, appPut } = await import('/src/wallets.js');
     const { day, run, last, ...rest } = await appGet('daily');
     await appPut('daily', rest);
   });
+  await forgetTheDay(); // B's run of the day again, held: Setup's start runs it
   release = stub.hold('batch');
   const polls = stub.polls.length;
   expect(await reloading(page, () => call(page, 'addWallet'))).toBe('setup');
   await expect.poll(() => stub.polls.length, { timeout: LOAD_TIMEOUT }).toBe(polls + 1);
   await page.getByRole('button', { name: 'Import', exact: true }).click();
   await page.locator('[data-test=import-wallet]').fill(B.words);
-  await page.getByRole('button', { name: 'Continue' }).click();
-  await page.locator('[data-test=already-reset]').filter({ visible: true }).click();
+  await page.getByRole('button', { name: 'Continue' }).click(); // its check reads B's file: the run is let go of it
+  const reset = page.locator('[data-test=already-reset]').filter({ visible: true });
+  await expect(reset).toBeVisible({ timeout: LOAD_TIMEOUT });
+  // that run ends, and another, asked by the door, holds B's file again: only the open's own letting go frees it
+  release();
+  await expect.poll(async () => (await call(page, 'status')).daily.running, { timeout: LOAD_TIMEOUT }).toBe(false);
+  await forgetTheDay();
+  release = stub.hold('batch');
+  await page.evaluate(() => { window.ran = window.satori.runDaily(); });
+  await expect.poll(() => stub.polls.length, { timeout: LOAD_TIMEOUT }).toBe(polls + 2);
+  await reset.click();
   await expect(page.locator('[data-test=reset-panel]')).toHaveAttribute('data-open', 'true', { timeout: LOAD_TIMEOUT });
   expect((await call(page, 'status')).wallet).toBe(B.ethAddress);
   release();
@@ -448,6 +458,23 @@ test("window.satori's door: the run on Setup, a failed one's wait, a second page
 
   expect(await call(page, 'setDaily', false)).toMatchObject({ on: false, due: false, next: null });
   expect(await call(page, 'runDaily')).toEqual({ ran: false, why: 'off' });
+  expect(errors).toEqual([]);
+});
+
+// one wallet has no list: what says whose the last run is, where the page knows no address
+test('one wallet and no list: a second page, which reads no keys, still reports its last run', async ({ context, page }) => {
+  test.setTimeout(240_000);
+  const { errors } = await standIns(context, page);
+  expect(await openApp(page)).toBe('setup');
+  await call(page, 'setup', { passphrase: PASS, walletWords: A.words });
+  await polled(page);
+  await tellDaily(context);
+  await seed(page, 10);
+  await reload(page);
+  await ranToday(page);
+  const other = await context.newPage(); // the first page holds the neuron
+  await other.goto('/');
+  expect((await call(other, 'status')).daily.last).toMatchObject({ left: 0, wallets: [{ id: 1, address: A.ethAddress }] });
   expect(errors).toEqual([]);
 });
 
