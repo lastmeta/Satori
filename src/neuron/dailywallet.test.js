@@ -1,0 +1,254 @@
+// One wallet's part of the daily run (src/neuron/dailywallet.js): two wallets' own database files, a stand-in for the
+// Satori Service, the fake Satori contract and stand-in relays. Nothing leaves the machine.
+import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { custom } from 'viem';
+import { memoryConn } from '../../test/memory-db.js';
+import { fakeSatori, E18 } from '../../test/fake-satori.js';
+import { openDb } from '../db/index.js';
+import { createSession } from '../session.js';
+import { connectedRecord } from '../keys/index.js';
+import { CentralError } from '../central/index.js';
+import { createClosedWallets, runOpenWallet } from './dailywallet.js';
+import { SERVICE_PAUSED } from './index.js';
+
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 }); // DuckDB's wasm starts in the first test
+
+const ROUND = 20741;
+const T = ROUND * 86400 + 3600; // the fake chain's clock
+const SINCE = T - 60; // when this run's day began
+const address = (n) => `0x${String(n).repeat(40)}`;
+const WALLETS = [1, 2].map((n) => ({ id: n, file: `satori-${n}.duckdb`, address: address(n) }));
+
+let clock;
+let service;
+let chain;
+let relayed;
+let opened;
+const now = () => clock;
+const paths = (p) => join(dir, p.slice('opfs://'.length));
+/**
+ * The wallets' files: one DuckDB instance, a database attached to it for each (node's DuckDB keeps a real file locked
+ * after its connection closes), kept until the next test. `opened`: the files open now.
+ */
+let conn;
+let files;
+const nameOf = (p) => `w${p.replace(/\D/g, '')}`;
+const open = async (p) => {
+  if (!files.has(p)) await conn.query(`ATTACH ':memory:' AS ${nameOf(p)}`);
+  files.add(p);
+  await conn.query(`USE ${nameOf(p)}`);
+  const db = await openDb(conn, async () => void await conn.query('USE memory'));
+  opened.push(p);
+  return { ...db, close: async () => { await db.close(); opened.splice(opened.indexOf(p), 1); } };
+};
+const has = async (p) => files.has(p);
+const use = async (w, fn) => {
+  const db = await open(`opfs://${w.file}`);
+  try { return await fn(db); } finally { await db.close(); }
+};
+
+/** The Satori Service: one stream; `down`: its poll fails. */
+function fakeService() {
+  const s = { down: false, registered: [], sent: [] };
+  s.make = ({ alias }) => ({
+    url: 'https://service.example',
+    register: async () => { s.registered.push(alias.evmAddress); return {}; },
+    observations: async () => {
+      if (s.down) throw new CentralError(0, 'unreachable');
+      return [{ stream_uuid: 'u-btc', stream: { uuid: 'u-btc', name: 'bitcoin' }, value: '100', observed_at: String(T - 100) }];
+    },
+    history: async () => { throw new CentralError(404, 'Not Found'); },
+    submitPredictions: async (items) => { s.sent.push({ by: alias.evmAddress, items }); return { total_submitted: items.length, successful: items.length }; },
+    relays: async () => [],
+    baseConfig: async () => { throw new CentralError(404, 'Not Found'); },
+    merkleProof: async () => { throw new CentralError(404, 'no reward drop has been published yet'); },
+  });
+  return s;
+}
+const engine = ({ fresh }) => ({ forecasts: new Map(fresh.map((u) => [u, { model: 'test', t1: 101, t2: 102, phi: 0, weight: 1 }])), specs: new Map() });
+/** A relay that opens as it connects and takes everything. */
+const makeRelay = (url, hooks) => {
+  const r = { url, state: 'closed', sub: (id) => relayed.subs.push(id), unsub() {}, close() { r.state = 'closed'; },
+    connect() { r.state = 'open'; queueMicrotask(() => hooks.onOpen(r)); },
+    publish: async (event) => { relayed.events.push(event); return { ok: true }; },
+    fetch: async () => [] };
+  return r;
+};
+const closedWallets = (o = {}) => createClosedWallets({ has, open, restKey: async () => null, version: 'test', now, engine, makeRelay,
+  central: service.make, transport: chain.rpc.transport,
+  defaults: { central: 'https://service.example', relays: ['wss://relay.example'], centralWrite: false, wss: {} }, ...o });
+/** A wallet's run, its parts' answers as daily.js keeps them: → { offchain, game }, or false. */
+async function run(closed, w, since = SINCE) {
+  const out = {};
+  const r = await closed.run(w, async (name, fn) => { out[name] = await fn(); return out[name]; }, since);
+  return r === false ? false : out;
+}
+/** The wallet's alias, and its wallet staked with it (with gas), on the fake chain. */
+async function aliasOf(w) {
+  return use(w, async (db) => {
+    const s = createSession({ db, restKey: async () => null });
+    await s.load();
+    return s.contractAlias.evmAddress.toLowerCase();
+  });
+}
+async function stake(w, { gas = 10n ** 17n } = {}) {
+  const alias = await aliasOf(w);
+  chain.s.delegateOf[w.address] = alias;
+  chain.s.balance[w.address] = 100n * E18;
+  chain.rpc.eth[alias] = gas;
+  return alias;
+}
+
+beforeEach(async () => {
+  clock = T;
+  service = fakeService();
+  chain = fakeSatori({ round: ROUND, hour: 9 });
+  relayed = { events: [], subs: [] };
+  opened = [];
+  files = new Set();
+  conn = await memoryConn();
+  for (const w of WALLETS) {
+    await use(w, async (db) => {
+      const record = await connectedRecord({ address: w.address, rdns: 'io.metamask', name: 'MetaMask', signLink: async () => '0x51' });
+      await createSession({ db, restKey: async () => null }).save(record);
+    });
+  }
+});
+
+describe('a wallet not open in the page', () => {
+  test("each in turn from its own file: predicts to the Service, sends its batch when staked, publishes both, and is closed", async () => {
+    const alias = await stake(WALLETS[0]);
+    const closed = closedWallets();
+    expect(await run(closed, WALLETS[0])).toEqual({ offchain: { state: 'sent', count: 1 }, game: { state: 'sent', count: 1 } });
+    expect(opened).toEqual([]);
+    expect(await run(closed, WALLETS[1])).toEqual({ offchain: { state: 'sent', count: 1 }, game: { state: 'unstaked' } });
+    expect(opened).toEqual([]);
+    expect(service.sent).toHaveLength(2);
+    expect(new Set(service.sent.map((x) => x.by)).size).toBe(2); // each by its own alias
+    expect(new Set(service.registered).size).toBe(2);
+    expect(Object.keys(chain.s.predicted)).toEqual([`${alias}:${ROUND}`]);
+    const announced = relayed.events.filter((e) => e.kind === 34600).map((e) => e.tags.find((t) => t[0] === 'd')[1]);
+    expect(announced.sort()).toEqual(['bitcoin_pred', 'bitcoin_pred', 'satori-contract-1_pred']);
+    expect(relayed.subs).toEqual([]); // a send alone: nothing followed or asked for
+    for (const w of WALLETS) {
+      await use(w, async (db) => {
+        expect((await db.activity(0)).map((r) => r.kind)).toEqual(expect.arrayContaining(['central']));
+        expect(await db.get('next_poll_at')).toBe(T + 11 * 3600);
+      });
+    }
+  });
+
+  test('never set up: no file is made, and a file with no keys is left alone', async () => {
+    const made = vi.fn(open);
+    const closed = closedWallets({ open: made });
+    expect(await run(closed, { id: 3, file: 'satori-3.duckdb' })).toBe(false);
+    expect(made).not.toHaveBeenCalled();
+    await use({ file: 'satori-3.duckdb' }, async () => {});
+    expect(await run(closed, { id: 3, file: 'satori-3.duckdb' })).toBe(false);
+    expect(opened).toEqual([]);
+  });
+
+  test("what it already sent since the day's time came is counted, not predicted again", async () => {
+    await stake(WALLETS[0]);
+    const closed = closedWallets();
+    await run(closed, WALLETS[0]);
+    service.sent.length = 0;
+    const calls = Object.keys(chain.s.predicted).length;
+    clock = T + 600;
+    expect(await run(closed, WALLETS[0])).toEqual({ offchain: { state: 'sent', count: 1 }, game: { state: 'sent', count: 1 } });
+    expect(service.sent).toEqual([]);
+    expect(Object.keys(chain.s.predicted)).toHaveLength(calls);
+  });
+
+  test('paused, or the game by hand: said, and nothing sent for that part', async () => {
+    await stake(WALLETS[0]);
+    await stake(WALLETS[1]);
+    await use(WALLETS[0], (db) => db.set(SERVICE_PAUSED, true));
+    await use(WALLETS[1], (db) => db.set('base_play', 'manual'));
+    const closed = closedWallets();
+    expect(await run(closed, WALLETS[0])).toEqual({ offchain: { state: 'not', why: 'paused' }, game: { state: 'sent', count: 1 } });
+    expect(await run(closed, WALLETS[1])).toEqual({ offchain: { state: 'sent', count: 1 }, game: { state: 'manual' } });
+    expect(service.sent).toHaveLength(1);
+    expect(Object.keys(chain.s.predicted)).toHaveLength(1);
+  });
+
+  test('the Service down is tried again; no gas is said and is not', async () => {
+    await stake(WALLETS[0], { gas: 0n });
+    service.down = true;
+    // a node's answer to a send the alias can't pay for (the fake chain takes any)
+    const broke = custom({ request: async (call) => {
+      if (/^eth_sendRawTransaction|^eth_sendTransaction/.test(call.method)) throw new Error('insufficient funds for gas * price + value');
+      return chain.rpc.request(call);
+    } }, { retryCount: 0 });
+    const r = await run(closedWallets({ transport: broke }), WALLETS[0]);
+    expect(r.offchain).toEqual({ state: 'not', why: 'Satori Service 0: unreachable', retry: true });
+    expect(r.game).toEqual({ state: 'not', why: 'no gas' });
+  });
+
+  test("an earlier version's wallet, its public key not in clear, says it needs one Unlock", async () => {
+    await use(WALLETS[0], async (db) => {
+      const keys = await db.get('keys');
+      await db.set('keys', { ...keys, wallet: { kind: 'sealed', yaml: 'x', pubkey: null } });
+    });
+    const r = await run(closedWallets(), WALLETS[0]);
+    expect(r).toEqual({ offchain: { state: 'not', why: 'Unlock it once' }, game: { state: 'not', why: 'Unlock it once' } });
+    expect(service.sent).toEqual([]);
+  });
+
+  test('let go for a switch or a removal: its database is closed at once, and not opened again until done', async () => {
+    const closed = closedWallets();
+    let release;
+    const out = {};
+    const running = closed.run(WALLETS[0], async (name, fn) => {
+      if (name === 'offchain') await new Promise((r) => { release = r; });
+      out[name] = await fn().catch((err) => ({ state: 'not', why: err.message }));
+    }, SINCE);
+    await expect.poll(() => !!release).toBe(true);
+    const done = await closed.letGo(WALLETS[0].file);
+    expect(opened).toEqual([]);
+    release();
+    await running;
+    await expect(run(closed, WALLETS[0])).rejects.toThrow('switched to or removed');
+    done();
+    expect(await run(closed, WALLETS[0])).toMatchObject({ offchain: { state: 'sent' } });
+  });
+});
+
+describe('the open wallet', () => {
+  const app = ({ sent = [], play = 'auto', result = { poll: {}, submit: { successful: 4 } } } = {}) => {
+    const calls = [];
+    return { calls, now, pollNow: async () => { calls.push('poll'); return result; },
+      poller: { idle: async () => { calls.push('idle'); } },
+      base: { play: async () => play, predict: async () => { calls.push('predict'); return { sent: { games: [1, 2], hash: '0x1' } }; } },
+      db: { get: async () => undefined, sentBetween: async (from) => { calls.push(`sent since ${from}`); return sent; } } };
+  };
+  const answers = async (parts) => {
+    const out = {};
+    await runOpenWallet(async (name, fn) => { out[name] = await fn(); }, SINCE, parts);
+    return out;
+  };
+
+  test('a poll on its way ends first, then what it sent counts; else one poll now', async () => {
+    const a = app({ sent: [1, 2, 3] });
+    expect(await answers(a)).toEqual({ offchain: { state: 'sent', count: 3 }, game: { state: 'sent', count: 2 } });
+    expect(a.calls).toEqual(['idle', `sent since ${SINCE}`, 'predict']);
+    const b = app();
+    expect((await answers(b)).offchain).toEqual({ state: 'sent', count: 4 });
+    expect(b.calls).toEqual(['idle', `sent since ${SINCE}`, 'poll', 'predict']);
+  });
+
+  test("a batch sent before this day and mined only now is the earlier day's: the day's is then sent", async () => {
+    const a = app();
+    const waiting = { base_pending_batch: { hash: '0x2', hashes: ['0x1', '0x2'], sentAt: SINCE - 100 } };
+    a.db.get = async (k) => waiting[k];
+    const sends = [{ sent: { games: [1], hash: '0x1' } }, { sent: { games: [1, 2, 3], hash: '0x3' } }];
+    a.base.predict = async () => sends.shift();
+    expect((await answers(a)).game).toEqual({ state: 'sent', count: 3 });
+  });
+
+  test('by hand: the batch is not checked', async () => {
+    const a = app({ play: 'manual' });
+    expect((await answers(a)).game).toEqual({ state: 'manual' });
+    expect(a.calls).not.toContain('predict');
+  });
+});

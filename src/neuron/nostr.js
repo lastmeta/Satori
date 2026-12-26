@@ -24,6 +24,7 @@ import {
 } from '../nostr/satori.js';
 import { createMarket, listingOf, amountOf, priceOf } from './market.js';
 import { AHEAD_S } from '../db/index.js';
+import { UP, DOWN } from '../chain/index.js';
 import { explainForecast as engineForecast } from '../engine/index.js';
 import { createWork } from './work.js';
 import { createOutbox } from './outbox.js';
@@ -69,12 +70,29 @@ const parseRaw = (raw) => {
  * @param {object} [o.alias] our signer (the market's vouchers, binding, settle, close, withdraw); o.walletAddress the
  * seller's payee; o.wallet() the wallet while unlocked (a Buy); o.chain() the channel client (src/neuron/base.js channels())
  */
+/**
+ * The app's own streams for publishOwn (docs/design/nostr.md#our-other-streams). A poll's Satori Service predictions
+ * (db.streams(), made since `since`), each as `<stream>_pred`: its forecast, 24 h ahead.
+ */
+export const networkStreams = (streams, since) => streams
+  .filter((s) => s.made_at != null && s.made_at >= since - 1 && Number.isFinite(s.t2))
+  .map((s) => ({ stream: `${s.name}_pred`, name: `Predictions for ${s.name}`, value: s.t2, at: s.made_at, source: s.name,
+    description: `This app's forecast of the Satori Service stream ${s.name}, 24 hours ahead, as sent to the Satori Service.`,
+    tags: ['satori-network'] }));
+
+/** The Satori contract's: each game's call (1 up, -1 down) as `satori-contract-<stream id>_pred`. */
+export const contractCalls = (games, at) => (games ?? []).filter((g) => g.direction === UP || g.direction === DOWN)
+  .map((g) => ({ stream: `satori-contract-${g.streamId}_pred`, name: `Satori contract calls for stream ${g.streamId}`,
+    value: g.direction === UP ? 1 : -1, at, source: `satori-contract-${g.streamId}`, cadence: 86_400, tags: ['satori-contract'],
+    description: `This app's daily call on the Satori contract's stream ${g.streamId}: 1 up, -1 down.` }));
+
 export function createNostr({ db, key, aliasPubkey, central, defaults, makeRelay = createRelay, direct = null, alias = null, walletAddress = null,
   wallet = () => null, chain = async () => { throw new Error('No Base chain.'); },
   forecast = engineForecast, now = () => Date.now() / 1000, https = globalThis.location?.protocol === 'https:', ws = true,
   onChange = () => {}, onPublished = () => {}, onError = () => {}, onRecords = () => {}, setInterval: si = setInterval,
   clearInterval: ci = clearInterval, setTimeout: st = setTimeout, clearTimeout: ct = clearTimeout, openWaitMs = 10_000, work: progress = createWork() }) {
   let maxStreams = MAX_STREAMS;
+  let sendOnly = false; // start({ sendOnly }): our own streams out, nothing followed or asked for
   let userRelays = defaults.relays;
   let centralWrite = defaults.centralWrite;
   let centralUrls = [];
@@ -317,7 +335,7 @@ export function createNostr({ db, key, aliasPubkey, central, defaults, makeRelay
   function opened(url, relay) {
     const e = relays.get(url);
     if (e?.relay !== relay) return;
-    if (e.peer) return onChange(); // a direct link: nothing to announce, send or scan
+    if (e.peer || sendOnly) return onChange(); // a direct link, or a send alone: nothing to announce, send or scan
     if (writes(e)) background(announce([e]));
     background(flushOutbox(e));
     background(relayList());
@@ -375,9 +393,11 @@ export function createNostr({ db, key, aliasPubkey, central, defaults, makeRelay
   async function connectNew(added) {
     const list = await filters();
     for (const e of added) {
-      follow(e, list);
-      e.relay.sub(MARKET_ID, [{ kinds: [KIND.SUBSCRIPTION, KIND.PAYMENT], '#p': [key.pubkey] }]);
-      if (PeerSocket) e.relay.sub(DIRECT_ID, direct.filters());
+      if (!sendOnly) {
+        follow(e, list);
+        e.relay.sub(MARKET_ID, [{ kinds: [KIND.SUBSCRIPTION, KIND.PAYMENT], '#p': [key.pubkey] }]);
+        if (PeerSocket) e.relay.sub(DIRECT_ID, direct.filters());
+      }
       e.relay.connect();
     }
   }
@@ -404,6 +424,7 @@ export function createNostr({ db, key, aliasPubkey, central, defaults, makeRelay
     for (const e of relays.values()) if (!e.peer && e.relay?.state === 'closed' && !added.includes(e)) e.relay.connect();
     await connectNew(added);
     onChange();
+    if (sendOnly) return;
     background(directPass()); // the publishers that take direct links, and the links
     scanDue(); // not awaited: it waits for relays still connecting, and the pass need not
     await Promise.all([background(relayList()), background(prune()), background(market.pass())]);
@@ -872,8 +893,9 @@ export function createNostr({ db, key, aliasPubkey, central, defaults, makeRelay
 
   return {
     /** Central's max_streams once (start.py:236-246), the relay settings, then a reconcile and the hourly timer. */
-    async start() {
+    async start({ sendOnly: only = false } = {}) {
       ended = false;
+      sendOnly = only;
       await watch.load(); // the watched streams are followed from the first REQ
       const last = await db.get('nostr_watch_scan');
       if (last && last.at <= now()) { // one stamped ahead of this clock would hold the next scan off until then
@@ -890,7 +912,7 @@ export function createNostr({ db, key, aliasPubkey, central, defaults, makeRelay
       centralWrite = (await db.get('nostr_central_write')) ?? defaults.centralWrite;
       await reconcile();
       // hourly, unless the catch-up pass ran it within the hour (a minute's slack for the timer)
-      if (timer === null) {
+      if (timer === null && !sendOnly) {
         timer = si(() => void (now() - lastReconcile >= RECONCILE_S - 60 ? reconcile() : Promise.resolve())
           .catch((err) => console.error('[satori] reconcile', err)), RECONCILE_S * 1000);
       }

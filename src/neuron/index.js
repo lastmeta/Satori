@@ -3,7 +3,7 @@
 //   poll ─▶ store (insert or ignore) ─▶ history ─▶ forecast each stream whose latest observation has no
 //   prediction yet (a new row, or one an interrupted cycle stored) ─▶ send everything pending
 // The forecasts: each target's own bvar spec, evolved after each poll (docs/design/engine.md).
-import { normalizeObservation, predictionItem } from '../central/index.js';
+import { normalizeObservation, predictionItem, OFFCHAIN, ONCHAIN } from '../central/index.js';
 import { runModelsAsync } from '../engine/evolve.js';
 import { createSchedule } from './schedule.js';
 import { backfillHistory } from './history.js';
@@ -54,6 +54,22 @@ export async function register({ central, wallet, link = null, nostrPubkey, alia
   } catch (err) {
     return { at, ok: false, error: errorText(err) };
   }
+}
+
+/**
+ * Register a wallet's aliases (`session`, src/session.js): one alias for both jobs, one register; else the Satori
+ * Service's alias registers for off-chain scoring and the Satori contract's for on-chain, each with its link
+ * (`onchain`: the second's result; docs/design/wallets.md#an-alias-for-each-job).
+ */
+export async function registerSession(central, session) {
+  const { walletPublic, nostr, record } = session;
+  const at = { central, wallet: walletPublic.evmAddress, nostrPubkey: nostr.pubkey };
+  const off = { alias: session.serviceAlias, link: (session.offchain ?? record).link };
+  const on = { alias: session.contractAlias, link: (session.onchain ?? record).link };
+  const one = off.alias.pubkey === on.alias.pubkey;
+  const r = await register({ ...at, ...off, scoring: one ? undefined : OFFCHAIN });
+  if (!one) r.onchain = await register({ ...at, ...on, scoring: ONCHAIN });
+  return r;
 }
 
 /** Lite's batch item, rebuilt from the stored prediction: the same bytes as when it was made. */

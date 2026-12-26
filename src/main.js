@@ -18,18 +18,18 @@ import { subWallets, MORE } from './keys/hd.js';
 import { requestAddress, derivedKeys, signText } from './keys/connect.js';
 import { openRelay, RELAYS } from './keys/relay.js';
 import { DEFAULTS as CHAIN } from './chain/config.js';
-import { same, UP, DOWN } from './chain/index.js';
+import { same } from './chain/index.js';
 import { directionToDisplay, orientationFor } from './chain/streamOrientation.js';
 import { createAutoLock } from './keys/autolock.js';
-import { createCentral, OFFCHAIN, ONCHAIN } from './central/index.js';
-import { cycle, register, createPoller, centralStatus as statusOf, claimTab, firstPollAt, SERVICE_PAUSED } from './neuron/index.js';
+import { createCentral } from './central/index.js';
+import { cycle, registerSession, createPoller, centralStatus as statusOf, claimTab, firstPollAt, SERVICE_PAUSED } from './neuron/index.js';
 import { catchUpAll } from './neuron/schedule.js';
 import { modelsOf, modelDetail, DESTS } from './neuron/models.js';
 import { createTrainer } from './neuron/train.js';
 import { createRetrain } from './neuron/retrain.js';
 import { box as modelBox, modelHref } from './ui/models.js';
 import { backfillHistory } from './neuron/history.js';
-import { createNostr } from './neuron/nostr.js';
+import { createNostr, networkStreams, contractCalls } from './neuron/nostr.js';
 import { createDirect } from './neuron/direct.js';
 import { callResult, dayOf, dayRange, networkMark } from './neuron/day.js';
 import { createBase, checkSend } from './neuron/base.js';
@@ -292,19 +292,9 @@ async function connect() {
   return central;
 }
 
-/**
- * Register, as Lite does on every start; the result is shown, never thrown. One alias for both jobs: one register.
- * Otherwise the Satori Service's alias registers for off-chain scoring and the Satori contract's for on-chain, each with
- * its link (`onchain`: the second's result; docs/design/wallets.md#an-alias-for-each-job).
- */
+/** Register, as Lite does on every start (neuron/index.js registerSession); the result is shown, never thrown. */
 async function registerWith(c) {
-  const { walletPublic, nostr, record } = session;
-  const at = { central: c, wallet: walletPublic.evmAddress, nostrPubkey: nostr.pubkey };
-  const off = { alias: session.serviceAlias, link: (session.offchain ?? record).link };
-  const on = { alias: session.contractAlias, link: (session.onchain ?? record).link };
-  const one = off.alias.pubkey === on.alias.pubkey;
-  const r = await register({ ...at, ...off, scoring: one ? undefined : OFFCHAIN });
-  if (!one) r.onchain = await register({ ...at, ...on, scoring: ONCHAIN });
+  const r = await registerSession(c, session);
   if (c !== central) return; // the URL changed meanwhile
   registration = r;
   console[r.ok && !r.walletMismatch ? 'info' : 'warn']('[satori] central register', c.url, r);
@@ -341,31 +331,18 @@ async function runCycle(report) {
   return r;
 }
 
-/**
- * Every stream this app produces goes to the relays (CLAUDE.md, docs/design/nostr.md#our-other-streams): a poll's
- * Satori Service predictions, each as `<stream>_pred` (its forecast, 24 h ahead).
- */
+/** Every stream this app produces goes to the relays (CLAUDE.md): a poll's Satori Service predictions. */
 async function publishNetwork(since) {
   try {
-    const list = (await db.streams()).filter((s) => s.made_at != null && s.made_at >= since - 1 && Number.isFinite(s.t2))
-      .map((s) => ({ stream: `${s.name}_pred`, name: `Predictions for ${s.name}`, value: s.t2, at: s.made_at, source: s.name,
-        description: `This app's forecast of the Satori Service stream ${s.name}, 24 hours ahead, as sent to the Satori Service.`,
-        tags: ['satori-network'] }));
-    await nostr?.publishOwn(list);
+    await nostr?.publishOwn(networkStreams(await db.streams(), since));
   } catch (err) {
     console.warn('[satori] publishing the Satori Service predictions to the relays', err);
   }
 }
 
-/**
- * The Satori contract's predictions to the relays too: each game's call (1 up, -1 down) as
- * `satori-contract-<stream id>_pred`, whether the app's batch or the game played by hand.
- */
+/** The Satori contract's predictions to the relays too, whether the app's batch or the game played by hand. */
 function publishContract(games, at) {
-  const list = (games ?? []).filter((g) => g.direction === UP || g.direction === DOWN).map((g) => ({
-    stream: `satori-contract-${g.streamId}_pred`, name: `Satori contract calls for stream ${g.streamId}`, value: g.direction === UP ? 1 : -1,
-    at, source: `satori-contract-${g.streamId}`, cadence: 86_400, tags: ['satori-contract'],
-    description: `This app's daily call on the Satori contract's stream ${g.streamId}: 1 up, -1 down.` }));
+  const list = contractCalls(games, at);
   if (list.length) nostr?.publishOwn(list).catch((err) => console.warn('[satori] publishing the contract calls to the relays', err));
 }
 
