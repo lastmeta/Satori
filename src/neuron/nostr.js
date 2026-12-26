@@ -56,21 +56,6 @@ const parseRaw = (raw) => {
 };
 
 /**
- * @param {object} o
- * @param {object} o.db the app's db
- * @param {{secret: string, pubkey: string}} o.key the Nostr key
- * (onPublished(relays): a `_pred` the relays took; onError(err): an intake that failed: both for Home's activity log)
- * @param {string} o.aliasPubkey the alias's compressed pubkey (the announcement's alias_pubkey)
- * @param {() => object} o.central the current central client (relays(), relayConfig())
- * @param {{relays: string[], centralWrite: boolean, wss?: Record<string, string>}} o.defaults Settings before the user
- * changes them, and `wss`: a ws:// relay → the wss:// address of the same relay, its stand-in where ws:// can't open (src/config.js)
- * @param {object} [o.work] what the neuron is doing (src/neuron/work.js): discover and subscribe say their steps
- * @param {boolean} [o.ws] whether the page's CSP allows ws:// (the dev server's does; a build's does not: csp.js)
- * @param {() => void} [o.onRecords] a watched stream's observation kept: the track records changed (records())
- * @param {object} [o.alias] our signer (the market's vouchers, binding, settle, close, withdraw); o.walletAddress the
- * seller's payee; o.wallet() the wallet while unlocked (a Buy); o.chain() the channel client (src/neuron/base.js channels())
- */
-/**
  * The app's own streams for publishOwn (docs/design/nostr.md#our-other-streams). A poll's Satori Service predictions
  * (db.streams(), made since `since`), each as `<stream>_pred`: its forecast, 24 h ahead.
  */
@@ -86,6 +71,21 @@ export const contractCalls = (games, at) => (games ?? []).filter((g) => g.direct
     value: g.direction === UP ? 1 : -1, at, source: `satori-contract-${g.streamId}`, cadence: 86_400, tags: ['satori-contract'],
     description: `This app's daily call on the Satori contract's stream ${g.streamId}: 1 up, -1 down.` }));
 
+/**
+ * @param {object} o
+ * @param {object} o.db the app's db
+ * @param {{secret: string, pubkey: string}} o.key the Nostr key
+ * (onPublished(relays): a `_pred` the relays took; onError(err): an intake that failed: both for Home's activity log)
+ * @param {string} o.aliasPubkey the alias's compressed pubkey (the announcement's alias_pubkey)
+ * @param {() => object} o.central the current central client (relays(), relayConfig())
+ * @param {{relays: string[], centralWrite: boolean, wss?: Record<string, string>}} o.defaults Settings before the user
+ * changes them, and `wss`: a ws:// relay → the wss:// address of the same relay, its stand-in where ws:// can't open (src/config.js)
+ * @param {object} [o.work] what the neuron is doing (src/neuron/work.js): discover and subscribe say their steps
+ * @param {boolean} [o.ws] whether the page's CSP allows ws:// (the dev server's does; a build's does not: csp.js)
+ * @param {() => void} [o.onRecords] a watched stream's observation kept: the track records changed (records())
+ * @param {object} [o.alias] our signer (the market's vouchers, binding, settle, close, withdraw); o.walletAddress the
+ * seller's payee; o.wallet() the wallet while unlocked (a Buy); o.chain() the channel client (src/neuron/base.js channels())
+ */
 export function createNostr({ db, key, aliasPubkey, central, defaults, makeRelay = createRelay, direct = null, alias = null, walletAddress = null,
   wallet = () => null, chain = async () => { throw new Error('No Base chain.'); },
   forecast = engineForecast, now = () => Date.now() / 1000, https = globalThis.location?.protocol === 'https:', ws = true,

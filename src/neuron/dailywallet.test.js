@@ -195,6 +195,22 @@ describe('a wallet not open in the page', () => {
     expect(service.sent).toEqual([]);
   });
 
+  test("the run's relays are closed after it", async () => {
+    const made = [];
+    const closed = closedWallets({ makeRelay: (...a) => { const r = makeRelay(...a); made.push(r); return r; } });
+    await run(closed, WALLETS[0]);
+    expect(made.map((r) => r.state)).toEqual(['closed']);
+  });
+
+  test("a relay that fails never fails the wallet's run", async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const closed = closedWallets({ makeRelay: () => { throw new Error('a relay that cannot be made'); } });
+    expect(await run(closed, WALLETS[0])).toEqual({ offchain: { state: 'sent', count: 1 }, game: { state: 'unstaked' } });
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('relays'), expect.any(Error));
+    expect(opened).toEqual([]);
+    warn.mockRestore();
+  });
+
   test('let go for a switch or a removal: its database is closed at once, and not opened again until done', async () => {
     const closed = closedWallets();
     let release;
@@ -244,6 +260,20 @@ describe('the open wallet', () => {
     const sends = [{ sent: { games: [1], hash: '0x1' } }, { sent: { games: [1, 2, 3], hash: '0x3' } }];
     a.base.predict = async () => sends.shift();
     expect((await answers(a)).game).toEqual({ state: 'sent', count: 3 });
+  });
+
+  test('a batch that failed for now is tried again', async () => {
+    const a = app();
+    a.base.status = async () => ({ alias: { noGas: false } });
+    a.base.predict = async () => ({ skip: 'gas-ceiling', skipped: 'gas above the ceiling' });
+    expect((await answers(a)).game).toEqual({ state: 'not', why: 'gas above the ceiling', retry: true });
+    a.base.predict = async () => ({ error: 'the node did not answer' });
+    expect((await answers(a)).game).toEqual({ state: 'not', why: 'the node did not answer', retry: true });
+  });
+
+  test('a poll that answers paused (paused while it waited) says paused', async () => {
+    const a = app({ result: { paused: true } });
+    expect((await answers(a)).offchain).toEqual({ state: 'not', why: 'paused' });
   });
 
   test('by hand: the batch is not checked', async () => {
