@@ -32,7 +32,8 @@ the proposal at once (the owner: "do all of it").
 ## The setting
 
 **Settings › This device › Daily reminder**: Off and On, off by default
-(`src/ui/settings.js`, `src/pwa/push.js`).
+(`src/ui/settings.js`, `src/pwa/push.js`). In a Satori phone app that runs the
+daily job, the daily run's row is in its place ([daily.md](daily.md)).
 
 - **On**: asks for notification permission, subscribes
   (`pushManager.subscribe`, `userVisibleOnly`, the server's VAPID key from

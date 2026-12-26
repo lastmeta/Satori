@@ -1459,7 +1459,9 @@ the page's JS context:
 - `await satori.setDaily(on)` → `status().daily` (only on the person's request): the daily run, on from the start;
   `false` stops it. `status().daily` is `{ on, minute, time, due, next, running, last }`: `time` the time of day it
   runs ('09:05', null before the first prediction), `due` whether today's is waiting, `next` when a run would next start
-  (unix s, or null), `last` the last run's `{ at, day, wallets, left }` or null.
+  (unix s, or null), `last` the last run's `{ at, day, wallets, left }` or null. Screen: Settings › This device ›
+  Daily predictions (`daily-off`, `daily-on`), there in the Daily reminder's place only in that phone app: the time of day
+  it runs, when it last ran and what it did for each wallet (`daily-text`, `daily-when`, `daily-wallets`).
 - `await satori.setReminder(on)` → `reminder()` (only on the person's request; `true` asks the browser for notification
   permission): the daily reminder (Settings › This device). On, once a day at the time of day it was turned on (the device's time zone), if today's
   predictions aren't on the Satori contract, the app's service worker sends the day's batch from the alias (automatic,
@@ -1717,7 +1719,8 @@ out (15 s)`). An error's text is data: it may quote what a server said.
   "Storage: kept" or "Storage: the browser may clear it; install Satori or
   back up your words", with the usage of the quota; Install Satori when the
   browser offers it, or how this browser adds it; "Satori works while it's
-  open…"; Daily reminder, Off and On; the version; "Update ready, reload" when one waits), then
+  open…"; Daily reminder, Off and On (in a Satori phone app that predicts once a
+  day by itself: "Daily predictions" instead, and that sentence says so); the version; "Update ready, reload" when one waits), then
   **Advanced** at the bottom, folded until tapped (`settings-advanced`, a
   `<details>`; Home's action card opens it when it points inside):
   **Satori Service** ("Satori Service address", an

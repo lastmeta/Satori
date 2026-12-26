@@ -9,6 +9,7 @@ newest first. The current reference is /llms.txt; read that first. An entry's
 - Where the Satori phone app says it runs a daily job, every wallet of this app predicts once a day with the app closed.
   New: `satori.runDaily()`, `satori.setDaily(on)` and `status().daily`. A browser and an older phone app have no
   `status().daily`, and nothing changes there.
+- There, Settings › This device shows "Daily predictions" (`daily-off`, `daily-on`) in the Daily reminder's place.
 
 ## Changed 2026-12-26 (the bar in the Satori phone app)
 

@@ -18,6 +18,7 @@ payment-channel client, `src/chain/channels.js`),
 [storage.md](storage.md), [track-record.md](track-record.md) (every
 prediction stream on the relays scored against no change from what this
 neuron saw arrive), [pwa.md](pwa.md) (the installed app), [push.md](push.md) (the daily push),
+[daily.md](daily.md) (the daily run in the Satori phone app),
 [deploy.md](deploy.md) (the image at app.satorinet.io, and the build
 variables).
 
