@@ -205,7 +205,7 @@ uses central's `rpcUrl`, then publicnode.
 - A database from a newer app version is not migrated: it opens as it is when
   every migration this version doesn't know is additive (`meta.schema_min`),
   else it is refused in plain words. A database file that won't open offers
-  "Set aside and start again" (renamed, never deleted; then Restore or
+  "Set aside and start again" (kept under a new name, never deleted; then Restore or
   Import) ([storage.md](storage.md#recovery)). Setup writes only its own row
   (`meta.keys`) and leaves any other row as it is.
 - One setup runs at a time, from the UI or an agent (`window.satori.setup`):
@@ -349,7 +349,7 @@ The deploy image added none to npm; it is
   their dedupe, specs, history inserts, doubles bit for bit, a poll's
   predictions in one transaction, every commit checkpointed: a database file
   keeps nothing in its WAL; `recover.js`: a WAL set aside as checkpointed or
-  unreplayed, any other failure left alone, the rename retried while held); nostr (every event rebuilt byte for byte
+  unreplayed, any other failure left alone, a held file tried again; where renaming is refused, a checked copy); nostr (every event rebuilt byte for byte
   against satorilib's own client and nostr-sdk's signatures, Lite's value
   unwrapping on its own function's outputs, Lite's pinned relay uuid, the
   catalog, intake parsing, the relay client's REQ/EOSE/OK and reconnect backoff

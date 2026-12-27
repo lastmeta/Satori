@@ -537,13 +537,13 @@ Every method is below; `await satori.status()` shows everything at once.
   counts as a tab); another waits and takes over when that one closes.
 - The database (docs/design/storage.md): every commit is checkpointed, so a
   reload or a closed tab at any moment keeps every committed write, the keys
-  included. A WAL an older version left is renamed aside in OPFS (never
+  included. A WAL an older version left is set aside in OPFS (never
   deleted) before the database opens; when DuckDB could not replay it, the
   app opens anyway, as of the last checkpoint, with a notice ("Recovered the
   database: unsaved changes from the last session were set aside.") and
   `status().recovered` says the file's new name. A database file that won't
   open (damaged) shows the `damaged` screen: "Set aside and start again"
-  (`setAside()`) renames it, never deleting it, and starts on Setup, to
+  (`setAside()`) sets it aside, never deleting it, and starts on Setup, to
   restore from words or import. A newer version's database opens in an
   older build when what it added is additive; else it is refused, in words.
 
@@ -998,7 +998,7 @@ the page's JS context:
   alias signs it. Throws "No pool lists this app as its worker." or the Satori
   Service's refusal in its words. Service › Worker.
 - `await satori.setAside()` → status, only on the `damaged` screen and only
-  on the person's request: the database file that won't open is renamed
+  on the person's request: the database file that won't open is set aside as
   `satori-mvp.duckdb.corrupt-<time>` (never deleted; their keys are in it),
   a fresh one opens and the screen is `setup`, to restore from words (and
   the Nostr key) or import. Elsewhere it throws "Nothing to set aside".

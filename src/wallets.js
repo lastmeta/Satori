@@ -6,7 +6,7 @@
 //   withAddress(list, address) / withActive(list, id) / withoutWallet(list, id) / withName(list, name, { auto })
 //   withOrder(list, ids)                         // the Wallets card's order, as the person dragged it
 // Each with* returns a new list (or throws, said plainly) and never changes the one given.
-import { setAsideDatabase } from './db/recover.js';
+import { setAsideDatabase, fileThere } from './db/recover.js';
 
 export const FIRST_FILE = 'satori-mvp.duckdb';
 const HERE = 'This wallet is already in this app: switch to it';
@@ -130,11 +130,11 @@ export const readWallets = async () => (await run('readonly', (s) => s.get(KEY))
 export const writeWallets = (list) => run('readwrite', (s) => s.put(list, KEY));
 
 /**
- * A removed wallet's database file and its WAL, renamed `….removed-<time>`, never deleted (only ever an inactive one: no
- * worker holds it). Its keys stay in it: an earlier or random alias its words can't bring back may hold funds.
+ * A removed wallet's database file and its WAL, set aside as `….removed-<time>`, never deleted (only ever an inactive
+ * one: no worker holds it). Its keys stay in it: an earlier or random alias its words can't bring back may hold funds.
  */
 export async function setAsideWalletFile(file) {
   const dir = await navigator.storage.getDirectory();
-  if (!(await dir.getFileHandle(file).then(() => true, () => false))) return null; // never set up: no file
+  if (!(await fileThere(dir, file))) return null; // never set up: no file
   return setAsideDatabase(dir, file, { kind: 'removed' });
 }

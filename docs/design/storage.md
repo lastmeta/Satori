@@ -166,20 +166,18 @@ streams (2026-10-17, a fresh profile on OPFS):
 ## Recovery
 
 A WAL that isn't empty comes from an older version, because every commit is
-checkpointed now. Before the database opens, `src/db/recover.js` moves it
-out of DuckDB's way. It is renamed in OPFS, never deleted
-(`FileSystemFileHandle.move`: Chrome 102, Firefox 111, Safari 15.2, the same
-releases that have the sync access handles DuckDB needs):
+checkpointed now. Before the database opens, `src/db/recover.js` sets it
+aside, out of DuckDB's way. It is kept in OPFS under a new name, never deleted
+([how](#setting-a-file-aside)):
 
 1. DuckDB opens the database once on that WAL and runs `CHECKPOINT`. It
    either replays the WAL or skips it as already checkpointed, so whatever
    the WAL held is now in the database file. Then the worker is ended, which
-   lets go of the files. The move is retried every 100 ms for up to 5 s
-   while the ended worker still holds them. The WAL is renamed
+   lets go of the files. The WAL is set aside as
    `satori-mvp.duckdb.wal.checkpointed-<time>` with no notice. This happens
    once to every profile set up before this version.
 2. If DuckDB fails to replay it ("Failure while replaying WAL"), it is
-   renamed `satori-mvp.duckdb.wal.unreplayed-<time>`. That is the owner's
+   set aside as `satori-mvp.duckdb.wal.unreplayed-<time>`. That is the owner's
    profile, and any profile reloaded before its first checkpoint under an
    older version.
 
@@ -207,10 +205,10 @@ connection or the migrations (`dbFile`, `src/db/opfs.js`; not the engine's
 download, not a newer version's database, below) shows **"Satori's database
 can't be opened"** with DuckDB's own words, Reload, and **Set aside and start
 again** (`window.satori.setAside()`, only on the person's request: the keys
-are in that file). It renames the file `satori-mvp.duckdb.corrupt-<time>`, and
-its WAL, if any, `satori-mvp.duckdb.wal.corrupt-<time>` (a fresh file must
-never replay another's WAL), never deleting either (`setAsideDatabase`,
-`src/db/recover.js`, retried while DuckDB's ended worker lets go), opens a
+are in that file). It sets the file aside as `satori-mvp.duckdb.corrupt-<time>`,
+and its WAL, if any, as `satori-mvp.duckdb.wal.corrupt-<time>` (a fresh file
+must never replay another's WAL), never deleting either (`setAsideDatabase`,
+`src/db/recover.js`), opens a
 fresh database, and shows Setup with a notice ("The old database was set
 aside as satori-mvp.duckdb.corrupt-…, in this site's storage. Restore this
 neuron from your words, or import its files."): Import (the
@@ -221,6 +219,38 @@ deleted, offers Reload, links to the issue tracker, and points to the backup.
 Nothing is ever deleted on its own.
 
 <img src="../screenshots/database-damaged.png" alt="Satori's database can't be opened: Corrupt database file …; Set aside and start again" width="240"> <img src="../screenshots/database-set-aside.png" alt="Setup after the set-aside, with its notice" width="240">
+
+### Setting a file aside
+
+Every set-aside above, and a removed wallet's file
+([wallets.md](wallets.md#several-wallets)), goes through `src/db/recover.js`.
+A file a worker still holds can't be moved or removed, so each step is tried
+again every 100 ms, up to 50 times and no longer than 15 s by the clock.
+
+**Where the browser renames** (`FileSystemFileHandle.move`), that is all: one
+rename a file.
+
+**Where it refuses** (`NotAllowedError`: Android's web view up to Chromium
+124, which checks a permission for the new name that a web view had no way to
+grant; [Chromium's fix](https://chromium.googlesource.com/chromium/src/+/1699c5746e5ef7b91ab00d28f8e12b09c935256e)),
+the file is copied:
+
+1. The browser writes the file into the new name (`createWritable`, handed the
+   File, so it is never whole in the page's memory). The new name holds nothing
+   until the writable closes, then all of it.
+2. The copy is read back against the original, a megabyte at a time. One that
+   differs is made again, inside the same bound.
+3. Only then is the original removed (`removeEntry`, which refuses a file a
+   worker still holds). A database and its WAL are both copied and checked
+   first, and the WAL is removed first, so no WAL is left alone under the old
+   name.
+
+A failure before the first removal takes the copies back and leaves the files
+as they were, with its cause on the screen. A page killed on the way leaves
+the original, or the whole copy, or both; a set-aside name left beside an
+original may be empty, never part of a file. It is done again at the next
+open (a WAL) or the next press (Remove, "Set aside and start again"). A copy
+needs as much free room as its file.
 
 ## Migrations
 

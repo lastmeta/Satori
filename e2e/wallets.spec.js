@@ -9,7 +9,7 @@ import { HDKey } from '@scure/bip32';
 import { mnemonicToSeedSync } from '@scure/bip39';
 import { bytesToHex } from '@noble/hashes/utils';
 import { loaded, openApp, LOAD_TIMEOUT } from './load.js';
-import { dropDeviceKey } from './opfs.js';
+import { dropDeviceKey, opfsDigest, refuseMove } from './opfs.js';
 import { stubCentral } from './stub.js';
 import { fakeSatori, E18 } from '../test/fake-satori.js';
 import { evmAddress } from '../src/keys/keys.js';
@@ -159,6 +159,58 @@ test('two wallets: Add, a wallet already in the app refused with a way back, Swi
   await page.reload();
   expect(await loaded(page)).toBe('home');
   expect((await status(page)).wallet).toBe(B.ethAddress);
+});
+
+test('renaming refused: a wallet removed on the screen keeps its file whole under the set-aside name, and its number starts empty', async ({ context, page }) => {
+  test.setTimeout(240_000);
+  await refuseMove(context);
+  await stubCentral(context);
+  expect(await openApp(page)).toBe('setup');
+  await setupWith(page, A.words);
+  expect(await reloading(page, () => page.evaluate(() => window.satori.addWallet()))).toBe('setup');
+  await setupWith(page, B.words);
+  expect(await reloading(page, () => page.evaluate(() => window.satori.switchWallet(1)))).toBe('home');
+  const files = () => page.evaluate(async () => {
+    const names = [];
+    for await (const [name] of (await navigator.storage.getDirectory()).entries()) names.push(name);
+    return names.sort();
+  });
+  const before = await files();
+  const second = await opfsDigest(page, 'satori-2.duckdb');
+  // no room for the copy: the Remove line says so with the cause, and the wallet and its files are as they were
+  await page.evaluate(() => {
+    const open = FileSystemFileHandle.prototype.createWritable;
+    FileSystemFileHandle.prototype.createWritable = function (...args) {
+      return this.name.includes('.removed-') ? Promise.reject(new DOMException('no room left', 'QuotaExceededError')) : open.apply(this, args);
+    };
+    window.roomAgain = () => { FileSystemFileHandle.prototype.createWritable = open; };
+  });
+  await page.evaluate(() => { location.hash = '#wallet'; });
+  const rows = page.locator('[data-test=wallet-row]');
+  await rows.nth(1).locator('[data-test=wallet-remove]').click();
+  const pass = page.locator('[data-test=wallet-remove-pass]');
+  await expect(pass).toBeVisible({ timeout: 30_000 });
+  await pass.fill(PASS);
+  await page.locator('[data-test=wallet-remove-yes]').click();
+  await expect(page.locator('[data-test=wallets-error]')).toContainText('no room left', { timeout: 60_000 });
+  await expect(rows).toHaveCount(2);
+  expect(await files()).toEqual(before);
+  expect(await opfsDigest(page, 'satori-2.duckdb')).toBe(second);
+
+  await page.evaluate(() => window.roomAgain());
+  await pass.fill(PASS);
+  await page.locator('[data-test=wallet-remove-yes]').click();
+  await expect(rows).toHaveCount(1, { timeout: 60_000 });
+  const after = await files();
+  expect(after.filter((n) => n === 'satori-2.duckdb' || n === 'satori-2.duckdb.wal' || n.endsWith('.crswap'))).toEqual([]);
+  const aside = after.filter((n) => n.startsWith('satori-2.duckdb.removed-'));
+  expect(aside).toHaveLength(1);
+  expect(await opfsDigest(page, aside[0])).toBe(second);
+
+  // its number again: an empty database, not the removed wallet's
+  expect(await reloading(page, () => page.evaluate(() => window.satori.addWallet()))).toBe('setup');
+  expect((await wallets(page)).active).toBe(2);
+  expect((await setupWith(page, B.words)).wallet).toBe(B.ethAddress);
 });
 
 test("sub-wallets: 12 words list their keys, derive 20 more and switch to one, still one wallet; Create's has none", async ({ context, page }) => {

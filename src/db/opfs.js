@@ -120,7 +120,7 @@ export async function openOpfsDb(path = DB_PATH, { onStep } = {}) {
 }
 
 /**
- * "Set aside and start again": the database file (and its WAL) renamed `…corrupt-<time>`, never deleted
+ * "Set aside and start again": the database file (and its WAL) set aside as `…corrupt-<time>`, never deleted
  * (recover.js setAsideDatabase). Only once DuckDB has let go of it: after a failed open, its worker is ended.
  * → the file's new name
  */

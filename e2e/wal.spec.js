@@ -11,7 +11,7 @@ import { MIGRATIONS } from '../src/db/schema.js';
 import { publicKey, evmAddress } from '../src/keys/keys.js';
 import { openApp, reloadApp, loaded } from './load.js';
 import { stubCentral } from './stub.js';
-import { opfsFiles, opfsCopy } from './opfs.js';
+import { opfsFiles, opfsCopy, opfsDigest, refuseMove } from './opfs.js';
 
 const DB = 'satori-mvp.duckdb';
 const NOTICE = 'Recovered the database: unsaved changes from the last session were set aside.';
@@ -149,8 +149,13 @@ const OLD_PROFILES = {
   'set up, never reloaded': () => [],
   'reloaded since': () => [["INSERT OR REPLACE INTO meta VALUES ('base_max_fee_gwei', '1')", 'CHECKPOINT']],
 };
-for (const [shape, laterSessions] of Object.entries(OLD_PROFILES)) {
+const CASES = [
+  ...Object.entries(OLD_PROFILES).map(([shape, later]) => [shape, later, false]),
+  ['set up, never reloaded; renaming refused, as an old Android web view does', OLD_PROFILES['set up, never reloaded'], true],
+];
+for (const [shape, laterSessions, noRename] of CASES) {
   test(`an older version's set-up neuron (${shape}): its WAL is set aside once, silently; the keys and later writes stay`, async ({ context, page }) => {
+    if (noRename) await refuseMove(context);
     const { alias, rows } = neuronFiles();
     await stubCentral(context);
     await page.goto('/e2e/store/');
@@ -161,6 +166,7 @@ for (const [shape, laterSessions] of Object.entries(OLD_PROFILES)) {
     }
     const wal = walBytes(await opfsFiles(page));
     expect(wal).toBeGreaterThan(0);
+    const digest = await opfsDigest(page, `${DB}.wal`);
 
     // A Settings save after the update, then loads: what the old WAL held is never applied again, nor does an open fail.
     expect(await openApp(page)).toBe('home');
@@ -175,6 +181,7 @@ for (const [shape, laterSessions] of Object.entries(OLD_PROFILES)) {
     }
     const files = await opfsFiles(page);
     expect(setAside(files, 'checkpointed').map(([, n]) => n)).toEqual([wal]);
+    expect(await opfsDigest(page, setAside(files, 'checkpointed')[0][0])).toBe(digest); // whole, byte for byte
     expect(setAside(files)).toEqual([]);
     expect(walBytes(files)).toBe(0);
   });
@@ -200,7 +207,8 @@ test('keys checkpointed and an unreplayable WAL on top: only the WAL\'s changes 
   expect(meta.value).toBeUndefined();
 });
 
-test('a database file that will not open (damaged): "Set aside and start again" renames it, never deletes it; a fresh one; Setup; restore from words', async ({ context, page }) => {
+for (const noRename of [false, true]) test(`a database file that will not open (damaged${noRename ? ', renaming refused' : ''}): "Set aside and start again" keeps it under a new name, never deletes it; a fresh one; Setup; restore from words`, async ({ context, page }) => {
+  if (noRename) await refuseMove(context);
   await stubCentral(context);
   expect(await openApp(page)).toBe('setup');
   const { wallet } = await page.evaluate(() => window.satori.setup({ passphrase: 'pass phrase' }));
@@ -215,6 +223,7 @@ test('a database file that will not open (damaged): "Set aside and start again" 
     await w.close();
     return (await h.getFile()).size;
   }, DB);
+  const digest = await opfsDigest(page, DB);
   expect(await openApp(page)).toBe('damaged');
   await expect(page.getByRole('heading', { name: "Satori's database can't be opened" })).toBeVisible();
   await expect(page.locator('[data-test=damaged-error]')).toContainText(/database file could not be opened: .*(Corrupt|checksum|IO Error|Serialization)/i);
@@ -225,6 +234,7 @@ test('a database file that will not open (damaged): "Set aside and start again" 
   const files = await opfsFiles(page);
   const aside = files.find(([f]) => f.startsWith(`${DB}.corrupt-`));
   expect(aside?.[1]).toBe(size); // the whole file, kept under its new name
+  expect(await opfsDigest(page, aside[0])).toBe(digest);
   expect(files.map(([f]) => f)).toContain(DB); // a fresh one
   await expect(page.locator('[data-test=set-aside-notice]')).toContainText(aside[0]);
   await page.screenshot({ path: process.env.SHOTS ? 'docs/screenshots/database-set-aside.png' : test.info().outputPath('set-aside.png') });

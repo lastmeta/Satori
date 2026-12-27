@@ -19,6 +19,22 @@ export const opfsCopy = (page, from, to) => page.evaluate(async ([from, to]) => 
   await w.close();
 }, [from, to]);
 
+/** The SHA-256 of one OPFS file's bytes, in hex. */
+export const opfsDigest = (page, name) => page.evaluate(async (name) => {
+  const file = await (await (await navigator.storage.getDirectory()).getFileHandle(name)).getFile();
+  return [...new Uint8Array(await crypto.subtle.digest('SHA-256', await file.arrayBuffer()))].map((b) => b.toString(16).padStart(2, '0')).join('');
+}, name);
+
+/**
+ * move() refused as Android's web view up to Chromium 124 refuses it (docs/design/storage.md#recovery), on every page of
+ * `context` from its next load.
+ */
+export const refuseMove = (context) => context.addInitScript(() => {
+  FileSystemFileHandle.prototype.move = async () => {
+    throw new DOMException('The request is not allowed by the user agent or the platform in the current context.', 'NotAllowedError');
+  };
+});
+
 /** This browser's own key (src/keys/atrest.js: IndexedDB `satori`, store `app`, `device-key`) deleted, as if the browser lost it. */
 export const dropDeviceKey = (page) => page.evaluate(() => new Promise((resolve, reject) => {
   const r = indexedDB.open('satori', 1);
