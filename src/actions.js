@@ -3,6 +3,7 @@
 //   const actions = createActions({ exclusive, go, …, get db() { return db; }, … })
 import { state } from './ui/view.js';
 import { here } from './ui/phone.js';
+import { replacePage } from './ui/historyentries.js';
 import {
   cleanKeyText, generateSecret, keyFromText, readerError, publicKey, evmAddress, wordsOf, newKeys, readDockerFiles, passphraseOk, MIN_PASSPHRASE,
   IMPORT_MAX,
@@ -228,7 +229,7 @@ export function createActions(app) {
       let typed = '';
       if (id && id !== state.wallets.active) {
         if (state.screen !== 'setup' || state.step !== 'restore') {
-          history.replaceState(null, '', RESET_ROUTE);
+          replacePage(RESET_ROUTE);
           return switchWallet(id).catch((err) => { state.error = err?.message ?? String(err); });
         }
         const field = document.querySelector('[data-test=import-wallet]');

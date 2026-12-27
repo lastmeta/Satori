@@ -25,6 +25,7 @@ import { EXPLAIN_URL } from './how.js';
 import { SERVICE_STAKE } from '../central/index.js';
 import { watchSecrets } from './secretshown.js';
 import { appBar, toWallet, watchBar } from './appbar.js';
+import { keepOverlayEntry } from './historyentries.js';
 
 export { state };
 export { CATALOG_SHOWN } from './streams.js';
@@ -334,6 +335,7 @@ export function render(root, a) {
     </div>
   </main>
   <nav class="tabbar" aria-label="Sections" hidden="${running}">${BAR.map((t) => barLink(a, t))}${tabMenu(a)}${appBar() ? appButton() : ''}</nav>`(root);
+  keepOverlayEntry(state); // Back closes the menu, or the sort list
   // the menu closes on a tap outside it, or Escape
   addEventListener('click', (e) => { if (state.menuOpen && !e.target.closest?.('.tabmenu')) state.menuOpen = false; });
   addEventListener('keydown', (e) => { if (e.key === 'Escape') state.menuOpen = false; });

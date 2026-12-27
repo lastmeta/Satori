@@ -7,6 +7,7 @@
 // browser replaces (the service worker's pushsubscriptionchange, src/pwa/sw.js). What it was told is kept in IndexedDB.
 import { state } from '../ui/view.js';
 import { here } from '../ui/phone.js';
+import { visitPage } from '../ui/historyentries.js';
 import { appGet, appPut } from '../wallets.js';
 import { REMINDER } from './handoff.js';
 
@@ -117,6 +118,6 @@ export async function turnReminder(on, player) {
 export function followNotifications() {
   navigator.serviceWorker?.addEventListener('message', (e) => {
     const url = e.data?.open;
-    if (typeof url === 'string' && url.startsWith('/')) location.hash = new URL(url, location.origin).hash;
+    if (typeof url === 'string' && url.startsWith('/')) visitPage(new URL(url, location.origin).hash);
   });
 }

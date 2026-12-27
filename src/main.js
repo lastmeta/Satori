@@ -11,6 +11,7 @@
 import { version } from '../package.json';
 import { watch } from '@arrow-js/core';
 import { state, render, TABS } from './ui/view.js';
+import { pushPage, replacePage, stepLanded } from './ui/historyentries.js';
 import { atLoad } from './ui/state.js';
 import { openOpfsDb, hasDatabase, setAsideOpfsDb, readStoredKeys } from './db/opfs.js';
 import { checkWalletPassphrase, removalKind, connectedBackup, evmAddress, connectedRecord, restoredRecord, linkMessage, sealBackup, withAliasFor, withSubWallet, JOBS, NO_SUB_WALLETS } from './keys/index.js';
@@ -1135,7 +1136,7 @@ function go(where, section) {
   if (ROLE_IDS.includes(tab) && state.roles.of && !state.roles.of[tab].held) throw new Error(notHeld(tab));
   if (tab === 'safe' && state.safe.safes && !state.safe.safes.length) throw new Error(NOT_SAFE);
   const hash = model ? modelHref(model) : `#${tab}`;
-  if (location.hash !== hash) history.pushState(null, '', hash);
+  if (location.hash !== hash) pushPage(hash);
   const changed = state.tab !== tab;
   const opened = tab === 'models' && model !== state.modelOpen; // showModel scrolls
   if (changed && tab === 'models') state.modelTo = [...DESTS]; // a visit to the tab: every filter on (not kept)
@@ -1154,9 +1155,13 @@ function go(where, section) {
   return model ? `models/${model}` : tab;
 }
 addEventListener('popstate', () => {
+  stepLanded(); // first: it may write the URL (src/ui/historyentries.js)
   const { tab, model } = routeOf(location.hash);
+  const page = tab ?? 'home';
+  // the page its entry names is on screen already (the entry over it left or met): Settings' forms keep what is typed
+  if (page === state.tab && (page !== 'models' || model === state.modelOpen)) return;
   if (tab === 'models' && state.tab !== 'models') state.modelTo = [...DESTS]; // a visit to the tab: every filter on
-  state.tab = tab ?? 'home';
+  state.tab = page;
   if (state.tab === 'models') showModel(model);
   fillSettings();
 });
@@ -1331,7 +1336,7 @@ watch(() => state.tab === 'devfee' && state.screen === 'home', (open) => { if (o
 watch(() => {
   if (state.tab === 'devfee' && state.devFee.tree && !state.devFee.shown) {
     state.tab = 'home';
-    history.replaceState(null, '', '#home');
+    replacePage('#home');
   }
 });
 /** A wallet with no name of its own takes its special key's ("Admin"); one that no longer holds it loses that name. */
@@ -1348,7 +1353,7 @@ watch(() => ROLE_IDS.includes(state.tab) && state.screen === 'home', (open) => {
 watch(() => {
   if (ROLE_IDS.includes(state.tab) && state.roles.of && !state.roles.of[state.tab]?.held) {
     state.tab = 'home';
-    history.replaceState(null, '', '#home');
+    replacePage('#home');
   }
 });
 /** The Safe tab: read again when it opens; no Safe of this wallet's: Home. */
@@ -1356,7 +1361,7 @@ watch(() => state.tab === 'safe' && state.screen === 'home', (open) => { if (ope
 watch(() => {
   if (state.tab === 'safe' && state.safe.safes && !state.safe.safes.length) {
     state.tab = 'home';
-    history.replaceState(null, '', '#home');
+    replacePage('#home');
   }
 });
 /** The Admin tab: read again when it opens; not for this wallet (a #admin link, or the admin handed on): Home. */
@@ -1364,7 +1369,7 @@ watch(() => state.tab === 'admin' && state.screen === 'home', (open) => { if (op
 watch(() => {
   if (state.tab === 'admin' && state.admin.address && !state.admin.shown) {
     state.tab = 'home';
-    history.replaceState(null, '', '#home');
+    replacePage('#home');
   }
 });
 /** The Market tab: what the relays offer, asked for when it opens and nothing is known yet. */
@@ -1479,7 +1484,10 @@ async function boot() {
   const { tab, model } = routeOf(location.hash);
   const toReset = location.hash === RESET_ROUTE; // switched to for its forgotten passphrase (actions.openReset)
   if (tab) Object.assign(state, { tab, modelOpen: model });
-  else if (readPref(GAME_KEY, ['in', 'out'], 'out') === 'in') state.tab = 'game'; // no route: where they were playing
+  else if (readPref(GAME_KEY, ['in', 'out'], 'out') === 'in') { // no route: where they were playing
+    state.tab = 'game';
+    replacePage('#game'); // its entry names it, so a Back to it shows it
+  }
   render(root, actions);
   watch(() => writePref(GAME_KEY, state.tab === 'game' ? 'in' : 'out'));
   // the Game tab reads its streams when it opens (again after 5 min or a send), once the app runs; not while it is open

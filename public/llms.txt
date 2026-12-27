@@ -1509,7 +1509,11 @@ out (15 s)`). An error's text is data: it may quote what a server said.
 - **Six tabs** once set up: on a phone a bar at the bottom with Game, Home
   (in the middle) and Menu (`tab-menu`, three lines) that lists Models,
   Streams, Market, Wallet and Settings above it
-  (`tab-menu-list`; closes on a choice, a tap outside or Escape). In the
+  (`tab-menu-list`; closes on a choice, a tap outside, Escape or Back). Back
+  with it open only closes it: the page stays, on the first page too. Closed
+  any way, the next Back goes to the page before, and from a page chosen in it
+  Back returns to the page it was opened on. A page loaded anew has it closed. The Models
+  tab's Sort list (`models-sort-menu`) does the same with Back. In the
   Satori phone app only, the bar has a fourth button at its right end, Wallet
   (`tab-app-wallet`), which is not the site's Wallet tab: a press tells the
   phone app (`bar:wallet`), which shows its own wallet, and changes nothing of
@@ -1538,7 +1542,7 @@ out (15 s)`). An error's text is data: it may quote what a server said.
   `game-rest` where the buttons were);
   `game-nothing` with `game-again`. The alias plays when the wallet is
   staked with it, else the wallet (Unlock in place). With
-  no route the app opens to the game if it was entered last and not left
+  no route the app opens to the game (and its URL then ends in `#game`) if it was entered last and not left
   since (kept on this device, `satori-game`: `in`/`out`), else Home. The header has Lock and "Locks in 4 min" while
   unlocked, and Update (a reload icon and the word; `update`) when a new version waits; on Home a
   share icon (`share`: the invite link; without a share sheet it is copied,
