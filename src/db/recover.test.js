@@ -116,8 +116,8 @@ const equal = (a, b) => !!a && a.length === b.length && Buffer.from(a).equals(Bu
 /**
  * An OPFS directory as Android's web view up to Chromium 124 has it: move() is refused; a writable changes its file
  * only when closed; removeEntry takes a file. `on(op, name, files)` runs before each operation: it may throw, never
- * answer (the page killed there), change the files, or (for 'write') give other bytes than the ones written. A file is
- * only ever read in slices: reading it whole fails.
+ * answer (the page killed there), change the files, (for 'write') give other bytes than the ones written, or (for
+ * 'move') answer 'renames' to let that one through. A file is only ever read in slices: reading it whole fails.
  */
 function noMoveDir(entries, on = () => {}) {
   const files = new Map(Object.entries(entries));
@@ -129,7 +129,11 @@ function noMoveDir(entries, on = () => {}) {
     return blob;
   };
   const handle = (name) => ({
-    async move() { await on('move', name, files); throw named('NotAllowedError', 'The request is not allowed'); },
+    async move(to) {
+      if ((await on('move', name, files)) !== 'renames') throw named('NotAllowedError', 'The request is not allowed');
+      files.set(to, files.get(name));
+      files.delete(name);
+    },
     async getFile() { await on('read', name, files); return fileOf(files.get(name)); },
     async createWritable() {
       await on('open', name, files);
@@ -287,6 +291,26 @@ describe('where move() is refused: each file copied, held against the original, 
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  // no web view is known to allow one rename and refuse the next; a file that holds keys does not hang on that
+  const firstRenames = (op, name) => (op === 'move' && name === 'n' ? 'renames' : undefined);
+
+  test('one rename allowed, the next refused: the first is whole under its set-aside name, the second set aside by copy', async () => {
+    const dir = noMoveDir(start(), firstRenames);
+    await setAsideDatabase(dir, 'n', { kind: 'removed', now, wait });
+    expect([...dir.files.keys()].sort()).toEqual([`n.removed-${AT}`, `n.wal.removed-${AT}`]);
+    expect(equal(dir.files.get(`n.removed-${AT}`), DB) && equal(dir.files.get(`n.wal.removed-${AT}`), WAL)).toBe(true);
+  });
+
+  test('and where that copy then fails, the renamed file is still whole under its set-aside name', async () => {
+    const dir = noMoveDir(start(), (op, name) => {
+      if (op === 'write') throw named('QuotaExceededError', 'exceed its storage quota');
+      return firstRenames(op, name);
+    });
+    await expect(setAsideDatabase(dir, 'n', { kind: 'removed', now, wait, tries: 3 })).rejects.toThrow('exceed its storage quota');
+    expect([...dir.files.keys()].sort()).toEqual([`n.removed-${AT}`, 'n.wal']);
+    expect(equal(dir.files.get(`n.removed-${AT}`), DB) && equal(dir.files.get('n.wal'), WAL)).toBe(true);
   });
 
   // every operation of one set-aside, stopped there three ways: the page killed, one error, all errors from there on

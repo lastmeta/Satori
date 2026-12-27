@@ -107,14 +107,16 @@ async function copyAside(dir, files, opts) {
 
 /** Each of `files` ([from, to]) in `dir` set aside under its new name: renamed, or copied where renaming is refused. */
 async function setAsideFiles(dir, files, opts) {
+  let renamed = 0; // not handed to the copy: a name a rename made is the file itself, never a copy to take back
   try {
     for (const [from, to] of files) {
       const handle = await dir.getFileHandle(from);
       await whenFree(() => handle.move(to), opts);
+      renamed += 1;
     }
   } catch (err) {
     if (!refused(err)) throw err;
-    await copyAside(dir, files, opts);
+    await copyAside(dir, files.slice(renamed), opts);
   }
 }
 const stamp = (now) => now.toISOString().replace(/[:.]/g, '-');
