@@ -75,6 +75,26 @@ describe('relay', () => {
     expect(states).toEqual(['connecting', 'open']);
   });
 
+  test('an event with a NIP-01 field of the wrong kind is handed to no one, fetched or followed; the ones beside it are', async () => {
+    const r = make();
+    r.sub('follow', [{ kinds: [34601] }]);
+    r.connect();
+    last().open();
+    const p = r.fetch([{ kinds: [34601] }]);
+    const [, id] = last().sent.at(-1);
+    const odd = { toString: 1, valueOf: 1 }; // as JSON.parse gives it: a template string over it throws
+    const bad = [{ id: odd }, { pubkey: odd }, { sig: odd }, { content: 5 }, { kind: '34601' }, { created_at: odd },
+      { tags: 'd' }, { tags: [null] }, { tags: [['d', odd]] }].map((x) => ({ ...ev('bad'), ...x }));
+    last().msg(['EVENT', id, null]);
+    for (const e of [ev('a'), ...bad, ev('b')]) {
+      last().msg(['EVENT', id, e]);
+      last().msg(['EVENT', 'follow', e]);
+    }
+    last().msg(['EOSE', id]);
+    expect((await p).map((e) => e.id)).toEqual(['a', 'b']);
+    expect(events).toEqual([['follow', 'a'], ['follow', 'b']]);
+  });
+
   test('fetch: one REQ until EOSE, then CLOSE; a timeout gives what came; not connected throws', async () => {
     const r = make();
     await expect(r.fetch([{ kinds: [1] }])).rejects.toThrow(/not connected/);

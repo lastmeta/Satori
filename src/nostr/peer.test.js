@@ -62,7 +62,7 @@ describe('the socket shim: a data channel with the WebSocket surface relay.js us
     await tick();
     expect(relay.state).toBe('open');
     expect(JSON.parse(ch.sent[0])).toEqual(['REQ', 'f', { kinds: [34601] }]);
-    ch.onmessage({ data: JSON.stringify(['EVENT', 'f', { id: 'e1' }]) });
+    ch.onmessage({ data: JSON.stringify(['EVENT', 'f', { id: 'e1', pubkey: 'p', created_at: 1, kind: 34601, tags: [], content: '', sig: '' }]) });
     expect(got).toEqual([['f', 'e1']]);
     relay.close();
     expect(ch.close).toHaveBeenCalled();

@@ -120,10 +120,14 @@ export function watchRows(list, now) {
   return [...rows.values()];
 }
 
-/** The follow REQ's filters for [author, stream] pairs (the subscriptions' and the watched streams'): one per author, sorted, its #d each once, sorted. */
+/**
+ * The follow REQ's filters for [author, stream] pairs (the subscriptions' and the watched streams'): one per author, sorted,
+ * its #d each once, sorted. Every `authors` made from a stream's pairs is made here, and only of 64 hex: an author may be a
+ * stranger's tag, and a relay closes a whole request on one that is not.
+ */
 export function followFilters(pairs) {
   const by = new Map();
-  for (const [author, stream] of pairs) (by.get(author) ?? by.set(author, new Set()).get(author)).add(stream);
+  for (const x of pairs.map(([p, s]) => pair(p, s))) if (x) (by.get(x.pubkey) ?? by.set(x.pubkey, new Set()).get(x.pubkey)).add(x.stream);
   return [...by.keys()].sort().map((p) => ({ kinds: [OBSERVATION], authors: [p], '#d': [...by.get(p)].sort() }));
 }
 

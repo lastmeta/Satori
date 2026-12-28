@@ -78,6 +78,11 @@ export class SeenSet extends Set {
   }
 }
 
+/** Whether `e` has NIP-01's fields, each of its kind (a relay may hand over anything). */
+export const wellFormed = (e) => ['id', 'pubkey', 'sig', 'content'].every((k) => typeof e?.[k] === 'string')
+  && Number.isSafeInteger(e.kind) && Number.isSafeInteger(e.created_at)
+  && Array.isArray(e.tags) && e.tags.every((t) => Array.isArray(t) && t.every((x) => typeof x === 'string'));
+
 /**
  * True when the event is well formed, its id is its hash and its signature is its pubkey's. `seen` (a Set) remembers
  * the (id, pubkey, signature) triples that checked: the id is recomputed every time (a sha256), the costly schnorr
@@ -86,9 +91,7 @@ export class SeenSet extends Set {
 export function verifyEvent(e, seen) {
   if (!(seen instanceof Set)) seen = null; // as a callback (list.every(verifyEvent)) the second argument is an index
   try {
-    const ok = HEX64.test(e.id) && HEX64.test(e.pubkey) && /^[0-9a-f]{128}$/.test(e.sig)
-      && Number.isSafeInteger(e.created_at) && Number.isSafeInteger(e.kind) && typeof e.content === 'string'
-      && Array.isArray(e.tags) && e.tags.every((t) => Array.isArray(t) && t.every((x) => typeof x === 'string'));
+    const ok = wellFormed(e) && HEX64.test(e.id) && HEX64.test(e.pubkey) && /^[0-9a-f]{128}$/.test(e.sig);
     if (!ok || eventId(e) !== e.id) return false;
     const key = e.id + e.pubkey + e.sig;
     if (seen?.has(key)) return true;

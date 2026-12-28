@@ -12,6 +12,7 @@
 // The backoff starts over only once a connection has worked (an EOSE, or 30 s open).
 // onTraffic(): each message sent or received (Home's glow, src/traffic.js).
 import { emit } from '../traffic.js';
+import { wellFormed } from './event.js';
 
 export const TIMEOUT_MS = 10_000; // satorilib's fetch_events (client.py:847)
 const BACKOFF_MIN_MS = 1000;
@@ -90,6 +91,7 @@ export function createRelay(url, { WebSocket = globalThis.WebSocket, onEvent = (
     if (!Array.isArray(m)) return;
     const [type, a, b, c] = m;
     if (type === 'EVENT') {
+      if (!wellFormed(b)) return; // a field of the wrong kind: dropped here, so it stops nothing but itself
       if (fetches.has(a)) fetches.get(a).events.push(b);
       else if (kept.has(a)) onEvent(a, b);
     } else if (type === 'EOSE' || type === 'CLOSED') {

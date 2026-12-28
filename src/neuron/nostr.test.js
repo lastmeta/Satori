@@ -1108,6 +1108,19 @@ describe('the track record: watching prediction streams (docs/design/track-recor
     return c;
   }
 
+  test("a stranger's source_pubkey that is not 64 hex goes into no request: a relay closes the whole request on one", async () => {
+    const c = await watching(['btc']);
+    const tags = [['d', 'x_pred'], ['source_pubkey', 'zz'], ['source_stream', 'x']];
+    c.stored.push(signEvent({ created_at: clock, kind: 34600, tags, content: '{}' }, P));
+    const fetch = vi.spyOn(c, 'fetch');
+    clock += WATCH_SCAN_S;
+    await nostr.reconcile();
+    await settle();
+    const authors = fetch.mock.calls.flatMap(([fs]) => fs).flatMap((f) => f.authors ?? []);
+    expect(authors).toContain(PROV_PUB); // a good source is asked for by its author
+    expect(authors).not.toContain('zz');
+  });
+
   test("the scan at the first open: each `_pred` naming its source, and the source, followed with the subscriptions (one filter per author); nothing published", async () => {
     const c = await watching(['btc']);
     expect((await nostr.status()).watching).toEqual({ streams: 1, sources: 1, found: 1, left: 0, at: clock, error: null });

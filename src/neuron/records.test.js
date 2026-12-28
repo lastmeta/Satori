@@ -169,6 +169,11 @@ describe('which prediction streams are watched', () => {
     ]);
     expect(followFilters([])).toEqual([]);
   });
+
+  test('followFilters: only a 64-hex author goes into a request (a relay closes the whole request on anything else)', () => {
+    const odd = ['zz', 'ab'.repeat(16), `${B_PUB}00`, ''].map((p) => [p, 'x']);
+    expect(followFilters([...odd, [A_PUB.toUpperCase(), 'a']])).toEqual([{ kinds: [34601], authors: [A_PUB], '#d': ['a'] }]);
+  });
 });
 
 describe('the verified-order rule', () => {
