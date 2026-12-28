@@ -170,18 +170,24 @@ function newestAnnouncements(events) {
 /** The streams whose newest announcement is a tombstone, as `pubkey:d` (the track record drops a watched one at once). */
 export const tombstoned = (events) => new Set([...newestAnnouncements(events)].filter(([, e]) => tag(e, 'd') && isDeleted(e)).map(([k]) => k));
 
-/** An announcement's catalog entry, or null: no `d`, a tombstone, or content that is not a JSON object. */
+/**
+ * An announcement's catalog entry, or null: no `d`, a tombstone, or content that is not a JSON object. The content is a
+ * stranger's: each field is handed on only in its own kind, never coerced from another (String() or Number() of an
+ * object can throw). A cadence is a whole number the database's BIGINT column takes, exact in JS.
+ */
 function entryOf(e) {
   const d = tag(e, 'd');
   if (!d || isDeleted(e)) return null;
   let m;
   try { m = JSON.parse(e.content); } catch { return null; }
   if (!m || typeof m !== 'object') return null;
+  const text = (x) => (typeof x === 'string' ? x : '');
+  const price = ['number', 'string'].includes(typeof m.price_per_obs) ? Number(m.price_per_obs) : 0;
   return {
-    pubkey: e.pubkey, stream_name: d, name: String(m.name ?? ''), description: String(m.description ?? ''),
-    cadence_seconds: Number.isFinite(m.cadence_seconds) ? m.cadence_seconds : null,
-    price_per_obs: Number(m.price_per_obs) || 0, encrypted: !!m.encrypted, approval_required: !!m.approval_required,
-    tags: Array.isArray(m.tags) ? m.tags.map(String) : [], metadata: m.metadata ?? null,
+    pubkey: e.pubkey, stream_name: d, name: text(m.name), description: text(m.description),
+    cadence_seconds: Number.isSafeInteger(m.cadence_seconds) ? m.cadence_seconds : null,
+    price_per_obs: Number.isFinite(price) ? price || 0 : 0, encrypted: !!m.encrypted, approval_required: !!m.approval_required,
+    tags: Array.isArray(m.tags) ? m.tags.filter((t) => typeof t === 'string') : [], metadata: m.metadata ?? null,
     created_at: e.created_at, pred: d.endsWith(PRED), event: e,
   };
 }

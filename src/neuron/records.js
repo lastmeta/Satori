@@ -30,7 +30,7 @@ const OBSERVATION = 34601;
 const tagOf = (e, name) => (Array.isArray(e?.tags) ? e.tags.find((t) => Array.isArray(t) && t[0] === name)?.[1] : undefined);
 const cadenceOf = (x) => (Number.isFinite(x) && x > 0 ? x : null);
 const pair = (pubkey, stream) => {
-  const p = String(pubkey ?? '').trim().toLowerCase();
+  const p = typeof pubkey === 'string' ? pubkey.trim().toLowerCase() : '';
   return typeof stream === 'string' && stream && HEX64.test(p) ? { pubkey: p, stream } : null;
 };
 

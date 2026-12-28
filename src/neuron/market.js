@@ -59,7 +59,7 @@ export function priceOf(text) {
 export function listingOf(entry, config = DEFAULTS) {
   const m = entry?.metadata?.market;
   const sats = entry?.price_per_obs;
-  if (!Number.isSafeInteger(sats) || sats <= 0 || !m || typeof m !== 'object' || Number(m.chain) !== config.chainId
+  if (!Number.isSafeInteger(sats) || sats <= 0 || !m || typeof m !== 'object' || typeof m.chain === 'object' || Number(m.chain) !== config.chainId
     || !same(m.contract, config.channels) || !same(m.token, config.token) || typeof m.payee !== 'string' || !isAddress(m.payee)) return null;
   return { chain: config.chainId, contract: config.channels, token: config.token, payee: m.payee, price: BigInt(sats) * SAT };
 }

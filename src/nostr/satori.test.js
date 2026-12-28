@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { signEvent, verifyEvent } from './event.js';
 import {
   KIND, observationEvent, announceEvent, tombstoneEvent, subscriptionEvent, relayListEvent, predMetadata,
-  catalog, tombstoned, parseObservation, numericValue, pyFloat, relayUuid, predValue,
+  catalog, candidates, tombstoned, parseObservation, numericValue, pyFloat, relayUuid, predValue,
   deliveryEvent, heartbeatEvent, paymentEvent, paymentJson, deliveryOf, parseSubscription,
 } from './satori.js';
 
@@ -198,6 +198,23 @@ describe('the catalog (discover)', () => {
       { ...ann(B, 'x', 9), tags: 'd' }, { ...ann(B, 'x', 9), tags: [['d', 'x'], ['t', null]] }, null, 7]) {
       expect(catalog([good, bad]).map((e) => e.stream_name)).toEqual(['ok']);
     }
+  });
+  const ODD = { toString: 1, valueOf: 1 }; // as JSON.parse gives it: String() and Number() throw on it
+  test.each([
+    ['a name', { name: ODD }, { name: '' }],
+    ['a description', { description: ODD }, { description: '' }],
+    ['a price', { price_per_obs: ODD }, { price_per_obs: 0 }],
+    ['a price in words', { price_per_obs: 'Infinity' }, { price_per_obs: 0 }],
+    ['a price as a numeric string', { price_per_obs: '1000' }, { price_per_obs: 1000 }],
+    ['one tag among good ones', { tags: ['x', ODD, 'y'] }, { tags: ['x', 'y'] }],
+    ['a cadence past the database column', { cadence_seconds: 1e300 }, { cadence_seconds: null }],
+    ['a cadence as a string', { cadence_seconds: '900' }, { cadence_seconds: null }],
+  ])('%s: nothing thrown, the entry has the field in its own kind, the good one beside it listed', (_, sent, got) => {
+    const events = [ann(A, 'good', 10), ann(B, 'odd', 20, sent)];
+    const good = { stream_name: 'good', name: 'GOOD', price_per_obs: 0, cadence_seconds: 900, tags: ['x'] };
+    const odd = { stream_name: 'odd', ...got };
+    expect(catalog(events)).toMatchObject([odd, good]);
+    expect(candidates(events).map((p) => p.cands[0].entry)).toMatchObject([odd, good]);
   });
   test('events are not mutated and the source event is kept for the subscribe check', () => {
     const e = sign(announceEvent(predMetadata({ sub, pubkey: fx.pubkeyHex, aliasPubkey: '02' }), now));

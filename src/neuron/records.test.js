@@ -6,7 +6,7 @@ import { openDb } from '../db/index.js';
 import { signEvent, nostrPubkey } from '../nostr/event.js';
 import { announceEvent, tombstoneEvent, observationEvent, catalog, parseObservation, relayUuid } from '../nostr/satori.js';
 import {
-  sourceOf, selectWatched, watchRows, followFilters, scoreRecord, sortRecords, createWatch,
+  sourceOf, watchable, selectWatched, watchRows, followFilters, scoreRecord, sortRecords, createWatch,
   WATCH_CAP, WATCH_DROP_S, WATCH_SCAN_S, RECORD_N, RECORD_READ, MIN_SCORED,
 } from './records.js';
 import { DEFAULT_CADENCE_S, RELAY_WINDOW } from '../window.js';
@@ -50,6 +50,20 @@ describe('which prediction streams are watched', () => {
     expect(sourceOf(none)).toBeNull();
     const [bad] = catalog([predAnn(A, { pubkey: 'e5e6', stream: 'btc' })]);
     expect(sourceOf(bad)).toBeNull();
+  });
+
+  const ODD = { toString: 1, valueOf: 1 }; // as JSON.parse gives it: String() throws on it
+  test.each([
+    ['source_provider_pubkey an object', { source_provider_pubkey: ODD, source_stream_name: 'btc' }],
+    ['source_provider_pubkey a number', { source_provider_pubkey: 5, source_stream_name: 'btc' }],
+    ['source_provider_pubkey a list', { source_provider_pubkey: [SRC_PUB], source_stream_name: 'btc' }],
+    ['source_stream_name an object', { source_provider_pubkey: SRC_PUB, source_stream_name: ODD }],
+  ])('metadata with %s: no source, nothing thrown, the good one beside it still chosen', (_, metadata) => {
+    const t = announceEvent({ stream_name: 'x_pred', nostr_pubkey: B_PUB }, 2000);
+    const entries = catalog([predAnn(A, btc), signEvent({ ...t, content: JSON.stringify({ metadata }) }, B)]); // newest first
+    expect(entries.map(watchable)).toEqual([false, true]);
+    expect(sourceOf(entries[0])).toBeNull();
+    expect(selectWatched(entries, { me: ME_PUB }).list.map((x) => x.stream)).toEqual(['btc_pred']);
   });
 
   test('every `_pred` that names its source, with its source; not a plain stream, not one with no source, not a tombstone', () => {

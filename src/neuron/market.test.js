@@ -109,6 +109,20 @@ describe('pieces', () => {
       expect(listingOf({ price_per_obs: sats, metadata: { market: m } }), String(sats)).toBeNull();
     }
     expect(listingOf({ price_per_obs: 1000, metadata: null })).toBeNull();
+    expect(listingOf({ price_per_obs: 1000, metadata: { market: { ...m, chain: '84532' } } })).toEqual({ ...m, price: 1000n * SAT });
+  });
+  const LISTING = { chain: 84532, contract: DEFAULTS.channels, token: DEFAULTS.token, payee: S_WALLET.evmAddress };
+  const ODD = { toString: 1, valueOf: 1 }; // as JSON.parse gives it: Number() and String() throw on it
+  test.each([
+    ['market.chain an object', { market: { ...LISTING, chain: ODD } }],
+    ['market.contract a number', { market: { ...LISTING, contract: 5 } }],
+    ['market.contract an object', { market: { ...LISTING, contract: ODD } }],
+    ['market.token a number', { market: { ...LISTING, token: 5 } }],
+    ['market a string', { market: 'x' }],
+    ['metadata a string', 'x'],
+  ])('a listing with %s: not for sale, nothing thrown, the good one beside it still is', (_, metadata) => {
+    const entries = [{ price_per_obs: 1000, metadata: { market: LISTING } }, { price_per_obs: 1000, metadata }];
+    expect(entries.map((e) => listingOf(e))).toEqual([{ ...LISTING, price: 1000n * SAT }, null]);
   });
   test('deliverable: the first free, then only while the newest voucher covers every one delivered and the deposit one more', () => {
     const s = { base: '0', delivered: 0, price: '10', cumulative: '0', deposit: '30', closing: false };

@@ -53,7 +53,7 @@ export function satoriPrice(tick, pool) {
   const price = pool.symbol1 === 'SATORI' ? 1 / native : native;
   return Number.isFinite(price) && price > 0 ? price : null;
 }
-export const same = (a, b) => !!a && !!b && a.toLowerCase() === b.toLowerCase();
+export const same = (a, b) => typeof a === 'string' && typeof b === 'string' && !!a && a.toLowerCase() === b.toLowerCase();
 
 /** The one-byte payload: solidityPacked(['uint8'], [direction]) (base_predict.py:237). */
 export const payload = (direction) => encodePacked(['uint8'], [direction]);
