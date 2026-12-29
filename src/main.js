@@ -16,6 +16,7 @@ import { atLoad } from './ui/state.js';
 import { openOpfsDb, hasDatabase, setAsideOpfsDb, readStoredKeys } from './db/opfs.js';
 import { checkWalletPassphrase, removalKind, connectedBackup, evmAddress, connectedRecord, restoredRecord, linkMessage, sealBackup, withAliasFor, withSubWallet, JOBS, NO_SUB_WALLETS } from './keys/index.js';
 import { subWallets, MORE } from './keys/hd.js';
+import { EVRMORE_LAST, keysOf, evrmoreHeld } from './neuron/evrmore.js';
 import { requestAddress, derivedKeys, signText } from './keys/connect.js';
 import { openRelay, RELAYS } from './keys/relay.js';
 import { DEFAULTS as CHAIN } from './chain/config.js';
@@ -91,6 +92,7 @@ let poller = null;
 let base = null; // the Base flow
 const invitedBy = referrerOf(location.search); // an invite link's ?ref= (docs/design/base.md#referral-invite-links), read once at load
 state.invitedBy = invitedBy; // Set up's card says who invited
+let imported = false; // Setup brought this wallet in on this page load (Import, Docker files, a backup): not Create, not Connect
 let pool = null; // the pool this wallet stakes with (src/neuron/pool.js): read when Settings opens
 let reward = null; // the reward address, as the Satori Service keeps it (src/neuron/reward.js): read when Settings opens
 let activity = null; // the activity log Home's health reads (docs/design/health.md)
@@ -491,6 +493,7 @@ async function startNeuron() {
   backfill().then(refresh).catch((err) => console.error('[satori] history', err)); // streams still needing history get it now, not at the first poll
   nostr.start().catch((err) => console.error('[satori] nostr start', err));
   base.start();
+  checkEvrmore().catch((err) => console.warn('[satori] SATORI held on Evrmore', err));
   startReminder().catch((err) => console.warn('[satori] reminder', err));
   wakeUps();
   if (state.modelOpen) loadModel(state.modelOpen); // a link to a model (#models/<id>), now that every flow is up
@@ -651,7 +654,7 @@ const storeKeys = (next) => work.run('keys', async (step) => {
  * check was skipped, so Home asks for the backup (docs/design/health.md). On a first visit the database may still be
  * loading: Setup says "Finishing setup… downloading the engine, 3.2 of 7.6 MB".
  */
-async function saveKeys(r, { backedUp = false, backupSkipped = false, data = null } = {}) {
+async function saveKeys(r, { backedUp = false, backupSkipped = false, data = null, imported: brought = false } = {}) {
   const listed = await listedWith(r.wallet.address ?? evmAddress(r.wallet.pubkey)); // throws: already in this app
   state.setupWaiting = true; // until Home: the engine's step, then "saving your keys…"
   try {
@@ -661,6 +664,7 @@ async function saveKeys(r, { backedUp = false, backupSkipped = false, data = nul
     if (backedUp) await markBackup();
     if (backupSkipped) await db.set('backup_skipped_at', nowS());
     if (data) await restoreData(data, r);
+    imported = brought;
     await startNeuron();
   } finally {
     state.setupWaiting = false;
@@ -724,13 +728,34 @@ async function reopenWith(list) {
 
 /** The Sub-wallets card's list (docs/design/wallets.md#sub-wallets), or null: the wallet was not imported from words. */
 const showSubWallets = () => { state.subWallets = subWallets(session.record?.hd); };
-/** Derive 20 more: 10 more receive and 10 more change, kept with the keys; no passphrase. */
-const deriveSubWallets = () => exclusive('wallets', async () => {
+/** Derive 20 more: 10 more receive and 10 more change (or as many as `to` of each), kept with the keys; no passphrase. */
+const deriveSubWallets = (to) => exclusive('wallets', async () => {
   const { record } = session;
   if (!record?.hd) throw new Error(NO_SUB_WALLETS);
-  await storeKeys({ ...record, hd: { ...record.hd, count: record.hd.count + MORE } });
+  await storeKeys({ ...record, hd: { ...record.hd, count: to ?? record.hd.count + MORE } });
   showSubWallets();
 });
+/** The Sub-wallets card, listing as far as row n (Home's Evrmore card: its button). */
+async function showSubWallet(n) {
+  const listed = Math.ceil(n / 2); // of each chain, to reach row n
+  if (listed > session.record.hd.count) await deriveSubWallets(Math.ceil(listed / MORE) * MORE);
+  go('wallet', 'sub');
+}
+/**
+ * SATORI held on Evrmore under this wallet's keys (src/neuron/evrmore.js), for Home's card: asked once a page, and again
+ * on its button. Its lines for none found and a failed check are an imported wallet's, till EVRMORE_LAST.
+ */
+async function checkEvrmore() {
+  const { record } = session;
+  const keys = record ? keysOf(record) : [];
+  if (!keys.length) return null;
+  state.evrmore = { loaded: [], recorded: [], failed: false, none: false, ...state.evrmore, checking: true };
+  const r = await evrmoreHeld({ keys, owed: (a) => base.airdropOwed(a), send: (p) => central.airdropKeys(p) });
+  const open = (!!record.hd || imported) && Date.now() < EVRMORE_LAST;
+  state.evrmore = { loaded: r.loaded, recorded: r.recorded, failed: r.failed && open,
+    none: open && !r.failed && !r.loaded.length && !r.recorded.length, checking: false };
+  return state.evrmore;
+}
 /**
  * This wallet switched to sub-wallet row n, with its passphrase (withSubWallet): refused when another wallet in the list
  * has that address; then the app starts again with it, as on another wallet (reopenWith). Its entry in the list stays
@@ -1096,10 +1121,10 @@ const connectTo = (rdns) => setup(async () => {
  * yet). backedUp: the wallet's words were confirmed (Create), given (Restore) or brought (a Dockerized Neuron's files);
  * backupSkipped: Create's word check was skipped.
  */
-const setup = (makeRecord, { backedUp = false, backupSkipped = false, data = null } = {}) => exclusive('setup', async () => {
+const setup = (makeRecord, { backedUp = false, backupSkipped = false, data = null, imported = false } = {}) => exclusive('setup', async () => {
   if (state.screen !== 'setup') throw new Error(`Already set up (screen: ${state.screen}).`);
   const r = await makeRecord();
-  if (r) await saveKeys(r, { backedUp, backupSkipped, data });
+  if (r) await saveKeys(r, { backedUp, backupSkipped, data, imported });
 });
 
 // ── tabs (hash routes) and the inline Unlock ──
@@ -1263,7 +1288,7 @@ const actions = createActions({
   readPoolNow, readRewardNow, reconnect, recordOf, refreshAdmin, refreshBase, refreshDevFee, refreshNostr, refreshRoles,
   refreshSafe, relinkWallet, reminderPlayer, removeNeeds, removeWallet, restoreKeys, retiredText, roleAction, safeAction, session,
   setAsideDb, importAgain, setBaseSettings, setCentral, setAliasFor, setPool, setReward, setSubscribed, setup, switchWallet, theSafe,
-  unlock, walletOps, withWallet, leaveWorkerPool, deriveSubWallets, useSubWallet, resetPassphrase, checkNewWallet, openWalletHere,
+  unlock, walletOps, withWallet, leaveWorkerPool, deriveSubWallets, useSubWallet, resetPassphrase, checkNewWallet, openWalletHere, checkEvrmore, showSubWallet,
   setDailyOn: daily.setOn, // Settings' switch: at once, not the door's wait for the neuron (this page shows it, so it runs it)
   get afterUnlock() { return afterUnlock; },
   set afterUnlock(v) { afterUnlock = v; },
@@ -1559,7 +1584,7 @@ window.satori = createAgent({
   backupFile, exportModels, importModels, nowS, playCalls, pollNow, setServicePaused, readAdmin, readDevFee, readPoolNow, readRewardNow, readRoles, readSafe, refreshBase, refreshNostr,
   relinkWallet, reminderPlayer, removeWallet, restoreKeys, retrainOf, roleAction, safeAction, session, setAsideDb, importAgain,
   setBaseSettings, setCentral, setAliasFor, setPool, setReward, setSubscribed, setup, since, switchWallet, theSafe, unlock, walletOps,
-  work, leaveWorkerPool, deriveSubWallets, useSubWallet, resetPassphrase,
+  work, leaveWorkerPool, deriveSubWallets, useSubWallet, resetPassphrase, checkEvrmore,
   runDaily, setDaily, dailyStatus: daily.status,
   get activity() { return activity; },
   get base() { return base; },

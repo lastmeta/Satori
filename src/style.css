@@ -379,6 +379,8 @@ details.card > summary { color: var(--text); font-weight: 600; }
 .action > p { margin: 0; font-size: 0.9rem; flex: 1 1 180px; overflow-wrap: anywhere; }
 .action > button { flex: none; }
 .action > .inline-unlock, .action > .error { flex-basis: 100%; }
+.evrmore-line { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+.evrmore-line > p { margin: 0; font-size: 0.9rem; flex: 1 1 180px; overflow-wrap: anywhere; }
 
 .strip { display: grid; grid-template-columns: repeat(14, minmax(0, 1fr)); gap: 8px; } /* room for the outlines: today's and the opened day's never touch */
 /* a day: two halves, the Satori Service on top (off-chain), the Satori contract below (on-chain), each its own colour */
@@ -941,7 +943,7 @@ a.mrow:hover { background: color-mix(in srgb, var(--accent-soft) 55%, transparen
   .dash > * { grid-column: span 12; }
   .dash > .hero { grid-column: span 5; order: 1; }
   .dash > .days-tile { grid-column: span 7; order: 2; }
-  .dash > .action { order: 3; }
+  .dash > .action { order: 3; } /* the Evrmore card too */
   .dash > .chans { order: 4; }
   .dash > .streams-tile { grid-column: span 8; order: 5; }
   .dash > .money { grid-column: span 4; order: 6; }

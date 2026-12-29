@@ -66,6 +66,7 @@ delay (`start.py`: `serverConnectedRecently`). The reward address is used
 | `POST /api/v1/predictions/batch` → `{total_submitted, successful, failed, prediction_ids, errors}` | Bearer | `c/main.py:483-602`; schema `central/src/models/schemas.py:92-113` | right after each poll, when anything is pending |
 | `GET /api/v1/peer/relays` → `[{relay_url, nostr_pubkey, …}]`; `GET /api/v1/peer/relay-config` → `{max_streams}` | none | `central/src/api/v1/endpoints/peer.py:123-173` | Nostr ([nostr.md](nostr.md)): relays at start and hourly, the config once per start |
 | `GET /api/v1/peer/reward-address` → `{reward_address}`; `POST` the same with `{"reward_address": "0x…" \| null}` → the stored one | Bearer (the login's) | `central/src/api/v1/endpoints/peer.py:26-120`; the Base check is central's change on `base-upgrade` (2026-10-19) | read when Settings opens (once per page load and central) and by `rewardAddress()`; set and cleared from Settings or `setRewardAddress()` ([below](#the-reward-address)) |
+| `POST /api/v1/airdrop/keys` `{"pubkeys": [≤256 compressed, hex]}` → `{found: [{pubkey, address, satori}]}` | none (a public key credits only its own Base address) | `central/src/api/v1/endpoints/airdrop.py` (ac411c0, 2026-12-29): keeps those of an address the airdrop's year-end load lacks | once a page load till 01-01-2027 12:00 UTC ([wallets.md](wallets.md#satori-held-on-evrmore)) |
 
 Central silently maps an unknown `stream_uuid` to its `bitcoin` stream
 (`c/main.py:536-551`), so the browser only submits uuids it received.

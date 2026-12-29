@@ -703,6 +703,8 @@ export function createChain({ config, transport, pollingInterval = 1000, settle 
     claimAirdrop: (wallet, opts) => write(wallet, airdrop('claimAirdrop'), opts),
     /** The wallet's rewards claimed by the alias, to the wallet: hub.claimFor(wallet, wallet). */
     claimRewardsFor: (alias, owner, opts) => write(alias, hub('claimFor', [owner, owner]), opts),
+    /** What the airdrop holds for each address, not yet claimed, in wei: one request (viem would split it by 1 KB). */
+    airdropOwed: (addresses) => client.multicall({ contracts: addresses.map((a) => airdrop('claimableAirdrop', [a])), allowFailure: false, batchSize: 16_384 }),
     /** The wallet's vested airdrop claimed by the alias; it is minted to the wallet (claimAirdropFor). */
     claimAirdropFor: (alias, owner, opts) => write(alias, airdrop('claimAirdropFor', [owner]), opts),
     /**

@@ -63,7 +63,7 @@ async function linkOf(h, heldIssued = 0) {
  * @returns the stub: set `ice` (the answer of GET /peer/ice: null = 404), read `iceCalls`; set `batch`, `otherWallet` (register's `wallet_address` whatever the link: central pays another
  *   address), `noWalletAddress` (no such field: a central that does not say), `fail` (statuses for the next
  *   predictions batches), `failRegister` (how many registers answer 503: each register() is resent once on a 5xx), `refuseLogin` (every login is a 401, as for a signature central does not take), `delayMs` (the observations batch), `root` and `proofs` (address → central's proof),
- *   `history` (stream uuid → its rows, oldest first; null: the route 404s), `reward` (the reward address central keeps:
+ *   `airdrop` (pubkey → what POST /airdrop/keys finds for it; `airdropSent`: each call's keys), `history` (stream uuid → its rows, oldest first; null: the route 404s), `reward` (the reward address central keeps:
  *   null or a 0x address, as central answers it since 8dcc016), `rewardHold` (a promise the reward-address calls wait
  *   for), `rewardRefuse` (the detail every POST is refused with, a 400, e.g. 'Invalid Base address'), `historyDelayMs` (the n-th history call answers
  *   after n × that: the streams come in one by one); hold(what) keeps the observations batch
@@ -76,7 +76,7 @@ export async function stubCentral(context, { url = CENTRAL, relays = [], rpc = n
   const held = { batch: null, register: null, submit: null };
   const stub = { batch: [], otherWallet: null, noWalletAddress: false, fail: [], failRegister: 0, refuseLogin: false, delayMs: 0, root: null, proofs: {}, history: null,
     historyDelayMs: 0, reward: null, rewardHold: null, rewardRefuse: null,
-    ice: null, iceCalls: [], pools: [], lending: null, workerOf: null, poolCalls: [], registered: [], polls: [], logins: [], batches: [], merkleCalls: [], historyCalls: [], rewardCalls: [], prod: [], blocked: [],
+    airdrop: {}, airdropSent: [], ice: null, iceCalls: [], pools: [], lending: null, workerOf: null, poolCalls: [], registered: [], polls: [], logins: [], batches: [], merkleCalls: [], historyCalls: [], rewardCalls: [], prod: [], blocked: [],
     hold(what = 'batch') {
       let release;
       held[what] = new Promise((r) => { release = r; });
@@ -119,6 +119,11 @@ export async function stubCentral(context, { url = CENTRAL, relays = [], rpc = n
     // the pool (docs/design/central.md#the-pool): `pools` open ({ address, pool_name, commission }), `lending` the one
     // staked with (or null); `poolCalls` each lend / unlend
     // the ice servers for a direct link: `ice` ({ ice_servers, ttl }, or null: the route 404s, as a Service without it), `iceCalls` (each token)
+    if (req.method() === 'POST' && pathname === '/api/v1/airdrop/keys') { // the keys the year-end load lacks: those in `airdrop`
+      const { pubkeys } = JSON.parse(req.postData());
+      stub.airdropSent.push(pubkeys);
+      return reply(route, 200, { found: pubkeys.flatMap((k) => stub.airdrop[k] ?? []) });
+    }
     if (req.method() === 'GET' && pathname === '/api/v1/peer/ice') {
       stub.iceCalls.push(h.authorization);
       if (!signedIn(h)) return reply(route, 401, { detail: 'bad token' });

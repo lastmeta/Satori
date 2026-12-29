@@ -665,6 +665,11 @@ export function createBase({ db, alias, walletAddress, wallet, central, defaultR
       m.channels ??= createChannels({ chain: m.chain, config: m.config });
       return { channels: m.channels, config: m.config, chainTime: async () => Number((await m.chain.client.getBlock()).timestamp) };
     },
+    /** What the airdrop holds for each address, not yet claimed, in wei (src/neuron/evrmore.js). */
+    async airdropOwed(addresses) {
+      const { chain } = await chainNow();
+      return chain.airdropOwed(addresses);
+    },
     /** A registry stream's history as the engine reads it (the Models tab's drill-in): [{ ts, value }], oldest first. */
     async history(streamId) {
       const { chain } = await chainNow();

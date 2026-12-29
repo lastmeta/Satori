@@ -350,6 +350,28 @@ so without this such a person could not reach the key at, say, change 3.
   path, evrmore, address, inUse }] }` or null, `deriveSubWallets()`,
   `useSubWallet(n, passphrase)` (reloads).
 
+## SATORI held on Evrmore
+
+The airdrop gave each Evrmore key's SATORI to the same key's Base address. An
+address that had never shown its public key at the snapshot could not be
+credited: it is loaded once, at year end, if its key is in by Dec 31. Import
+registers one key, so for a words holder the others (Satori's mobile app,
+Satori GO) were never seen. So the app, once a page (`src/neuron/evrmore.js`):
+
+- **Its keys**: from the words' kept xpub, no passphrase, at least 100 receive
+  and 100 change keys ([sub-wallets](#sub-wallets)), else the wallet's one key;
+  a connected wallet has no public key here, and nothing is asked.
+- **Till Dec 31 has ended everywhere** (01-01-2027 12:00 UTC) it sends them to
+  the Satori Service (`POST /api/v1/airdrop/keys`), which keeps only those of
+  an address the load lacks, and returns them with their SATORI.
+- **Always** it reads `claimableAirdrop` for each key's Base address.
+- **Home's card** (`src/ui/evrmore.js`) names each key noted for the load, and
+  each the airdrop holds SATORI for that is not in use (Show it in Wallet lists
+  it under Sub-wallets; the one in use shows in Claimable). An imported wallet
+  (words, or imported on this page) is also told till Dec 31 that none was
+  found, or that the check did not finish (Try again).
+- **For agents**: `evrmore()`.
+
 ## A connected wallet
 
 As the dapp connects one (`contract/satori-ui/src/hooks/useWallet.ts`): the

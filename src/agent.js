@@ -35,7 +35,7 @@ export function createAgent(app) {
     backupFile, exportModels, importModels, nowS, playCalls, pollNow, setServicePaused, readAdmin, readDevFee, readPoolNow, readRewardNow, readRoles, readSafe, refreshBase, refreshNostr,
     relinkWallet, reminderPlayer, removeWallet, restoreKeys, retrainOf, roleAction, safeAction, session, setAsideDb, importAgain,
     setBaseSettings, setCentral, setAliasFor, setPool, setReward, setSubscribed, setup, since, switchWallet, theSafe, unlock, walletOps,
-    work, leaveWorkerPool, deriveSubWallets, useSubWallet, resetPassphrase,
+    work, leaveWorkerPool, deriveSubWallets, useSubWallet, resetPassphrase, checkEvrmore,
     runDaily, setDaily, dailyStatus,
   } = app;
 
@@ -124,6 +124,18 @@ export function createAgent(app) {
      * receive and change alternating → { at, count, rows: [{ n, kind, index, path, evrmore, address, inUse }] }, or null.
      */
     async subWallets() { ready(); return subWallets(session.record?.hd); },
+    /**
+     * SATORI held on Evrmore under this wallet's keys (docs/design/wallets.md#satori-held-on-evrmore), asked now →
+     * { loaded, recorded, failed, none }, or null for a connected wallet. loaded: the keys the Base airdrop holds SATORI
+     * for, to claim; recorded: those kept for the year-end load; each { n, kind, index, evrmore, address, inUse, satori }
+     * (n: useSubWallet's row). failed: the check did not finish; none: an imported wallet with neither, till Dec 31.
+     */
+    async evrmore() {
+      ready();
+      const r = await checkEvrmore();
+      const row = ({ n, kind, index, evrmore, address, inUse, satori }) => ({ n, kind, index, evrmore, address, inUse, satori });
+      return r && { loaded: r.loaded.map(row), recorded: r.recorded.map(row), failed: r.failed, none: r.none };
+    },
     /** Derive 20 more: 10 more receive and 10 more change, kept. → subWallets() */
     async deriveSubWallets() { ready(); await deriveSubWallets(); return subWallets(session.record.hd); },
     /** This wallet becomes sub-wallet row n's key (subWallets()'s n), with its passphrase; the page reloads. Only on the person's request. → { reloading: true } */
@@ -165,7 +177,7 @@ export function createAgent(app) {
         } finally {
           keys.wallet?.fill(0);
         }
-      }, { backedUp: !!walletWords || !!record, data }); // given words are a backup; random ones are not until backup() shows them
+      }, { backedUp: !!walletWords || !!record, data, imported: !!walletWords }); // given words are a backup; random ones are not until backup() shows them
       return window.satori.status();
     },
     /**
@@ -364,7 +376,7 @@ export function createAgent(app) {
         } finally {
           secrets.wallet.fill(0);
         }
-      }, { backedUp: true });
+      }, { backedUp: true, imported: true });
       return window.satori.status();
     },
     /**

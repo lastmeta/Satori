@@ -35,7 +35,7 @@ export function createActions(app) {
     readPoolNow, readRewardNow, reconnect, recordOf, refreshAdmin, refreshBase, refreshDevFee, refreshNostr, refreshRoles,
     refreshSafe, relinkWallet, reminderPlayer, removeNeeds, removeWallet, restoreKeys, retiredText, roleAction, safeAction, setAliasFor, setDailyOn,
     session, setAsideDb, importAgain, setBaseSettings, setCentral, setPool, setReward, setSubscribed, setup, switchWallet, theSafe, unlock,
-    walletOps, withWallet, leaveWorkerPool, deriveSubWallets, useSubWallet, resetPassphrase, checkNewWallet,
+    walletOps, withWallet, leaveWorkerPool, deriveSubWallets, useSubWallet, resetPassphrase, checkNewWallet, checkEvrmore, showSubWallet,
     openWalletHere,
   } = app;
 
@@ -151,19 +151,20 @@ export function createActions(app) {
         key.secret.fill(0);
         throw err;
       }
-      app.pending = { wallet: key.secret, words: key.words }; // the alias and the Nostr key are derived from it; words: its sub-wallets too
+      app.pending = { wallet: key.secret, words: key.words, imported: true }; // the alias and the Nostr key are derived from it; words: its sub-wallets too
       el.reset();
       goStep('passphrase');
     }),
     createKeys: setupShown(async (f, el) => {
       if (f.pass1 !== f.pass2) throw new Error('The passphrases differ.');
       const skipped = checkSkipped;
+      const imported = !!app.pending?.imported;
       await setup(async () => {
         const out = await newKeys(app.pending, f.pass1);
         wipePending();
         el.reset();
         return out;
-      }, { backedUp: !skipped, backupSkipped: skipped }); // the words confirmed, typed in or brought as files; or the check skipped
+      }, { backedUp: !skipped, backupSkipped: skipped, imported }); // the words confirmed, typed in or brought as files; or the check skipped
     }),
     /**
      * Dockerized Neuron files: decrypted with the Docker wallet password and translated into this app's
@@ -196,13 +197,13 @@ export function createActions(app) {
           }
         }
         wipePending();
-        app.pending = secrets;
+        app.pending = { ...secrets, imported: true };
         state.passNote = reuse
           ? `The Docker install's wallet password is shorter than ${MIN_PASSPHRASE} characters. Choose a new passphrase for this app.`
           : 'Choose a passphrase for this app.';
         goStep('passphrase');
         return null;
-      }, { backedUp: true });
+      }, { backedUp: true, imported: true });
     }),
     /** Settings' Unlock; an action asked for meanwhile (its inline prompt open) runs after it, and the wallet stays unlocked. */
     unlock: shownAt('walletError', async (f, el) => actions.unlockAndRun(f, el)),
@@ -946,6 +947,8 @@ export function createActions(app) {
     }),
     /** The Sub-wallets card (docs/design/wallets.md#sub-wallets): Derive 20 more, and Switch to a row after it asks. */
     deriveSubWallets: shownAt('subWalletsError', () => deriveSubWallets()),
+    checkEvrmore: () => checkEvrmore().catch((err) => console.warn('[satori] SATORI held on Evrmore', err)),
+    showSubWallet: shownAt('subWalletsError', (n) => showSubWallet(n)),
     askSubSwitch(n) {
       Object.assign(state, { subSwitch: n, subWalletsError: '' });
       requestAnimationFrame(() => document.querySelector('[data-test=sub-wallet-pass]')?.focus());

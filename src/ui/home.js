@@ -9,6 +9,7 @@ import { fmtNum, figure, modelText, amountText, daysText, claimParts, claimableT
 import { fmtAgo } from '../neuron/health.js';
 import { chipCard } from './contract.js';
 import { howCard } from './how.js';
+import { evrmoreCard } from './evrmore.js';
 
 const EMPTY = { status: 'idle', tone: 'idle', title: 'Starting', line: '', action: null, days: [], reasons: [], feed: [], notices: [],
   channels: { network: { state: 'idle', tone: 'idle', text: '–' }, contract: { state: 'idle', tone: 'idle', text: '–' },
@@ -152,6 +153,8 @@ export function home(a) {
       <button class="hero-act small-btn" data-test="health-check-in" hidden="${() => cachedNow() || hero().working || !h().checkIn}" disabled="${() => !!state.central.polling}"
         @click="${a.pollNow}">Check in now</button>
     </section>
+
+    ${evrmoreCard(a)}
 
     <div class="action" data-test="action" data-action="${() => card()?.id ?? false}" data-tone="${actionTone}" data-held="${() => String(held())}" hidden="${() => !card()}">
       <p data-test="action-text">${() => card()?.text ?? ''}</p>

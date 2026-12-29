@@ -9,6 +9,7 @@
 //   await c.rewardAddress() / c.setRewardAddress(address | null)   // login → GET / POST /peer/reward-address
 //   await c.lenderStatus(wallet) / c.openPools()   // GET /lender/status, /pool/open: the pool this wallet stakes with, the open ones
 //   await c.stakeWithPool(address) / c.unstakeFromPool()   // login → POST / DELETE /lender/lend (docs/design/central.md#the-pool)
+//   await c.airdropKeys(pubkeys)            // POST /airdrop/keys: the keys the airdrop's year-end load lacks
 //   await c.ice()                           // login → GET /peer/ice: { ice_servers (RTCIceServer shape), ttl (s) } for a direct link
 //   await c.baseConfig() / c.merkleProof(address)   // Base (docs/design/base.md); 404 is a CentralError
 // Errors are CentralError: status 0 for a timeout or a network failure. A
@@ -203,6 +204,9 @@ export function createCentral({ url, alias, version, fetch: fetchFn = globalThis
     /** { root, address, amountWei, amount, proof }; 404 = not in the drop, or none published (merkle.py:45-58). */
     merkleProof: (address) => call('GET', `/api/v1/merkle/proof/${encodeURIComponent(address)}`),
 
+    /** Which of these keys' Evrmore addresses wait for the airdrop's year-end load: each is kept for it, and returned
+     * → { found: [{ pubkey, address, satori }] }. At most 256 a call (docs/design/wallets.md#satori-held-on-evrmore). */
+    airdropKeys: (pubkeys) => call('POST', '/api/v1/airdrop/keys', { 'content-type': 'application/json' }, JSON.stringify({ pubkeys })),
     /** The pool this wallet stakes with (docs/design/central.md#the-pool): { pool_address, pool_wallet_address, pool_id, is_pool }. */
     lenderStatus: (wallet) => call('GET', `/api/v1/lender/status?wallet_address=${encodeURIComponent(wallet)}`),
     /** The pools open to stake with: { pools: [{ address, pool_name, commission }] }. */

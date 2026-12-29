@@ -1,0 +1,37 @@
+// Home's card for SATORI held on Evrmore under this wallet's keys (docs/design/wallets.md#satori-held-on-evrmore):
+// each key the year-end load has noted, each the airdrop holds SATORI for that is not the one in use (that one's shows
+// in Claimable), and, for an imported wallet till Dec 31, that none was found or the check did not finish.
+import { html } from '@arrow-js/core';
+import { state } from './state.js';
+import { figure } from './format.js';
+import { shortHash } from '../util.js';
+
+export const NONE = "No unclaimed Evrmore SATORI found for this wallet's keys. If you held some, import those words or that key by Dec 31.";
+export const FAILED = 'Could not check for SATORI held on Evrmore. Try again before Dec 31.';
+
+const place = (k) => (k.inUse ? "this wallet's key" : k.kind === 'import' ? 'the key Import made' : `${k.kind === 'receive' ? 'Receive' : 'Change'} ${k.index}`);
+export const recordedText = (k) => `Recorded: ${figure(k.satori)} SATORI from Evrmore on ${place(k)} (${shortHash(k.evrmore)}). `
+  + 'Nothing else to do by Dec 31. It can be claimed from January, with that key.';
+export const loadedText = (k) => `${figure(k.satori)} SATORI from Evrmore is on ${place(k)} (${shortHash(k.evrmore)}). `
+  + 'To claim it, switch to that key in Wallet, under Sub-wallets.';
+
+/** The card's lines, [{ text, show? (the row Sub-wallets should list) }]; none: no card. */
+export function evrmoreLines(e) {
+  if (!e) return [];
+  return [
+    ...e.loaded.filter((k) => !k.inUse).map((k) => ({ text: loadedText(k), show: k.n })),
+    ...e.recorded.map((k) => ({ text: recordedText(k) })),
+    ...(e.none ? [{ text: NONE }] : []),
+    ...(e.failed ? [{ text: FAILED }] : []),
+  ];
+}
+
+export function evrmoreCard(a) {
+  const lines = () => evrmoreLines(state.evrmore);
+  const show = (n) => html`<button class="primary" data-test="evrmore-show" @click="${() => a.showSubWallet(n)}">Show it in Wallet</button>`;
+  const row = (l) => html`<div class="evrmore-line"><p>${l.text}</p>${l.show == null ? '' : show(l.show)}</div>`.key(`${l.text}:${l.show}`);
+  return html`<div class="action evrmore" data-test="evrmore-card" data-tone="idle" hidden="${() => !lines().length}">
+    ${() => lines().map(row)}
+    <button data-test="evrmore-again" hidden="${() => !state.evrmore?.failed}" disabled="${() => !!state.evrmore?.checking}" @click="${a.checkEvrmore}">${() => (state.evrmore?.checking ? 'Checking…' : 'Try again')}</button>
+  </div>`;
+}

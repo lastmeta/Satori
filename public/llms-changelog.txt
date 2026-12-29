@@ -4,6 +4,13 @@ The history of what changed for agents and for people driving the page,
 newest first. The current reference is /llms.txt; read that first. An entry's
 "below" or "above" meant /llms.txt as it was then.
 
+## Changed 2026-12-29 (SATORI held on Evrmore is looked for under every key)
+
+- Opening an in-app wallet now looks under every key it holds for SATORI from Evrmore (before, only the one key Import
+  made was registered): a new Home card (`evrmore-card`) says what was noted for the year-end load, what a key other
+  than the one in use can claim, and, for an imported wallet till Dec 31, that nothing was found. New:
+  `satori.evrmore()`.
+
 ## Changed 2026-12-29 (a person can be asked before set-up, and Help is in the Menu)
 
 - Setup's first screen, and any error on its other steps, carry Help's line with the Discord invite (`ask`).

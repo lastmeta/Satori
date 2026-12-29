@@ -166,7 +166,7 @@ Read this before calling anything.
 - **Free to call** (they read, or do what the neuron does on its own
   anyway): `status`, `health`, `models`, `model`, `streams`, `predictions`,
   `nostr`, `discover`, `relayPredictions`, `records`, `record`, `base`, `quoteSend`,
-  `rewardAddress`, `go`, `poll`, `predictBase`, `stopRetrain`, `game`, `votes`, `day`, `setGameFavorites`, `dismiss`, `subWallets`, `deriveSubWallets`,
+  `rewardAddress`, `go`, `poll`, `predictBase`, `stopRetrain`, `game`, `votes`, `day`, `setGameFavorites`, `dismiss`, `subWallets`, `deriveSubWallets`, `evrmore`,
   `exportModels`, `importModels`; and `exportBackup`, which you must call yourself (above). `subscribe` and `unsubscribe` change
   what the neuron predicts and publish under its key: ask first.
 - **A daily routine counts as asking.** A person who asked you to run this
@@ -843,6 +843,19 @@ the page's JS context:
   with the same passphrase; its alias, Nostr key and link new, the old ones
   kept as earlier keys; an alias given for a job is dropped), and the page
   reloads with it; it stays one wallet in `wallets()`, with the new address.
+- SATORI held on Evrmore: the Base airdrop gave each Evrmore key's SATORI to
+  the same key's Base address, and a key never seen on Evrmore gets its share
+  only if it is in by Dec 31, 2026. The app sends every key it can derive (100
+  receive and 100 change of a words wallet, no passphrase) by itself when it
+  opens, and Home's `evrmore-card` says what it found. `await satori.evrmore()`
+  asks again → `{ loaded, recorded, failed, none }`, or null (a connected
+  wallet): `loaded`, keys the airdrop holds SATORI for now (claim with that key
+  in use: `claim`, or `useSubWallet(n, passphrase)` first, if the person asks);
+  `recorded`, keys noted for the year-end load (nothing else to do by Dec 31;
+  claimable from January); each `{ n, kind, index, evrmore, address, inUse,
+  satori }`, `n` as `subWallets()`'s; `failed`: a part did not answer, try
+  again before Dec 31; `none`: an imported wallet with neither: SATORI held on
+  Evrmore is under other words or another key, import those by Dec 31.
   A wrong passphrase throws 'Wrong passphrase', the row in use throws, and a
   row whose address is another of this app's wallets throws `This wallet is
   already in this app…`. Only on the person's request; export the backup

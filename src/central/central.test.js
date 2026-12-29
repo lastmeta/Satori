@@ -260,6 +260,13 @@ describe('the pool (docs/design/central.md#the-pool)', () => {
     expect(await client(fetch).openPools()).toEqual(open);
     expect(calls.map((c) => c.headers)).toEqual([{}, {}]);
   });
+  test("the airdrop's keys: POST /airdrop/keys { pubkeys }, no login; what it found", async () => {
+    const found = [{ pubkey: '02ab', address: 'E', satori: '2.5' }];
+    const { fetch, calls } = mockFetch({ 'POST /api/v1/airdrop/keys': () => json(200, { found }) });
+    expect(await client(fetch).airdropKeys(['02ab', '03cd'])).toEqual({ found });
+    expect(calls).toMatchObject([{ method: 'POST', headers: { 'content-type': 'application/json' } }]);
+    expect(JSON.parse(calls[0].body)).toEqual({ pubkeys: ['02ab', '03cd'] });
+  });
   test('stake with one: signed in, POST { pool_address }; unstake: DELETE; refusals keep their words', async () => {
     const { fetch, calls } = mockFetch({ ...login(), 'POST /api/v1/lender/lend': () => json(200, { id: 1, lender_id: 2, pool_id: 9 }),
       'DELETE /api/v1/lender/lend': () => json(200, { message: 'Lending relationship removed successfully' }) });

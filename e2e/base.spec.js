@@ -5,6 +5,9 @@
 // and the next batch, Unstake, sends; the agent API.
 import { expect, test } from '@playwright/test';
 import { readFileSync } from 'node:fs';
+import { HDKey } from '@scure/bip32';
+import { mnemonicToSeedSync } from '@scure/bip39';
+import { bytesToHex } from '@noble/hashes/utils';
 import { fakeSatori, E18 } from '../test/fake-satori.js';
 import { createChain } from '../src/chain/index.js';
 import { DEFAULTS, SATORI_DAILY_URL } from '../src/chain/config.js';
@@ -503,4 +506,25 @@ test('a batch that never mines: past the max fee it says so (Settings); within i
     expect.stringMatching(/^Satori contract batch stuck: sent again with a higher fee \([\d.]+ gwei\)$/),
     expect.stringMatching(/^Satori contract batch stuck: a higher fee \([\d.]+ gwei\) would pass the max fee$/)]));
   expect(central.prod).toEqual([]);
+});
+
+// An imported words wallet: Home says which of its keys waits for the year-end load, and which the airdrop holds for.
+test('SATORI held on Evrmore: an imported wallet is told what its keys hold', async ({ context, page }) => {
+  const { s, central } = await setup(context);
+  const words = `${'abandon '.repeat(11)}about`;
+  const key = (path) => bytesToHex(HDKey.fromMasterSeed(mnemonicToSeedSync(words)).derive(path).publicKey);
+  const noted = key("m/44'/175'/0'/0/0");
+  central.airdrop = { [noted]: { pubkey: noted, address: 'E', satori: '2.5' } };
+  s.airdrop[evmAddress(key("m/44'/175'/0'/1/40")).toLowerCase()] = 7n * E18;
+  await openApp(page);
+  await page.evaluate(([w, p]) => window.satori.setup({ walletWords: w, passphrase: p }), [words, PASS]);
+  const card = page.locator('[data-test=evrmore-card]');
+  await expect(card).toContainText('Recorded: 2.5 SATORI from Evrmore on Receive 0', { timeout: LOAD_TIMEOUT });
+  await expect(card).toContainText('7 SATORI from Evrmore is on Change 40');
+  await phoneShot(page, 'evrmore-card');
+  expect(central.airdropSent[0]).toHaveLength(201);
+  expect(await page.evaluate(() => window.satori.evrmore())).toMatchObject({ failed: false, none: false,
+    recorded: [{ n: 1, kind: 'receive', index: 0, satori: '2.5' }], loaded: [{ n: 82, kind: 'change', index: 40, satori: '7' }] });
+  await page.locator('[data-test=evrmore-show]').click();
+  await expect(page.locator('[data-test=sub-wallet-row][data-n="82"]')).toBeVisible();
 });

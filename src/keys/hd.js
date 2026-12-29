@@ -57,16 +57,21 @@ function pubkeys(hd) {
   return out;
 }
 
+/** Row n of `hd`: which chain and index its key is, and its two addresses. */
+const rowFor = (hd, pubkey, n) => {
+  const at = atOf(n);
+  return { n, kind: !at ? 'import' : at.change ? 'change' : 'receive', index: at?.index ?? null,
+    path: at ? pathOf(at) : hd.words === 12 ? STANDARD_PATH : null, evrmore: evrmoreAddress(pubkey), address: evmAddress(pubkey), inUse: n === rowOf(hd.at) };
+};
+
 /** The Sub-wallets card's list, or null (not imported from words). path: null for 24 words' own key (no path). */
 export function subWallets(hd) {
   if (!hd) return null;
-  const inUse = rowOf(hd.at);
-  return { at: hd.at, count: hd.count, rows: pubkeys(hd).map((pubkey, n) => {
-    const at = atOf(n);
-    return { n, kind: !at ? 'import' : at.change ? 'change' : 'receive', index: at?.index ?? null,
-      path: at ? pathOf(at) : hd.words === 12 ? STANDARD_PATH : null, evrmore: evrmoreAddress(pubkey), address: evmAddress(pubkey), inUse: n === inUse };
-  }) };
+  return { at: hd.at, count: hd.count, rows: pubkeys(hd).map((pubkey, n) => rowFor(hd, pubkey, n)) };
 }
+
+/** The rows with their public keys, at least `least` of each chain whatever the card lists (evrmore.js). */
+export const keyRows = (hd, least) => pubkeys({ ...hd, count: Math.max(hd.count, least) }).map((pubkey, n) => ({ pubkey, ...rowFor(hd, pubkey, n) }));
 
 /** Which key row n is (null: the import's own), or a throw: not listed. */
 export function rowAt(hd, n) {
