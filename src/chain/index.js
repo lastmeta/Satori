@@ -191,6 +191,13 @@ export function createChain({ config, transport, pollingInterval = 1000, settle 
     ...Object.fromEntries(UPGRADEABLE.map((n) => [`uups.${n}`, c(n, uupsAbi)])) };
   const read = (call) => client.readContract(call);
   const many = (contracts) => client.multicall({ contracts, allowFailure: false });
+  /** A multicall whose calls may each fail, but not its request (viem gives that to each entry as aggregate3's): that throws. */
+  const some = async (contracts) => {
+    const results = await client.multicall({ contracts, allowFailure: true });
+    const lost = results.find((r) => r.error?.functionName === 'aggregate3');
+    if (lost) throw lost.error;
+    return results;
+  };
   /** A SATORI send within `from`'s balance, else said in a line before anything is asked (vote's words), not viem's revert. */
   async function heldSatori(from, wei) {
     const balance = await read(token('balanceOf', [from]));
@@ -212,10 +219,10 @@ export function createChain({ config, transport, pollingInterval = 1000, settle 
    */
   async function poolPairs(pools) {
     const of = (address) => (functionName) => ({ address, abi: pairAbi, functionName });
-    const tokens = (await client.multicall({ allowFailure: true, contracts: pools.flatMap((p) => ['token0', 'token1'].map(of(p))) }))
+    const tokens = (await some(pools.flatMap((p) => ['token0', 'token1'].map(of(p)))))
       .map((r) => (r.status === 'success' ? r.result : null));
     const asked = [...new Set(tokens.filter(Boolean))];
-    const said = asked.length ? await client.multicall({ allowFailure: true, contracts: asked.flatMap((t) => ['symbol', 'decimals'].map(of(t))) }) : [];
+    const said = asked.length ? await some(asked.flatMap((t) => ['symbol', 'decimals'].map(of(t)))) : [];
     const facts = new Map(asked.map((t, i) => [t, said[2 * i].status === 'success' && said[2 * i + 1].status === 'success'
       ? { symbol: said[2 * i].result, decimals: said[2 * i + 1].result } : null]));
     return pools.map((_, i) => {
@@ -593,22 +600,23 @@ export function createChain({ config, transport, pollingInterval = 1000, settle 
      * prediction flow"). Three multicalls: the streams' adapter and config, the adapters' addresses, their displays.
      * A stream whose unit is 'tick' holds a Uniswap V3 tick and its provider is the pool: its pair is asked too
      * (poolPairs, two more multicalls), `tickPrice`, what shows the tick as a price (streamOrientation.js). A pool or
-     * token that does not answer leaves it out, and the tick reads as it is.
+     * token that does not answer leaves it out, and the tick reads as it is. A request the chain does not answer
+     * throws: a price stream read as its tick would turn a call on it round.
      * → [{ decimals, unit, label, tickPrice?: { decimals0, decimals1, symbol0, symbol1 } }] in the order of `ids`; null
      * for a stream with no adapter (set by its key) or unread
      */
     async streamDisplays(ids) {
       if (!ids.length) return [];
-      const metas = (await client.multicall({ allowFailure: true, contracts: ids.map((id) => registry('streams', [BigInt(id - 1)])) }))
+      const metas = (await some(ids.map((id) => registry('streams', [BigInt(id - 1)]))))
         .map((r) => (r.status === 'success' && r.result[3] ? { provider: r.result[0], adapterId: r.result[3], config: r.result[5] } : null));
       const adapterIds = [...new Set(metas.filter(Boolean).map((m) => m.adapterId))];
       if (!adapterIds.length) return ids.map(() => null);
-      const at = new Map((await client.multicall({ allowFailure: true, contracts: adapterIds.map((a) => registry('adapter', [a])) }))
+      const at = new Map((await some(adapterIds.map((a) => registry('adapter', [a]))))
         .map((r, i) => [adapterIds[i], r.status === 'success' ? r.result : null]));
       const asked = metas.map((m) => (m && at.get(m.adapterId) ? m : null));
       const live = asked.filter(Boolean);
-      const shown = live.length ? await client.multicall({ allowFailure: true, contracts: live.map((m) => ({ address: at.get(m.adapterId),
-        abi: adapterUiAbi, functionName: 'valueDisplay', args: [m.provider, m.config] })) }) : [];
+      const shown = live.length ? await some(live.map((m) => ({ address: at.get(m.adapterId),
+        abi: adapterUiAbi, functionName: 'valueDisplay', args: [m.provider, m.config] }))) : [];
       let k = 0;
       const displays = asked.map((m) => {
         if (!m) return null;
@@ -616,7 +624,7 @@ export function createChain({ config, transport, pollingInterval = 1000, settle 
         return r.status === 'success' ? { decimals: r.result[0], unit: r.result[1], label: r.result[2] } : null;
       });
       const ticks = ids.map((_, i) => i).filter((i) => displays[i]?.unit.toLowerCase() === 'tick' && !same(metas[i].provider, zeroAddress));
-      const pairs = ticks.length ? await poolPairs(ticks.map((i) => metas[i].provider)).catch(() => []) : [];
+      const pairs = ticks.length ? await poolPairs(ticks.map((i) => metas[i].provider)) : [];
       ticks.forEach((i, n) => { if (pairs[n]) displays[i].tickPrice = pairs[n]; });
       return displays;
     },

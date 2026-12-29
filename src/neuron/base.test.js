@@ -3,7 +3,7 @@
 // transport) and a Map for the database.
 import { forecast } from '../engine/index.js';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
-import { formatEther, formatGwei, parseEther, zeroAddress } from 'viem';
+import { custom, formatEther, formatGwei, parseEther, zeroAddress } from 'viem';
 import { publicKey, evmAddress, signDigest } from '../keys/keys.js';
 import { fakeSatori, E18 } from '../../test/fake-satori.js';
 import { CentralError } from '../central/index.js';
@@ -680,6 +680,20 @@ describe('createBase', () => {
     s.pair = null; // the pool does not answer: the tick alone, and what is kept stays
     expect((await b.gameStreams()).streams.find((x) => x.streamId === 78).display).toEqual(tick);
     expect(orientationFor(78)).toMatchObject({ inverted: true });
+  });
+
+  test("a price stream whose read the chain does not answer: the Game says so, never its tick as its price; Contract Streams reads it by the pair kept", async () => {
+    const tick = { decimals: 0, unit: 'tick', label: 'Uniswap V3 TWAP tick' };
+    s.streams[79] = { game: 79, named: false, cadence: 60, name: 'SATORI/USDC', history: [{ hour: H0, value: 290116n }], display: tick, pool: true };
+    let lost = false;
+    const request = (r) => (lost && r.method === 'eth_call' && JSON.stringify(r.params).includes('d21220a7') // token1()
+      ? Promise.reject(new Error('Too Many Requests')) : rpc.request(r));
+    const b = createBase({ db, alias, walletAddress: walletKey.evmAddress, wallet: () => wallet, central: () => central,
+      transport: custom({ request }, { retryCount: 0 }), now: () => at.t, setTimeout: () => 0, clearTimeout: () => {} });
+    await b.gameStreams();
+    lost = true;
+    await expect(b.gameStreams()).rejects.toThrow('Too Many Requests');
+    expect((await b.voteStreams()).streams.find((x) => x.streamId === 79).display).toEqual({ tickPrice: { decimals0: 6, decimals1: 18, symbol0: 'USDC', symbol1: 'SATORI' } });
   });
 
   test("a stream's name as shown: a Sentiment stream's capitalized and said to be one", () => {

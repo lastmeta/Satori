@@ -17,7 +17,7 @@ import {
 import { createChain, errorText, panicOf, same, DEFAULT_GAME, DOWN, UP, ROUND_S, VOTE_TEXT } from '../chain/index.js';
 import { checkRpcSetting, loadConfig, rpcUrls } from '../chain/config.js';
 import { createChannels } from '../chain/channels.js';
-import { rememberOrientation } from '../chain/streamOrientation.js';
+import { displayFor, rememberOrientation } from '../chain/streamOrientation.js';
 import { explainForecast as engineForecast, STEP_S } from '../engine/index.js';
 import { createSchedule } from './schedule.js';
 import { createWork } from './work.js';
@@ -114,14 +114,16 @@ export function directionFor(forecast, history) {
 }
 
 /**
- * How streams' values read (chain.streamDisplays; unread: null each). A price stream's pair is kept by the stream's id
- * (streamOrientation.js), for what shows a stream by its id alone; `learned` runs when a pair was news.
+ * How streams' values read (chain.streamDisplays; a request unanswered throws). A price stream's pair is kept by the
+ * stream's id (streamOrientation.js), for what shows a stream by its id alone; `learned` runs when a pair was news.
  */
 async function displaysOf(chain, ids, learned = () => {}) {
-  const displays = await chain.streamDisplays(ids).catch(() => ids.map(() => null));
+  const displays = await chain.streamDisplays(ids);
   if (displays.map((d, i) => rememberOrientation(ids[i], d)).some(Boolean)) learned();
   return displays;
 }
+/** For what no call is made on: a read unanswered takes each stream's display as far as it was kept (a price's pair; else null). */
+const keptDisplays = (ids) => () => ids.map(displayFor);
 
 /** Registry history → the engine's points (the value's scale does not matter to a direction). */
 export const toPoints = (history) => history.map(({ hour, value }) => ({ ts: hour * 3600, value: Number(value) }));
@@ -297,7 +299,8 @@ export async function runBatch({ chain, alias, db, forecast = engineForecast, ma
     const list = await chain.streams();
     // how each stream's values read (the adapter's decimals), kept with its game for the Models tab; unread: plain numbers.
     // The batch itself forecasts and sends on the chain's own values: a price stream's ticks, and the tick's direction
-    const displays = chain.streamDisplays ? await displaysOf(chain, list.map((g) => g.streamId)) : [];
+    const read = list.map((g) => g.streamId);
+    const displays = chain.streamDisplays ? await displaysOf(chain, read).catch(keptDisplays(read)) : [];
     for (const [i, g] of list.entries()) {
       const history = await chain.history(g.streamId);
       const step = stepFor(g.cadenceMinutes);
@@ -725,7 +728,8 @@ export function createBase({ db, alias, walletAddress, wallet, central, defaultR
       const { chain } = await chainNow();
       const list = await chain.streams({ all: true });
       const ids = list.map((g) => g.streamId);
-      const [names, displays, totals] = await Promise.all([chain.streamNames(ids), displaysOf(chain, ids, changed), chain.votes(list.map((g) => g.gameId))]);
+      const [names, displays, totals] = await Promise.all([chain.streamNames(ids), displaysOf(chain, ids, changed).catch(keptDisplays(ids)),
+        chain.votes(list.map((g) => g.gameId))]);
       const all = totals.burned + totals.defaultWeight;
       const streams = list.map((g, i) => {
         const isDefault = g.gameId === DEFAULT_GAME;

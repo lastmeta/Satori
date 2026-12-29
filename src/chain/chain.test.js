@@ -238,6 +238,15 @@ describe('the batch\'s pieces', () => {
     s.pair = null; // the pool does not answer
     expect(await chain.streamDisplays([1, 2])).toEqual([s.streams[1].display, tick]);
   });
+  test('streamDisplays: a request the chain does not answer throws, at each of its multicalls (a price read as none would turn a call round)', async () => {
+    s.streams[2] = { game: 2, named: false, cadence: 60, history: [], display: { decimals: 0, unit: 'tick', label: 'Uniswap V3 TWAP tick' }, pool: true };
+    for (let lost = 1; lost <= 5; lost++) {
+      let n = 0;
+      const request = (r) => (r.method === 'eth_call' && ++n === lost ? Promise.reject(new Error('Too Many Requests')) : rpc.request(r));
+      const cut = createChain({ config: DEFAULTS, transport: custom({ request }, { retryCount: 0 }) });
+      await expect(cut.streamDisplays([2]), `the ${lost}. request lost`).rejects.toThrow('Too Many Requests');
+    }
+  });
   test('history: the whole ring, oldest first', async () => {
     s.streams[1].history = Array.from({ length: 900 }, (_, i) => ({ hour: i, value: BigInt(i) }));
     const h = await chain.history(1);
