@@ -54,7 +54,7 @@ export const DEFAULTS = Object.freeze({
 const CHAIN_ID = DEFAULTS.chainId;
 
 export const FALLBACK_RPC = DEFAULTS.fallbackRpc;
-// Satori Daily, the dapp (contract/satori-ui), where a wallet plays by hand; the neuron plays only automatically.
+// Satori Daily, the dapp (contract/satori-ui), where a wallet plays by hand, as in the Game tab.
 export const SATORI_DAILY_URL = DEFAULTS.dailyUrl;
 /** Uniswap's swap from Base ETH into SATORI, where a person buys it (the owner, 2026-11-17); none off mainnet. */
 export const buyUrl = (c) => (c.chainId === MAINNET.chainId ? `https://app.uniswap.org/swap?chain=base&inputCurrency=ETH&outputCurrency=${c.token}` : '');
