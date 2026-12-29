@@ -1,12 +1,10 @@
 # Roadmap
 
-The steps, as the owner set them (2026-10-15: [../intent/INTENT.md](../intent/INTENT.md)),
-and what is left. What is built is in [../design/](../design/OVERVIEW.md); this
-folder keeps what is left of each part, researched against Satori Lite
+The steps, in order, and what is left. What is
+built is in [../design/](../design/OVERVIEW.md); this folder keeps what is left of each part, researched against Satori Lite
 (`../neuron`), satorilib, central and the contracts, with file:line evidence:
 [runtime](runtime.md), [Nostr transport](transport.md), [chain](chain.md),
 [engine](engine.md), [market](market.md) (a proposal), [bounties](bounties.md) (a proposal). The daily push is built: [../design/push.md](../design/push.md). Blockers outside this repo: [../issues/](../issues/README.md).
-Questions for the owner: [../inbox/QUESTIONS.md](../inbox/QUESTIONS.md).
 
 ## Steps
 
@@ -31,7 +29,7 @@ Questions for the owner: [../inbox/QUESTIONS.md](../inbox/QUESTIONS.md).
    nginx-proxy at https://app.satorinet.io (neuron. and satori.satorinet.io redirect there);
    Settings' defaults set at build time (`VITE_*`), the CSP from `csp.js` on
    every response ([../design/deploy.md](../design/deploy.md)).
-10. ✅ **Migrate in, never back** (owner, 2026-10-16): the keys in one record
+10. ✅ **Migrate in, never back**: the keys in one record
    of this app's own (the wallet sealed with PBKDF2-SHA256 and AES-256-GCM,
    any Unicode passphrase of 8 or more), a Dockerized Neuron's files
    translated on import, every earlier profile carried forward (the wallet at
@@ -45,14 +43,13 @@ Questions for the owner: [../inbox/QUESTIONS.md](../inbox/QUESTIONS.md).
    wallet check on the Base address central pays (`wallet_address`,
    central d8a2085), so no Evrmore code is left
    ([../design/central.md](../design/central.md#the-wallets-link)).
-11. ✅ **Home: is it predicting, is anything broken?** (owner, 2026-10-16:
-   [../intent/ui.md](../intent/ui.md), the approved
+11. ✅ **Home: is it predicting, is anything broken?** (the approved
    [mockup](../design/home-mockup.html)): an activity log, one health status
    with at most one action card, the day strip, the Central/Base/Network
    chips; four tabs, phone first, a dashboard on a computer; the inline
    Unlock; `window.satori.health()` and `go()`
    ([../design/health.md](../design/health.md)).
-12. ✅ **Models tab** (owner, 2026-10-18: [../intent/ui.md](../intent/ui.md)):
+12. ✅ **Models tab**:
    the engine's status (working or resting, the models by kind, when they
    trained and run next, how they do against no change), every model named
    for the stream it predicts (central's, the Base batch's, the Nostr
@@ -69,7 +66,7 @@ Questions for the owner: [../inbox/QUESTIONS.md](../inbox/QUESTIONS.md).
 13. **Runtime hardening**: ✅ the catch-up pass after the device sleeps,
    and ✅ failures retried in minutes (2026-10-19,
    [runtime.md](runtime.md#catch-up-pass), [../design/central.md](../design/central.md#errors));
-   from the review of 2026-10-19 (the owner approved four more): ✅ the wallet
+   from the review of 2026-10-19, four more: ✅ the wallet
    locks on its own, Backup and Send ask the passphrase each time, Send's
    review ([../design/keys.md](../design/keys.md#the-wallet-locks-on-its-own));
    ✅ a first visit you can watch: Setup at once, the engine's progress, the
@@ -79,7 +76,7 @@ Questions for the owner: [../inbox/QUESTIONS.md](../inbox/QUESTIONS.md).
    contract and the relays, a batch that never mines
    ([../design/health.md](../design/health.md#the-contract-unused),
    [../design/base.md](../design/base.md#a-batch-that-never-mines)); and
-   the last three (the owner approved them 2026-10-19): ✅ hardening where
+   the last three: ✅ hardening where
    the code and the network come from: HSTS, the Base RPC pinned in the
    build, central's contract addresses checked never used, a max fee on
    every transaction, CCIP-read off, address changes noted on Home, the
@@ -97,8 +94,7 @@ Questions for the owner: [../inbox/QUESTIONS.md](../inbox/QUESTIONS.md).
    the import capped and its errors without secrets, the build's version
    stamped, secrets wiped where JS can ([../design/keys.md](../design/keys.md#secrets-in-memory)).
    Left: the keys in a worker ([runtime.md](runtime.md)).
-14. ✅ **A reward address** (owner, 2026-10-19: "in the settings or in the
-   wallet"): Settings › Reward address, where the Satori Service sends the
+14. ✅ **A reward address**: Settings › Reward address, where the Satori Service sends the
    rewards instead of the wallet (a Base address; checked, signed in by the
    alias, free), `rewardAddress()` and `setRewardAddress()`, noted on Home
    ([../design/central.md](../design/central.md#the-reward-address));
@@ -111,14 +107,13 @@ Questions for the owner: [../inbox/QUESTIONS.md](../inbox/QUESTIONS.md).
    importing a Docker neuron's keys is a move (both would predict for one
    alias; the chain refuses a second batch per round), so Import could say
    to stop the Docker neuron.
-16. **A market of data streams** (owner, 2026-10-20:
-   [../intent/network.md](../intent/network.md)): paid streams, paid per
+16. **A market of data streams**: paid streams, paid per
    observation in SATORI on Base with no gas per payment. A proposal, not
    approved: [market.md](market.md) (Base payment channels compared with
    Evrmore's Spilman channels, the contract, the flow over the relays, a
    track record, the steps). The fixes to today's relay code wait on it.
-17. **Wallet, alias, accounts** (owner, 2026-10-23,
-   [../design/wallets.md](../design/wallets.md)): the alias key is the
+17. **Wallet, alias, accounts**
+   ([../design/wallets.md](../design/wallets.md)): the alias key is the
    wallet's **alias**; one app holds several accounts (a wallet, its alias, its
    own database), one active at a time; a wallet can be connected from an
    outside wallet. A. ✅ the words (alias; "Create a wallet"). B. several
@@ -138,7 +133,7 @@ Questions for the owner: [../inbox/QUESTIONS.md](../inbox/QUESTIONS.md).
 - **Words that open in a standard wallet.** The 24 words are satorilib's
   scheme (the secret as BIP39 entropy), so MetaMask derives another account
   from them; Backup shows the private key for that. Whether new neurons use
-  BIP32 paths is an owner decision ([../inbox/QUESTIONS.md](../inbox/QUESTIONS.md)).
+  BIP32 paths is not decided.
 - **A new default central keeps the old central's data.** When a build
   changes its default central (as the deployment's move from central2 to prod
   did, 2026-10-31), a browser that never saved one follows it but keeps central2's

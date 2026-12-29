@@ -1,11 +1,10 @@
 # Models: the engine, model by model
 
-[← OVERVIEW](OVERVIEW.md) · intent: [../intent/ui.md](../intent/ui.md) (the
-owner's direction, 2026-10-18) · the engine: [engine.md](engine.md)
+[← OVERVIEW](OVERVIEW.md) · the engine: [engine.md](engine.md)
 
-The owner's ask: the neuron is an ETL process (streams come in, get
+The neuron is an ETL process (streams come in, get
 combined, a model is trained, it predicts, and the predictions are loaded
-into central, Base and Nostr), and nothing showed that line. Not a canvas:
+into central, Base and Nostr), and a person needs to see that line. Not a canvas:
 the simplest view. The **Models** tab (Home · Models · Streams · Wallet ·
 Settings) shows:
 
@@ -78,7 +77,7 @@ destinations: network  { status: 'accepted' | 'pending', ref: null }            
 Under each output's chart in the drill-in, **How it did**: the last 50
 outcomes as a line, and what this app forecast for each, dashed: the
 Prediction Streams card's chart (`recordChart`), on this app's own
-forecasts (owner, 2026-10-26). `src/neuron/outcomes.js` pairs them: each
+forecasts. `src/neuron/outcomes.js` pairs them: each
 forecast (central: `predictions`' `t2`, made at `made_at` for 24 h later;
 Relays: `relay_predictions`, one cadence ahead) with the first observation
 at or after its time, within half a horizon; an outcome forecast twice keeps
@@ -137,16 +136,15 @@ tinted pill: "7% better" green, "Same as no change" grey-blue (on a phone
 "Same"), "12% worse" amber, "Not scored yet" in a dashed outline. The list
 row, the drill-in's header and the status bar's legend say the same. (It
 was an icon in a circle beside a symbol, ✓ "−3%", = "+1%", "new": the
-owner read neither.) The pill's ink is the colour mixed 65% toward the text,
+person read neither.) The pill's ink is the colour mixed 65% toward the text,
 so it reads on its tint in light and dark. The amber is the model's own mark
 against no change, not the engine's status: the fade already pulls a weak
 model toward no change, and nothing needs the person.
 
 ## The training pass
 
-The owner, 2026-10-18 ([../intent/engine.md](../intent/engine.md)): "Why
-aren't you doing anything? I can see that you have work to do." The tab
-said *Resting* over "Beats no change on 0 of 83 · ties 2 · worse 0 · 81 not
+A person who sees work waiting expects the neuron to be doing it. The tab
+once said *Resting* over "Beats no change on 0 of 83 · ties 2 · worse 0 · 81 not
 scored yet": those 81 specs were stored before migration 11, and only a
 poll scored a model, so they waited up to 11 h. The neuron never rests
 while a model it runs lacks a current fit.
@@ -223,13 +221,10 @@ went to prod.
 
 ## Retrain
 
-The owner, 2026-10-18 ([../intent/engine.md](../intent/engine.md)): "The
-first thing I want to do as a user is tell the neuron to keep training on
-the models that are worse than naive. A button in the model details screen,
-near the top right, that tells it to **Retrain**, meaning it'll keep
-training till it finds a better model, then stops."
+**Retrain**, a button in the model's details, tells the neuron to keep training
+on a model that is worse than no change until it finds a better one, then stop.
 
-What it is for, in the owner's terms: a person who sees a model losing to
+What it is for: a person who sees a model losing to
 no change can make the neuron work on that one model now, instead of
 waiting for one mutation per poll, and it stops by itself once it has
 something better, or says plainly that it could not.
@@ -482,7 +477,7 @@ a phone, two short lines: "Now 3,153.92" and "in 24 h 3,141.01 ↓"); where
 its predictions go, as tiny text tags in the chip style ("Network",
 "Contract", "Relays": the pictograms they replaced were unreadable). Above it, on the left, the
 filters **Network · Contract · Relays**, each with its count: three toggles,
-all on at first (the owner, 2026-10-18: "remove the All filter button").
+all on at first (there is no All button).
 A tap turns one off or on again (`aria-pressed`, the selected style), and
 the list shows the models whose predictions go to any one that is on; the
 last one on stays on (a tap on it does nothing), so the filters never empty
@@ -497,7 +492,7 @@ chooses, Escape closes back to the button, Tab or a tap elsewhere closes;
 the button and each item are 44 px tall. The choice is kept on this device
 (`localStorage` `satori-models-sort`, read and written in try/catch as the
 theme is, `src/ui/prefs.js`). (It was two segmented buttons, Quality ·
-Name, which the owner did not read as a sort.) A computer shows a dense
+Name, which did not read as a sort.) A computer shows a dense
 table; a phone shows each row as the name and where it goes, then the mark,
 the kind, the inputs and the values, wrapping, never cut. A tap opens the drill-in; the back link
 returns to the list where it was.

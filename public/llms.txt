@@ -20,7 +20,7 @@ welcome).
 
 ## Glossary
 
-The words the page shows, and the code's names (docs/intent/ui.md):
+The words the page shows, and the code's names (docs/words.md):
 
 - the **Satori Service** ("Service") = central, Satori's server; free to
   submit to. Its address is the one URL Settings shows ("Satori Service
@@ -319,7 +319,7 @@ Every method is below; `await satori.status()` shows everything at once.
   resent with the next poll. Pending predictions older than 22 h (2 × 11 h)
   are dropped. Every call to central is resent once on a network error, a
   timeout or a 5xx.
-- Model (the engine, `src/engine/`, docs/design/engine.md): after the owner's
+- Model (the engine, `src/engine/`, docs/design/engine.md): after the
   `namaste_club` engine. History is cut into 12 h UTC buckets (the last value
   in each) and turned into returns r = v_k / v_(k-1) - 1 (changes
   v_k − v_(k-1) for a series with any value ≤ 0). A forecast predicts a
@@ -404,9 +404,8 @@ Every method is below; `await satori.status()` shows everything at once.
   old; then each new one. Each new
   observation (34601) of the stream is stored, forecast one cadence ahead
   (the engine with the stream's `cadence_seconds`, a day when it has none,
-  as its step and its horizon; a forecast is one cadence ahead, the owner's
-  rule) and published
-  as `<stream>_pred` with `value` = the forecast as a string (`"82378.5"`),
+  as its step and its horizon; a forecast is one cadence ahead)
+  and published as `<stream>_pred` with `value` = the forecast as a string (`"82378.5"`),
   `seq_num` = our last + 1. A value with no number is echoed. The engine
   reads the stream's last 400 cadences (a daily stream ~400 days), and older
   observations are pruned daily; one older than that is not kept. Relay
@@ -1974,8 +1973,7 @@ build step beyond Vite, MIT licensed.
   contracts', `storage.md`: tables, migrations, meta keys, the checkpoint rule and recovery, `pwa.md`: the
   installed app, `deploy.md`: the image and the build variables); `docs/plans/`:
   the roadmap and what is left of each part; `docs/issues/`: open issues
-  outside this repo; `docs/inbox/QUESTIONS.md`: open questions for the
-  owner.
+  outside this repo.
 - `scripts/`: parity-vector generators run against satorilib and
   namaste_club (Python; `bvar_parity.py` for bvar), and
   `profile_fixtures.mjs` (the keys each earlier version stored); `backtest.mjs`

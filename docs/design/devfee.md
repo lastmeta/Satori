@@ -12,7 +12,7 @@ two people 50/50. A splitter's shares never change; each slot's address can (the
 moves it), and nothing arrives on its own: a slot's SATORI waits in its splitter until a
 `withdraw` pays it, to the slot's payee whoever calls it.
 
-**Who sees it** (the owner, 2026-10-29: "it's not for anybody else"). The **Dev Fee** tab
+**Who sees it**: only the wallets it concerns. The **Dev Fee** tab
 is in the menu only when the wallet holds a slot in a splitter of the tree, or is (or was
 offered) a splitter's authority. The tree is walked from the token each time (A, then the
 splitters among its payees), so nothing is configured and a slot moved to the wallet shows
@@ -23,7 +23,7 @@ Every action is the wallet's (the inline Unlock in its card; gas from the wallet
 
 ## The cards
 
-- **How it splits** (the owner, 2026-10-29: "a representation of the contract"), at the top:
+- **How it splits**, a picture of the contract, at the top:
   the tree as a picture. The top splitter, then each branch as a box (its authority, or
   none; what share must agree to redirect it), then every payee as a dot with its share on
   its line and what it has not claimed yet (its `releasable` plus its part of what still
@@ -31,7 +31,7 @@ Every action is the wallet's (the inline Unlock in its card; gas from the wallet
   carries a word, explained under the picture: **move** (its own slot), **vote** (redirect
   the branch it is in, with the others' agreement), **redirect** (as the branch's authority,
   alone). It shows the line down to the wallet's own splitter and everything under it, not the
-  siblings (the owner, 2026-10-29); the top's authority sees everything, a branch's authority
+  siblings; the top's authority sees everything, a branch's authority
   every branch but only its own branch's payees. Display only: `devFee()` and the actions below cover it.
 
 - **Your share**, one per slot: the splitter, "50% of this splitter · 30% of the whole dev

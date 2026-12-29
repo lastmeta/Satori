@@ -11,13 +11,13 @@ goes further than Lite (it claims on-chain rewards, lets only our wallet
 stake with the alias, mirrors the engine's predict gate), the browser
 follows the dapp.
 
-**Staking (the owner's word, 2026-10-18).** On-chain, staking with this
+**Staking.** On-chain, staking with this
 neuron is the wallet's `delegatePredictionPower(alias)`: the SATORI stays
 in the wallet and earns. Everything
 people and agents read says stake and unstake (Lite's word); the contracts
 and the code keep their names, and Lock and Unlock stay the passphrase's.
 
-**Automatic by default (the owner, 2026-10-25).** On-chain the neuron plays
+**Automatic by default.** On-chain the neuron plays
 through the alias's daily batch; by hand is the Game tab
 ([Played by hand](#played-by-hand)) or **Satori Daily**, the dapp at
 https://games.satorinet.io (`SATORI_DAILY_URL`, `src/chain/config.js`). The
@@ -316,9 +316,8 @@ Port of `submitBasePredictions` (START:1143-1236) and `submit_batch`
    oldest first; `C/SatoriRegistry.sol:1375-1393`). Values are `int232`;
    only their ratios matter here.
 4. **Forecast** with the engine (`src/engine/`) one cadence ahead, and at
-   least the 24 h a round scores (the owner's rule,
-   [../intent/engine.md](../intent/engine.md);
-   [engine.md](engine.md#the-step-and-the-horizon)): horizon = max(24 h, the
+   least the 24 h a round scores
+   ([engine.md](engine.md#the-step-and-the-horizon)): horizon = max(24 h, the
    cadence), cut into n = max(1, floor(horizon / max(12 h, cadence))) equal
    steps, step = horizon / n, so the forecast lands exactly on the horizon. A
    stream that updates at least every 12 h is forecast in two 12 h steps,
@@ -335,8 +334,8 @@ Port of `submitBasePredictions` (START:1143-1236) and `submit_batch`
    `direction_from(forecast, latest)` (BP:141-143), where `forecast` is
    Lite's latest relay `_pred` for the stream (START:1200-1206), t2 at the
    stream's cadence ([nostr.md](nostr.md#the-engines-step)).
-   **A tie follows the stream's last move** (the owner, 2026-10-19;
-   `directionFor`, `src/neuron/base.js`): a forecast equal to the latest
+   **A tie follows the stream's last move**
+   (`directionFor`, `src/neuron/base.js`): a forecast equal to the latest
    value (a `naive` or no-opinion model: too little history, or `bar1` with
    weight or φ 0) answers UP if the most recent change in the stream's
    registry history was up, DOWN if it was down; the int232 values are
@@ -396,7 +395,7 @@ Port of `submitBasePredictions` (START:1143-1236) and `submit_batch`
 
 ### Played by hand
 
-The Game tab (owner, 2026-10-25) is where the person plays the Satori contract
+The Game tab is where the person plays the Satori contract
 themselves. The game clashes with the daily batch, so there is one switch,
 `base_play` (`'auto'`, the default, or `'manual'`), kept in the database and
 in `base().play`:
@@ -417,7 +416,7 @@ shows at once and is stored meanwhile (`setPlay`, `src/actions.js`). Agents:
 
 ### The game
 
-The Game tab's game (owner, 2026-10-25): a much simplified dapp
+The Game tab's game is a much simplified dapp
 (`contract/satori-ui`), one stream at a time, filling the phone's screen
 between the header and the tab bar.
 
@@ -472,8 +471,8 @@ between the header and the tab bar.
   A play noted without its calls (before they were kept) has them read from
   its transaction (`chain.batchOf`).
 - **Already predicted, not with the game** (this round, e.g. the app's own batch): the game plays as usual, and Submit says it was sent
-  without sending those (owner, 2026-10-25: it doesn't matter, and must not
-  confuse). Only the others go in the transaction; none left: nothing sent.
+  without sending those (it changes nothing for the person, and must not
+  confuse them). Only the others go in the transaction; none left: nothing sent.
 - Nothing to play otherwise (no games, staked elsewhere, a stream's value
   too old): why, calmly, and Check again.
 - **A price stream** (a Uniswap V3 stream: its value is a tick, its provider
@@ -572,7 +571,7 @@ whole rounds (sent at 16:00 one day, open 09:00–15:30 the next: nothing).
 `claim()` runs three independent claims; each says what it did (and `by`:
 `'alias'` or `'wallet'`), why it skipped, or its error.
 
-**Who sends each** (the owner, 2026-10-29: no Unlock for what anyone may
+**Who sends each** (no Unlock for what anyone may
 claim to the wallet; `claimPlan`, `src/neuron/base.js`): the alias, with its
 own gas, where the contract lets anyone claim to the wallet; else the wallet.
 Claim asks for Unlock only when a part is the wallet's own, so the wallet's
@@ -607,7 +606,7 @@ gas is checked only then. With the alias short of gas, the wallet sends them all
    (ROUTES:1394-1440, BC:107-121).
 
 **What can be claimed, before claiming** (2026-10-19; Home said 0 while the
-owner had an unclaimed drop: it summed only the first and the third). The
+wallet had an unclaimed drop: it summed only the first and the third). The
 status reads all three: the lens's rewards, the airdrop, and the Satori
 Service's reward drop, `max(0, amountWei − alreadyMintedTo(wallet))`
 (`dropClaimable`), from central's proof for the wallet (`proofState`: cached,
@@ -622,7 +621,7 @@ under it ("2 from the Satori Service · 1 airdrop"; all three on hover), the
 Claimable card all three, a line each ("0 SATORI rewards", "3.6185 SATORI
 from the Satori Service", "0 SATORI airdrop"), with Claim on their right only
 when the total is above 0. Claim stays one button and runs the three.
-Read-only, the owner's wallet `0xda47…8c91`: central2's proof 3.61850955
+Read-only, the wallet `0xda47…8c91`: central2's proof 3.61850955
 SATORI, `alreadyMintedTo` 0, so 3.61850955 claimable.
 
 **Gas.** While the wallet's ETH is under one transaction's gas (1.5M gas at
@@ -670,8 +669,7 @@ gas price. Measured on the fork: 408k gas for a round's first one-game batch,
 
 ### Scan a QR code
 
-The owner, 2026-11-17: "there's no scan QR code ability. Can you add that into
-the wallet page?" Send's To has **Scan** at its right end (shown where the
+The Wallet tab scans a QR code, so an address is never typed: Send's To has **Scan** at its right end (shown where the
 browser can ask for a camera: https, or localhost). It eases a panel open under
 the form with the camera, the back one on a phone, and "Point the camera at the
 QR code of a 0x address." Its frames are read by jsQR (`src/ui/scan.js`, loaded
@@ -692,8 +690,7 @@ pass `to` (`e2e/scan.spec.js`).
 
 ### Buy SATORI
 
-The owner, 2026-11-17: "we need a link to the uniswap so people can buy
-Satori". Under the balances, on Base mainnet only, **Buy SATORI on Uniswap**
+People need a way to get SATORI. Under the balances, on Base mainnet only, **Buy SATORI on Uniswap**
 opens Uniswap's swap from Base ETH into SATORI (`buyUrl`, `src/chain/config.js`)
 in a new tab, the amount the person's to type. The app moves no funds for it: the person buys with a wallet app
 there, and the line beside the link says to send the SATORI to this wallet
@@ -712,14 +709,13 @@ The alias pays the daily batch's gas, so it needs Base ETH: the Wallet tab
 shows its balance as **Preloaded** (beside the wallet's SATORI and ETH,
 with about how many days it lasts) and a **Preload gas** button. The button
 fills the Send form, ETH to the alias, with half the wallet's ETH, up to
-0.1 ETH (`alias.preload`; the owner, 2026-10-28); the person can change the amount, then
+0.1 ETH (`alias.preload`); the person can change the amount, then
 sends as any Send (the review, the passphrase). Agents: `preloadGas()`.
 
 ## Vote
 
-A vote burns the wallet's SATORI for a Satori contract game's weight (the
-owner, 2026-11-17: "We need the ability to vote in this app, perhaps on the
-Streams tab"), as the dapp's Vote panel does (`UI/hooks/useVoting.ts`,
+A vote burns the wallet's SATORI for a Satori contract game's weight, so
+people can vote for a game without leaving this app, as the dapp's Vote panel does (`UI/hooks/useVoting.ts`,
 `UI/components/VotePanel.tsx`), simplified. Lite has no voting.
 
 - **What it is.** `hub.vote(gameId, amount)` burns `amount` SATORI from the
@@ -785,7 +781,7 @@ Streams tab"), as the dapp's Vote panel does (`UI/hooks/useVoting.ts`,
 | Deviation | Why |
 |---|---|
 | Base streams come from the registry (`getAllDataStreams`, `binaryGameByStream`, `getHistoryPage`), not from the bridge's Nostr streams `satori-84532-1…32` (START:457-517); only games with voting weight > 0 are kept. | No relay needed, and the same values the engine anchors on; the dapp reads the registry too. The weight test replaces the bridge's choice: anyone can add streams for a tiny burn, and an unweighted game earns nothing (SatoriEngine.sol:828). |
-| The forecast is made at batch time from the registry's history, horizon max(24 h, cadence) in n = max(1, floor(horizon / max(12 h, cadence))) equal steps; Lite reads its latest relay `_pred` (t2 at the stream's cadence). | Lite's step = cadence gives a 2 h horizon on an hourly stream for a 24 h game, and two days on a daily one; the owner's rule is one cadence, and the round scores 24 h. |
+| The forecast is made at batch time from the registry's history, horizon max(24 h, cadence) in n = max(1, floor(horizon / max(12 h, cadence))) equal steps; Lite reads its latest relay `_pred` (t2 at the stream's cadence). | Lite's step = cadence gives a 2 h horizon on an hourly stream for a 24 h game, and two days on a daily one; the rule here is one cadence ahead, and the round scores 24 h. |
 | Due once per UTC round at the first check, not every 24 h from the last submit (START:1256-1274). | A tab is open part of the day ([when in the round](#when-in-the-round)). |
 | Each game is simulated alone and only passing games are sent; Lite sends all. Lite's named-game wait (24 h since its last submit) and its resend without named games are not kept. | One stale game no longer sinks the batch. Lite needs the wait and the resend because it does not simulate; the simulate applies the contract's own named rule. |
 | The hash is kept when the batch is sent and the batch stored after its receipt; Lite stores its time before sending. | A reverted send no longer loses the day, and a tab closed before the receipt never sends twice. |
@@ -797,14 +793,14 @@ Streams tab"), as the dapp's Vote panel does (`UI/hooks/useVoting.ts`,
 | `setAllowedDelegator(wallet)` is sent by the alias (the dapp); Lite does not. | Only our wallet can stake with the alias. |
 | Referral: the wallet's `setReferral` at Stake, and an invite link with the wallet's address; the dapp sets the predictor's through `predictMultipleWithReferral`, and Lite has none. | The wallet is the earner here ([Referral](#referral-invite-links)); the alias's referral would never be paid. |
 | `hub.claim()` when the lens says > 0 (the dapp); Lite never claims on-chain rewards. | They are the wallet's staking earnings. |
-| Words: Lite's "Stake" / "Unstake" (the owner's choice, 2026-10-18), not the dapp's. | The app's Lock/Unlock is the passphrase. |
+| Words: Lite's "Stake" / "Unstake" , not the dapp's. | The app's Lock/Unlock is the passphrase. |
 | A send has a review step (the recipient in full, the amount, the asset, the fee), asks for the passphrase each time, and refuses the zero address; Lite sends from its unlocked dashboard. | The security review (2026-10-19): an unlocked tab must not move funds without the passphrase, and a typo should be seen before it is sent. |
 | The wallet's Base address is computed from its public key, in clear in the keys record. | Status without Unlock; Lite needs the decrypted wallet. |
 | The dev server's default RPC is a local fork (`/rpc`). | By default a dev checkout does not send to a public chain. |
 | Every contract write's gas limit is the estimate + 500,000. | The token's try/catch hook ([issue](../issues/token-hook-gas-estimate.md)). |
 | Stake is offered as advice with the risk said, and a stake out of sync is detected and shown (Lite and the dapp do neither). | The token-hook bug was live on D6 (fixed in D7): staking could freeze the wallet, through anyone else's transaction. |
 | A Sentiment stream (a signed counter) is forecast on changes (`bar1d`). | Lite's engine falls back to the last value, which votes DOWN forever. |
-| A tie (the forecast equals the latest value) follows the stream's last move; only a flat history is DOWN. Lite answers DOWN on every tie (`direction_from`, BP:141-143). | The owner's choice (2026-10-19): a no-opinion model should not cast the same DOWN on every stream and every neuron. |
+| A tie (the forecast equals the latest value) follows the stream's last move; only a flat history is DOWN. Lite answers DOWN on every tie (`direction_from`, BP:141-143). | A no-opinion model should not cast the same DOWN on every stream and every neuron. |
 
 ## UI and agents
 

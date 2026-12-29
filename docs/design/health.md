@@ -1,6 +1,6 @@
 # Health: is my neuron predicting, and is anything broken?
 
-[← OVERVIEW](OVERVIEW.md) · intent: [../intent/ui.md](../intent/ui.md) · the approved
+[← OVERVIEW](OVERVIEW.md) · the approved
 mockup: [home-mockup.html](home-mockup.html)
 
 Home answers one question at a glance: is the neuron predicting every day on
@@ -18,8 +18,8 @@ fabricated logs), with what the neuron is doing right now
 ([the tone](#the-tone-three-greens)). Home draws it, and agents read the same object:
 `window.satori.health()` → `{ status, tone, title, line, action, days, channels, feed, reasons, work }`.
 
-**Words people see** (the owner, 2026-10-18, [../intent/ui.md](../intent/ui.md)):
-central is the **Satori Service** ("Network"; free to submit to), the
+**Words people see** ([words.md](../words.md)): people don't think about
+servers, so central is the **Satori Service** ("Network"; free to submit to), the
 Base contracts are the **Satori contract** ("Contract"; it costs gas), the
 Nostr relays are the **Satori Network** ("Relays"). The channels are named
 so for agents too: `network`, `contract`, `relays` (they were `central`,
@@ -99,7 +99,7 @@ of four levels, and the status is the worst `bad`, `warn` or `idle` one:
     good cycle after that session (the title says *Predicted* once it
     caught up). A device that slept with the page open catches up within
     one heartbeat ([the catch-up pass](../plans/runtime.md#catch-up-pass)).
-    The line never says how long it was closed (the owner, 2026-10-29: it
+    The line never says how long it was closed (it once
     read 3 h for a night's sleep). Waiting for the poll ("Catching up in
     36 min.", or "soon."), the hero has **Check in now** on its right
     (`checkIn`), a poll now.
@@ -161,7 +161,7 @@ no warn or bad reason is present.
 | 14 | `asleep` | idle | not a problem: it catches up on its own; a calm state the title names | network | *Was asleep* (above) | none |
 | 15 | `starting` | idle | not a problem: its first poll runs at once; a calm state the title names | network | *Starting* (above) | none |
 | 16 | `backup` | advice | nothing is wrong: the browser may clear storage some day, and a backup protects the wallet | – | no backup is confirmed, and storage is not persistent ("This browser may clear Satori’s storage…") or Create's word check was skipped (`meta.backup_skipped_at`, any storage: "Your wallet’s 24 words are not backed up yet…") | Back up |
-| 16a | `next-step` | advice | nothing is wrong: someone who keeps opening the app may not know what's missing for it to predict on the Satori contract by itself (the owner, 2026-10-27: a helpful nudge) | contract | the first step missing (`nextStep`, src/ui/contractflow.js): under 1 SATORI in the wallet, from the first day (Home once said nothing to a wallet with none), "Your wallet holds under 1 SATORI, so its predictions earn no rewards yet. Hold 1 SATORI or more (about $0.18 today) and stake it with this app to earn on the Satori contract: staked, it stays in your wallet. Hold 250 or more (about $46) to earn on the Satori Service too." (by hand: "and play the game"; the dollars from `base.price`, SATORI's Uniswap pool, left out while unread; central `stake_requirement`, the app's `SERVICE_STAKE`), and the hero's line adds "· earning nothing yet" (it was green, with nothing earned); then, opened on 3 days of the strip: Base ETH in the wallet when Preload gas or Stake needs it ("To earn more, let this app predict for you each day. The first step: add a little Base ETH to your wallet."), gas preloaded (Stake needs it at the alias first), or Automatic. Not Stake: the `stake` card says it from the first day. Not now puts it away for 3 days (kept on this device), then it comes back while the step is still missing | Get SATORI / Open Wallet (both Receive: the address and its QR code, Buy SATORI on Uniswap) / Preload gas / Turn on Automatic; Not now |
+| 16a | `next-step` | advice | nothing is wrong: someone who keeps opening the app may not know what's missing for it to predict on the Satori contract by itself (a helpful nudge) | contract | the first step missing (`nextStep`, src/ui/contractflow.js): under 1 SATORI in the wallet, from the first day (Home once said nothing to a wallet with none), "Your wallet holds under 1 SATORI, so its predictions earn no rewards yet. Hold 1 SATORI or more (about $0.18 today) and stake it with this app to earn on the Satori contract: staked, it stays in your wallet. Hold 250 or more (about $46) to earn on the Satori Service too." (by hand: "and play the game"; the dollars from `base.price`, SATORI's Uniswap pool, left out while unread; central `stake_requirement`, the app's `SERVICE_STAKE`), and the hero's line adds "· earning nothing yet" (it was green, with nothing earned); then, opened on 3 days of the strip: Base ETH in the wallet when Preload gas or Stake needs it ("To earn more, let this app predict for you each day. The first step: add a little Base ETH to your wallet."), gas preloaded (Stake needs it at the alias first), or Automatic. Not Stake: the `stake` card says it from the first day. Not now puts it away for 3 days (kept on this device), then it comes back while the step is still missing | Get SATORI / Open Wallet (both Receive: the address and its QR code, Buy SATORI on Uniswap) / Preload gas / Turn on Automatic; Not now |
 | 16b | `stake` | advice (warn until 2026-10-19) | nothing is wrong: the wallet's SATORI could earn on the Satori contract; the chip stays "Not staked" (off, grey) | contract | not staked, and the wallet holds 1 SATORI or more (the contract's minimum; under it, `next-step`): "Stake with this app to earn on the Satori contract." (until D7 it also said the token-hook risk) | Stake |
 | 16c | `staked-elsewhere` | advice | nothing is wrong: the wallet is staked with another address (often another app's alias, after a new phone or a restore), so this app sends no Satori contract batch; Stake moves it here in one step ([wallets.md](wallets.md)); the chip says "Staked elsewhere" (off, grey) | contract | staked with another address: "Your wallet is staked with another address, so this app doesn't send its predictions to the Satori contract. Stake with this app to move the stake here." | Stake here |
 | 17 | `install` | advice | nothing is wrong now: installed, Satori stays open in its own window and misses less | – | not installed, the browser can add Satori (its prompt, or the steps on iOS, Safari on a Mac, Firefox on Android: `app.addTo`), and the card was not put away on this device; any state, not only *Was asleep* ([pwa.md](pwa.md#install)) | Install and Not now (the prompt); Got it (the steps) |
@@ -282,7 +282,9 @@ them.
 
 ## Work: what it is doing now
 
-A wait is never silent ([../intent/ui.md](../intent/ui.md)). `src/neuron/work.js`
+A wait is never silent: when the app is doing something that takes a while, one
+moving indicator shows it, with a short status that changes step by step, so
+nobody waits on the same words for long. `src/neuron/work.js`
 keeps one entry per task in progress, `{ task, step, done, total, since,
 critical }` (`since`: when the step began, ms; a count ticking keeps it),
 set by the code doing the work; nothing polls:
@@ -331,7 +333,7 @@ While it runs, a short arc of light turns around the ring (1.8 s a turn,
 only its transform changes), the ring's icon is three dots, and the line
 says the step. It is the only animation on the screen (the chips' glow is a
 transition, [Traffic](#traffic)). `src/ui/hold.js` paces it: a step stays at
-least 0.25 s on screen (the owner's minimum), counted from its paint (the frame that draws it, then a
+least 0.25 s on screen (the minimum to be read), counted from its paint (the frame that draws it, then a
 task after it), not from when it was set: Home's first frame is late on a
 busy page, and "Signing in to central…" read 930–946 ms; at most two wait, the next in order (so a short step that began
 meanwhile still shows) and the latest (later ones take its place), so the
@@ -398,7 +400,7 @@ starts (vivid when it is critical), and to amber or red in 300 ms. At rest
 only a number moves, `--hero-rest` from 0 to 1, and the colours are mixed
 from the tone before (`data-from`, set by `main.js`) toward sky: over
 1 s after work, else in 300 ms. (It was 2.5 min, meant to be barely seen;
-the owner, 2026-10-28: "Predicted" sat on working green for minutes. The
+but "Predicted" then sat on working green for minutes. The
 colour follows the word.) The last visit's hero, while the app opens, has
 its own colour too: sky under "Predicted", the ring turning.
 The mix reads the current theme's tokens, so a theme change (the system's,
@@ -450,7 +452,7 @@ health.js map them).
 
 ### The chip cards
 
-A chip opens its card under the chips (owner, 2026-10-25); another chip
+A chip opens its card under the chips; another chip
 switches to its card, the same chip closes it. Each says what its channel is
 for, in a picture (this app, an arrow green while it works, where the data
 goes) and in words, then what has to be in place, each a check with its fix
@@ -523,7 +525,7 @@ a failure. Once staked, or once a batch went out, the same error is
   from its first try or its last drop, through every reconnect; `nostr()`'s
   relays carry it). Its backoff reaches 5 min, so a relay that drops and
   comes back is never red; one that stays away is, 10 min on.
-- **Starting** (the owner, 2026-10-28: Home flashed red at load): a relay
+- **Starting** (so Home never flashes red at load): a relay
   not asked to connect yet (closed, no `downSince`) is not down, and no
   relay listed yet is the page starting, not "Relays down". So at load the
   chip and the hero stay calm; the 10 minutes run from the first try.
@@ -579,7 +581,7 @@ The box on top fits its text, with no spare space. When the text changes
 height (the status wraps onto a second line, the last visit's line goes),
 the box grows or shrinks over 250 ms instead of snapping the page under it
 (`smoothHero`, `src/main.js`); with reduced motion it just changes. A fixed
-height was tried first and rejected by the owner (2026-10-25): it left blank
+height was tried first and dropped: it left blank
 space under a short status.
 
 ## The last visit
@@ -613,7 +615,7 @@ health changes, and when the page is hidden or left.
 
 ## The day strip
 
-Each day is two halves (owner, 2026-10-25): **top, the Satori Service**
+Each day is two halves: **top, the Satori Service**
 (off-chain scoring), **bottom, the Satori contract** (on-chain: a batch
 sent, or the game played by hand), each coloured on its own (`daysOf`'s
 `network` and `contract`: ok, error (it only failed: a skipped check is no
@@ -807,7 +809,7 @@ stubs), the hero from `satori.setup()`:
 | 6.3 | Keep Satori open · Sending 82 predictions… | critical |
 | 8.1 | *Predicting* · Sent 82 predictions just now · next in 11 h | idle (fading to sky) |
 
-It took 17–19 s on this box before (the owner saw about 30 s): storing the
+It took 17–19 s on this box before (about 30 s where it was noticed): storing the
 batch 2.0 s → 0.1 s, history 7–10 s (+ 1 s of screen refresh) → 3.8–4.4 s,
 the specs and predictions 1.9–2.3 s → 0.1 s ([storage.md](storage.md#the-checkpoint-rule)).
 

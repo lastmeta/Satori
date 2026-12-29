@@ -20,7 +20,7 @@ Measured on raw connections and in `e2e/wal.spec.js`; details in
    ([duckdb#18259](https://github.com/duckdb/duckdb/issues/18259), reported on
    1.3.0 to 1.5.6; fixed on DuckDB's main for 1.6, reported as not backported
    to 1.5). DuckDB-WASM's newest build, `1.33.1-dev65.0`, is DuckDB 1.5.6.
-   This was the owner's "Satori could not start" (migration 3 is such an
+   This was the "Satori could not start" (migration 3 is such an
    ALTER).
 2. **After a checkpoint, the WAL file is never written again in that
    session**, and it is never truncated. A later write that isn't

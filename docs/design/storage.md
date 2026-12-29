@@ -94,7 +94,7 @@ on raw connections):
   ([duckdb#18259](https://github.com/duckdb/duckdb/issues/18259); also
   [#19712](https://github.com/duckdb/duckdb/issues/19712) and
   [#20543](https://github.com/duckdb/duckdb/issues/20543)). This was the
-  owner's "Satori could not start" on the live site. A first load runs all
+  "Satori could not start" seen on the live site. A first load runs all
   the migrations, and before setup nothing checkpointed, so a reload on
   Setup replayed them. The e2e only ever reloaded after setup, which
   checkpoints. Bisected on raw connections: the meta table plus migrations
@@ -177,8 +177,8 @@ aside, out of DuckDB's way. It is kept in OPFS under a new name, never deleted
    `satori-mvp.duckdb.wal.checkpointed-<time>` with no notice. This happens
    once to every profile set up before this version.
 2. If DuckDB fails to replay it ("Failure while replaying WAL"), it is
-   set aside as `satori-mvp.duckdb.wal.unreplayed-<time>`. That is the owner's
-   profile, and any profile reloaded before its first checkpoint under an
+   set aside as `satori-mvp.duckdb.wal.unreplayed-<time>`. That is what happens to
+   the profile that first showed this, and any profile reloaded before its first checkpoint under an
    older version.
 
 Then the database opens on no WAL, as of its last checkpoint, and the app
@@ -376,7 +376,7 @@ additive; a later build keeps `schema_min` current.
    selected for 7 days goes with its rows. Two new tables, so an older
    build opens the database and never reads them.
 15. **"This app", not "this neuron"** (2026-10-23, additive): the app's own
-   word for itself changed (the owner is phasing out "neuron"), so the
+   word for itself changed ("neuron" is being phased out), so the
    activity log's earlier rows are rewritten: `this neuron` becomes `this app`
    in `data` and `mkey` ("Staked with this app", "nothing staked with this
    app"). An older build only displays those words and writes its own again,

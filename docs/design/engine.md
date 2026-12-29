@@ -5,8 +5,8 @@
 `src/engine/index.js`: `forecast(points) → {model, t1, t2, phi?, weight?} | null` (and
 `explainForecast`, the same with its backtest, for the [Models tab](#what-the-models-tab-reads)).
 Pure functions. Step 4 replaced step 3's least-squares line
-(`ols-20`) with a one-stream, lag-1 cut of the engine the owner built in
-`../namaste_club` ("a simplified engine… take inspiration from it").
+(`ols-20`) with a one-stream, lag-1 cut of the engine in
+`../namaste_club`, simplified.
 
 Central's streams now get more: **`bvar`**, a multivariate model per target
 stream whose companions and priors each neuron draws and evolves on its own
@@ -168,11 +168,11 @@ every logged forecast, so the backtest window borrows its λ tuner's holdout.
 
 ## `bvar`: a model per central stream, unique to each neuron
 
-The owner's direction (2026-10-15): every neuron builds its own models, at
+Every neuron builds its own models, at
 least one per stream it predicts, unique in the algorithm, in its
 hyperparameters and priors, and above all in its **data**: which other
-streams it reads next to the target ("predict gold from gold + jobs +
-weather"). The uniqueness comes from exploring what relates to what and
+streams it reads next to the target (gold predicted from gold, jobs and
+weather, say). The uniqueness comes from exploring what relates to what and
 keeping what works, not from noise on identical models; over time each
 neuron finds its niche. The MVP: one algorithm, multivariate, with drawn
 priors and a drawn set of 1–3 companion streams per model, improved over
@@ -353,7 +353,7 @@ central's.
 
 ## The step and the horizon
 
-The owner's rule (2026-10-15, [../intent/engine.md](../intent/engine.md)): **a
+**A
 forecast predicts a stream one cadence ahead**; the default cadence is a day,
 what central and the Base contract score. Lite's t2 exists only because Lite
 polls every ~11 h and predicts two of those steps, about 24 h.
@@ -517,7 +517,7 @@ From Satori Lite:
   places. The backtest weight is this app's deviation, so the script rebuilds
   it from those same calls on each origin's truncated history. The series have
   no gaps and no stale lag, where the two engines differ on purpose. The step-4
-  brief's golden values (zigzag φ = −0.705304, t1 = 103.56200, t2 = 104.56234;
+  golden values (zigzag φ = −0.705304, t1 = 103.56200, t2 = 104.56234;
   1% compounding t1 = 148.87674, t2 = 150.34611 with 28 samples; the point an
   hour on, r0 = 110/104 − 1, t1 = 108.50565, t2 = 108.85275) came out the
   same from namaste_club's code, and the zigzag also by hand from the formula.
@@ -670,7 +670,7 @@ neurons scatter around it by as much. Last 12 h's ETH says no more about the
 next 24 h of BTC than BTC's own last step does, and the shrinkage and the
 fade keep each model near the random walk, so neither the companions nor
 the evolution find an edge here, and they cost nothing measurable either.
-What the evolution does deliver is the owner's other aim: every neuron ends
+What the evolution does deliver is its other aim: every neuron ends
 with its own choice of data for every target. Where a stream does lead
 another (a thin safetrade price trailing the exchanges' price, say), the
 spec that reads the leader would win its backtest; the first unit test shows
@@ -685,5 +685,5 @@ runs on the main thread once per poll, well under a second, so it stays
 there. Reading the 83 histories (83,000 rows) takes ~0.6 s, in DuckDB's
 worker.
 
-Not measured here: the research brief's simulation of time features
+Not measured here: an earlier simulation of time features
 (1.4–2.5× persistence's error with few rows) was not re-run.

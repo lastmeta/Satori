@@ -2,8 +2,10 @@
 
 [← OVERVIEW](OVERVIEW.md)
 
-Who the person is and what the app signs with (owner, 2026-10-23,
-[intent](../intent/INTENT.md)). [keys.md](keys.md) is how the keys are made
+Who the person is and what the app signs with: the wallet is the person's
+identity, the key only they hold, in the app (encrypted) or in an outside
+wallet they connect, and its alias is the app's own signing key, which
+people need not think about. [keys.md](keys.md) is how the keys are made
 and sealed.
 
 ## The words
@@ -41,7 +43,7 @@ wallet = sealed in the app (passphrase; Unlock / Lock)
   keys](#derived-keys)): the wallet brought back from its words, on any
   device, gives the same alias (still staked with) and the same Nostr key
   (the same streams). They are kept for good; they are replaced only when the
-  device is compromised (owner, 2026-10-26).
+  device is compromised.
 - **One at a time.** The app runs one wallet: the Satori Service, the relays
   and the Base batch are one alias's. Another wallet is another peer with its
   own streams, so wallets share nothing but the app's code.
@@ -80,7 +82,7 @@ wallet asks the person for each action that needs the wallet:
 
 ## Derived keys
 
-(Owner, 2026-10-26.) One backup, the wallet's: the alias and the Nostr key
+One backup, the wallet's: the alias and the Nostr key
 come from it, by the standard derivations, so moving to another device or
 importing the wallet brings them back with nothing else to keep.
 
@@ -132,11 +134,11 @@ importing the wallet brings them back with nothing else to keep.
   record's `retired` keys ([keys are never lost](#keys-are-never-lost)). The wallet then shows as staked elsewhere until Stake (one
   transaction). A connected wallet's stay random.
 - **Import takes the wallet only**: the alias, Nostr and Docker alias files
-  are no longer asked for (the owner: no keeping old keys).
+  are no longer asked for (old keys are not kept).
 
 ## An alias for each job
 
-(The owner, 2026-11-04.) An alias does two jobs: the Satori Service knows the
+An alias does two jobs: the Satori Service knows the
 app by it (off-chain scoring: log in, register, predictions, the reward
 address), and the Satori contract does too (on-chain scoring: the wallet
 stakes with it, it sends the daily batch and the push's, paying their gas).
@@ -169,8 +171,8 @@ key may do both jobs; the app's own then does neither.
 
 ## Keys are never lost
 
-(The owner, 2026-10-28: an upgrade replaced an older wallet's random alias
-and dropped it, and the ETH preloaded to it was stranded.) A key, once in
+An upgrade once replaced an older wallet's random alias
+and dropped it, and the ETH preloaded to it was stranded. So a key, once in
 the record, stays: `storeKeys`, the one place the record is written, passes
 every new record through `keepRetired`, which keeps any alias or Nostr key
 the stored record held and the new one doesn't, as `retired: [{ alias,
@@ -185,7 +187,7 @@ is kept too: the next save writes it whole to `keys.unopened-<time>` first
 
 ## Restoring a connected wallet's keys
 
-(The owner, 2026-10-31.) Rare, so not on Setup: **Settings › Restore keys**, a
+Rare, so not on Setup: **Settings › Restore keys**, a
 card shown only for a connected wallet (an in-app wallet's keys come from its
 words). It names the wallet in use, one only, and takes the alias's private
 key or 24 words and the Nostr key's nsec or hex; one left empty is kept.
@@ -199,8 +201,8 @@ this wallet's `exportBackup()` file, which brings its earlier keys too.
 
 ## A whole backup
 
-For an agent whose browser is wiped between visits (owner, 2026-11-01:
-Satori is a daily game, public/llms.txt "It's a daily game"), `exportBackup`
+For an agent whose browser is wiped between visits (Satori is a daily game,
+public/llms.txt "It's a daily game"), `exportBackup`
 seals everything a wiped browser can't get back, and `setup({ passphrase,
 backup })` restores it before the neuron starts (`src/neuron/transfer.js`):
 the keys, the Service's models (`model_specs`), the settings in `KEPT`, the
@@ -247,8 +249,8 @@ else tells the forms apart.
   other alias. The network keeps the message and the signature, so the link
   can be checked again later. A register without a link registers the alias
   alone; its answer names the wallet an older neuron registered for that
-  alias, if any, so peers moving over keep being paid until they link (owner,
-  2026-10-23), else null.
+  alias, if any, so peers moving over keep being paid until they link,
+  else null.
 - The app makes the link when the wallet is in hand (Create, Restore, Import,
   Connect; for a stored wallet without one, its next Unlock), keeps it with
   its keys, and sends it with every register.
@@ -294,7 +296,7 @@ else tells the forms apart.
   at Continue, before any passphrase), with a button that opens it on the form for [a forgotten
   passphrase](keys.md#a-forgotten-passphrase); the unfinished entry stays in the
   list, "Not set up yet", until it is removed.
-- **The order is the person's** (the owner, 2026-11-02): a row dragged up or
+- **The order is the person's**: a row dragged up or
   down reorders the Wallets card (a mouse drags at once; a finger presses and
   holds first, so a swipe still scrolls), and the list keeps that order for
   the next visit. A new wallet goes last. `src/ui/drag.js`, `withOrder`.
@@ -417,10 +419,10 @@ works on a private address (a LAN IP, localhost): said so, as the dapp does.
 - **A2. The link and the current form**: the Satori Service accepts both
   forms and the link (central `base-upgrade`); the app, satorilib and Satori
   Lite send the current form.
-- **Names** (the owner, 2026-10-30): the wallet in use can be named (the Wallet tab's
+- **Names**: the wallet in use can be named (the Wallet tab's
   Name card; `name` on its entry in the list, so this device only). The Wallets list
   shows each name under its address (small); the app bar shows the one in use by name, else
-  its short address, as muted text left of Share (the owner, 2026-10-30), and a tap
+  its short address, as muted text left of Share, and a tap
   opens the Wallet tab. On a phone narrower than 440 px it hides while the wallet is
   unlocked: Lock and its countdown take its room. A wallet holding a special key
   with no name of its own takes the key's ("Admin", "Appoint", "Safe owner", "Dev fee 3", "Splitter authority";

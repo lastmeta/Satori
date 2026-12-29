@@ -1,6 +1,6 @@
 # Gasless predictions: the alias can't pay the relayer's Predict fee
 
-**Status:** owner ruling needed · **Matters for:** removing the Base ETH requirement (later)
+**Status:** not decided · **Matters for:** removing the Base ETH requirement (later)
 
 ## Context (verified)
 

@@ -1,7 +1,7 @@
 # Bounties: paid predictions
 
 [← Roadmap](README.md) · the stream market: [market.md](market.md) · Lite's design:
-`neuron/docs/plans/prediction-market.md` (the owner's vision, verbatim)
+`neuron/docs/plans/prediction-market.md`
 
 **Status:** proposed, 2026-10-25. Not built.
 
@@ -10,7 +10,7 @@
 The stream market is the seller's: "here is my stream, here is its price." A bounty is the buyer's: "I want
 this stream predicted, and I will pay whoever predicts it best, by my own measure."
 
-How it plays out (the owner, 2026-10-25):
+How it plays out:
 
 1. A host posts a bounty on a stream.
 2. Predictors start predicting it and send their predictions to the host, privately.
@@ -18,7 +18,7 @@ How it plays out (the owner, 2026-10-25):
 4. Everyone sees who is paid. Predictors start to optimize for answers like the winner's.
 5. When someone else gets better, the host opens a channel to the new best, and so on.
 
-The host's scoring function is never published (owner ruling). Predictors approximate it from who gets
+The host's scoring function is never published. Predictors approximate it from who gets
 paid, however complicated it is.
 
 ## The rules

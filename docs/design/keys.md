@@ -5,7 +5,7 @@
 The browser neuron holds Satori's two keys, made and used as the Docker
 neuron (Satori Lite, `../neuron`) and satorilib (`../satorilib`) make and use
 them, and a Nostr key. It stores them in a record of its own. The
-owner's direction (2026-10-16), **migrate in, never back**: what a user
+rule here is **migrate in, never back**: what a user
 brings from the Dockerized Neuron is imported and translated into this app's
 own way; nothing is kept in Docker's formats, limits or files only so it
 could move back. This app is about Base: each key's address is its **Base
@@ -42,9 +42,9 @@ and as the BIP39 entropy of its 24 words: satorilib's scheme, kept so a
 neuron's words give the same keys and the same Base addresses here as in
 Docker. No HD path, no `mnemonicToSeed`, so the words do not open the same
 account in a standard wallet; whether new neurons should use BIP32 paths is
-an owner decision ([QUESTIONS](../inbox/QUESTIONS.md)).
+not decided.
 
-12 words (owner, 2026-11-01) are too few to be a secret, so Import reads them
+12 words are too few to be a secret, so Import reads them
 the standard way, BIP39 seed then `m/44'/60'/0'/0/0`: the first account
 MetaMask or any Ethereum wallet shows. The word count picks the rule, so 24
 words are untouched. The result is one 32-byte secret like any other, so
@@ -124,7 +124,7 @@ nothing):
 
 ## At rest
 
-(Owner, 2026-10-26.) The alias and the Nostr key are used with nobody
+The alias and the Nostr key are used with nobody
 present, so they can't wait for the passphrase; they are sealed with a key
 that never leaves this browser instead: an AES-GCM key made with WebCrypto
 as non-extractable (no script can read its bytes, only use it), kept in
@@ -385,7 +385,7 @@ this app's record. The files themselves are not kept.
 
 Earlier versions stored Docker's texts: `meta.wallet_yaml`,
 `meta.vault_yaml` and (from step 5) `meta.nostr_yaml`. Profiles like that
-are live at neuron.satorinet.io and in the owner's browsers.
+are live at neuron.satorinet.io and in browsers that used them.
 `test/fixtures/profiles.json` holds what each version really stored, made by
 that version's own code (`scripts/profile_fixtures.mjs`).
 
@@ -484,7 +484,7 @@ time." ([/llms.txt](../../public/llms.txt)).
 
 ### An encrypted backup
 
-For agents (owner, 2026-10-25): a browser's storage can be wiped at any time
+For agents: a browser's storage can be wiped at any time
 and the person can't be counted on to back up, so an agent backs up for them.
 `exportBackup(passphrase)` (`sealBackup`, `src/keys/index.js`) seals the three
 keys (the wallet's words, the alias's, the Nostr key's nsec) as one JSON text
@@ -605,17 +605,17 @@ accept it). The network rows' evidence is in
 | Prediction texts as Python's `str(float)` | network | **JS text**: central reads `float()` |
 | Nostr content as Python's `json.dumps` | network | **Compact JSON**: satorilib reads `json.loads`, fields by name |
 | Central's login: an Evrmore signed message | network | **EIP-191** (2026-10-16): central's format since base-upgrade f4d72f5, Lite's since satorilib 5028913 ([central.md](central.md#login-signature)) |
-| The key scheme (secret = BIP39 entropy, no HD) | both | Kept: the words of every existing key must give the same keys; new neurons are an owner decision ([QUESTIONS](../inbox/QUESTIONS.md)) |
+| The key scheme (secret = BIP39 entropy, no HD) | both | Kept: the words of every existing key must give the same keys; whether new neurons use BIP32 paths is not decided |
 
 ## Deviations from Docker, and why
 
 | Deviation | Why |
 |---|---|
-| **Local format: our own.** One JSON record (`meta.keys`), not `wallet.yaml` / `vault.yaml` / `nostr.yaml`. | Migrate in, never back (owner, 2026-10-16). One commit for all three keys. |
+| **Local format: our own.** One JSON record (`meta.keys`), not `wallet.yaml` / `vault.yaml` / `nostr.yaml`. | Migrate in, never back. One commit for all three keys. |
 | **Wallet encryption: our own.** PBKDF2-HMAC-SHA256 600,000 + AES-256-GCM over the secret, UTF-8 of NFC, not satorilib's PBKDF2-HMAC-SHA1 1,000,000 + AES-256-CBC per field with a Latin-1 password. | Current guidance; any passphrase; GCM's tag tells a wrong passphrase. Docker's scheme is read only at import. |
 | **Passphrases: any Unicode, at least 8 characters** (Docker: 4, and Latin-1 only in practice). | [Passphrases](#passphrases). |
 | **No export to Docker files.** Backup is the words, the private keys and the Nostr key. | Migrate in, never back. |
-| **Base only.** No Evrmore address, WIF, scripthash or message signature is shown, stored, read or made. | This app is about Base (owner, 2026-10-16). Central's login is EIP-191; register's wallet check compares Base addresses. |
+| **Base only.** No Evrmore address, WIF, scripthash or message signature is shown, stored, read or made. | This app is about Base. Central's login is EIP-191; register's wallet check compares Base addresses. |
 | **Words at setup.** Docker never shows words. | A browser's storage can be cleared by the browser itself, so the wallet's words are shown and checked at setup. |
 | **Words import.** Docker has none. | It is the browser's other way back. |
 | **Wrong password is an error**, not a silently encrypted wallet. | |

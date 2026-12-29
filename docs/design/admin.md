@@ -7,7 +7,7 @@
 
 The admin is `SatoriRewards.admin()`: one address, the protocol's operator. On Base Sepolia it is the deployer.
 
-**Who sees it** (the owner, 2026-10-29: "an admin page that only the admin can see"). The **Admin** tab is in the menu
+**Who sees it**: the admin only. The **Admin** tab is in the menu
 only when the wallet is the admin, read with the Base card (at most every 15 min) and when the tab opens. Hiding it
 protects nothing (the contracts refuse anyone else); it keeps a page that means nothing to anyone else out of the way.
 

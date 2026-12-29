@@ -9,7 +9,7 @@ serves plain http on port 80, to the proxy only. The app lives at
 term "neuron" began to be phased out for the Satori app). `neuron.satorinet.io`
 and `satori.satorinet.io` only redirect there (301, path and query kept),
 because each origin is a separate browser storage: one name means one neuron
-per browser (owner, 2026-10-16). A neuron made at `neuron.satorinet.io` is not
+per browser. A neuron made at `neuron.satorinet.io` is not
 seen at `app.satorinet.io`; it is restored from its words. The container is
 still `satori-neuron`.
 
@@ -256,7 +256,10 @@ Then:
 1. Check: `curl -sI https://app.satorinet.io/sw.js` (expect the CSP,
    nosniff, `strict-transport-security: max-age=63072000; includeSubDomains`
    and `no-cache`), then
-   `DEPLOY_URL=https://app.satorinet.io npm run e2e:deploy`.
+   `DEPLOY_URL=https://app.satorinet.io npm run e2e:deploy`. Then a smoke
+   test in a fresh browser profile with new random keys: setup reaches
+   Predicting, and the Satori Service (the dev central after `--test`)
+   accepts every prediction sent.
 
 2. The daily push's server ([push.md](push.md#the-server)), only when `push/`
    changed. Its data (the VAPID key: losing it ends every subscription) is in

@@ -9,7 +9,7 @@ nothing like it, so there is no Lite pattern to follow here.
 
 ![Home on a build: the storage line and Install Satori by the keys](../screenshots/pwa.png)
 
-## Why, in the owner's order
+## Why, in order
 
 1. **Keep the keys.** The alias, the wallet and the Nostr key live only in
    the OPFS DuckDB database, with the data. Safari deletes a site's
@@ -96,8 +96,8 @@ A new build changes `dist/sw.js` (its file list or its cache name), so the
 browser installs the new worker next to the running one, where it **waits**.
 A version this **load** found (waiting from an earlier visit, or installed
 by the load's own check) is already the code the page runs (the page is
-network-first), so it just takes over: no message, no second reload (owner,
-2026-10-25: a refresh must not end on "Update ready"). One found later, by
+network-first), so it just takes over: no message, no second reload (a
+refresh must not end on "Update ready"). One found later, by
 the twice-daily check or the check each time the page **becomes visible again**
 (the person back in the browser), makes the page show a quiet **Update ready,
 reload** in the header (`status().app.update`). Clicking it (or `satori.update()`) tells the waiting
@@ -186,8 +186,8 @@ and so their database, is their own.
 
 ## The dev server
 
-The dev server never registers the worker: it would serve old code to the
-owner, who reviews on it. In dev the page unregisters any registration it
+The dev server never registers the worker: it would serve old code to
+whoever checks a change on it. In dev the page unregisters any registration it
 finds on its origin (one left by a build served on that port). Even such a
 leftover cannot hold dev back: the page comes from the network first, and the
 only paths it caches (`/assets/`) are not ones the dev server uses. The dev

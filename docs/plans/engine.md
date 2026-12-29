@@ -9,12 +9,12 @@ here is for later steps.
 
 ## Base direction (an option, set aside in step 6)
 
-Step 6 follows Satori Lite, by the owner's direction (2026-10-15): UP(1) if
+Step 6 follows Satori Lite: UP(1) if
 t2 > the latest registry value, else DOWN(2)
 (`neuron/neuron-lite/satorineuron/base_predict.py:141-143`;
 [../design/base.md](../design/base.md)). Its consequence, a forecast equal
 to the last value voting DOWN (so `naive` always did), is resolved by the
-owner's tie rule (2026-10-19): a tie follows the stream's last move, and only
+tie rule: a tie follows the stream's last move, and only
 a flat history is DOWN. The alternative studied, still set aside:
 
 1. Direction = sign of an OLS slope over the last *k* registry values, *k* drawn
@@ -28,8 +28,7 @@ Docker's spread of votes.
 
 ## Diversity between nodes (built)
 
-Built as the owner directed (2026-10-15, [../intent/engine.md](../intent/engine.md)):
-each central target has its own `bvar` spec (1–3 companion streams, λ1, λ2),
+Each central target has its own `bvar` spec (1–3 companion streams, λ1, λ2),
 drawn from the alias and evolved after each poll
 ([../design/engine.md](../design/engine.md#bvar-a-model-per-central-stream-unique-to-each-neuron)).
 Left for later:
@@ -48,9 +47,9 @@ Left for later:
 |---|---|---|
 | central-lite batch (built) | `value` = t2, `t1_value` = t1 | `engine.py:1052-1058,1097-1106` |
 | Base daily batch (built, step 6) | UP if the forecast at the horizon > the latest value, else DOWN, as Lite; horizon max(24 h, cadence) in n = max(1, floor(horizon / max(12 h, cadence))) equal steps | `base_predict.py:141-143`; [../design/base.md](../design/base.md) |
-| `_pred` on Nostr (built, step 5) | the forecast one cadence ahead (the owner's rule; Lite sends t2, two cadences ahead), as a string | `engine.py:714-739,1153-1186`; `start.py:1300,1322-1323`; [../design/nostr.md](../design/nostr.md) |
+| `_pred` on Nostr (built, step 5) | the forecast one cadence ahead (Lite sends t2, two cadences ahead), as a string | `engine.py:714-739,1153-1186`; `start.py:1300,1322-1323`; [../design/nostr.md](../design/nostr.md) |
 
-The owner's rule (2026-10-15, [../intent/engine.md](../intent/engine.md)): a
+The rule: a
 forecast is one cadence ahead. For bounties (later) that is also what Lite's
 bounty scorer scores against, the next observation
 (`neuron/neuron-lite/scoring/mae.py`).

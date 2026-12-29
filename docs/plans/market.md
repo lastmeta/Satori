@@ -1,8 +1,8 @@
 # Market: paid data streams
 
-[← Roadmap](README.md) · intent: [../intent/network.md](../intent/network.md)
+[← Roadmap](README.md)
 
-**Status:** approved by the owner, 2026-10-20 ("Let's do it"). Step 0 (a
+**Status:** approved, being built. Step 0 (a
 relay everyone can reach) and step 2 (the channel contract, deployed on Base
 Sepolia) are done; step 1 (the track record) is built, 2026-10-20, not yet
 deployed ([../design/track-record.md](../design/track-record.md)); step 3
@@ -73,7 +73,7 @@ forge or change one: the signature is checked against the chain.
 | **Probabilistic payments** (Livepeer) | each payment is a lottery ticket worth price ÷ p with win chance p; only winners go on chain; one deposit pays any number of sellers | lumpy pay for small sellers; more cryptography (the seller's random commitments, a reserve, penalties) and more to audit. The upgrade path if per-seller deposits become a burden |
 | **Streaming** (Superfluid, on Base) | money flows per second while subscribed; the receiver can spend it at once | needs SATORI wrapped as a Super Token; a buffer deposit lost if the stream runs dry; it pays for time, not for observations, so a seller that stops publishing is still paid |
 | **A transfer per payment** (x402 `exact`, plain transfers) | each observation is an on-chain transfer | gas on every payment, which is what we're avoiding |
-| **A ledger on central, paid by Merkle drop** | buyers deposit, central keeps balances, the daily drop pays sellers | central again; the intent is the relays, not a server |
+| **A ledger on central, paid by Merkle drop** | buyers deposit, central keeps balances, the daily drop pays sellers | central again; the aim is the relays, not a server |
 
 ### Off the shelf, our own, or in the Satori contract
 
@@ -217,8 +217,8 @@ can charge" doesn't work.
   prediction stream sells is freshness, and that fades quickly.
 - **Copying free predictions (inherent, accepted).** Predictions published
   free can be copied before they are scored. Publishing free is the
-  publisher's choice and stays allowed; nothing is done about it (owner,
-  2026-10-25). A priced stream is never in the clear.
+  publisher's choice and stays allowed; nothing is done about it. A priced
+  stream is never in the clear.
 - **A seller offline through the whole grace period (fixable by choice of
   grace).** It loses what it hadn't settled. Daily settling plus 7 days'
   grace bounds this.
@@ -261,8 +261,8 @@ can charge" doesn't work.
 **Later, recorded, not next:**
 - Satori Lite speaks the same protocol, from a spec written in step 3.
 - The engine buys on its own, under a budget, when a stream earns its price
-  in better predictions ("it reads more than it predicts",
-  [../intent/engine.md](../intent/engine.md)).
+  in better predictions (a neuron may read a stream only because it helps
+  predict others).
 - The relay redesign: discovery, and paying relays for carrying Satori
   traffic rather than for uptime. Best done once the market shows what
   traffic matters.
@@ -272,19 +272,19 @@ can charge" doesn't work.
 ## Open decisions (each with the recommendation)
 
 1. **A separate channel contract**: yes. Built.
-2. **Where it's built:** the contract repo (`humble`). The owner had it
-   built in this session, not by that repo's session.
+2. **Where it's built:** the contract repo (`humble`), as part of this
+   app's market work.
 3. **The token:** SATORI, in a contract that takes any ERC-20.
 4. **The grace period:** 7 days.
 5. **Free predictions:** allowed, as the publisher chooses; closed, not a
-   question (owner, 2026-10-25).
+   question.
 6. **Step 0 now**, while the other relay fixes wait. Done.
 
 ## Direct links between neurons
 
 Built in the app (`src/neuron/direct.js`; llms.txt, "Direct links"); Lite has none yet.
 
-For the intent's direct layer: browsers can't open raw UDP sockets, so
+For the direct layer: browsers can't open raw UDP sockets, so
 plain UDP hole punching would leave browser neurons out. **WebRTC data
 channels** are UDP hole punching, standardized: ICE with STUN, a TURN relay
 for networks that can't be punched through, and encryption built in. They

@@ -16,7 +16,7 @@ Design: [../design/OVERVIEW.md](../design/OVERVIEW.md).
 
 | Issue | Where | Needed for |
 |---|---|---|
-| [relayer-predict-fee.md](relayer-predict-fee.md) | relayer fee policy (owner ruling) | gasless predictions |
+| [relayer-predict-fee.md](relayer-predict-fee.md) | relayer fee policy (not decided) | gasless predictions |
 | [satorilib-paid-observation-parse.md](satorilib-paid-observation-parse.md) | satorilib | fetching latest value of a paid stream |
 
 Housekeeping, not blocking: nginx answers central `/health` without CORS

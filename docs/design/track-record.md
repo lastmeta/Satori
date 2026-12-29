@@ -1,11 +1,10 @@
 # Track record: how a buyer knows who's good
 
 [← OVERVIEW](OVERVIEW.md) · the plan: [../plans/market.md](../plans/market.md)
-(step 1, and "Track record: how a buyer knows who's good") · intent:
-[../intent/network.md](../intent/network.md)
+(step 1, and "Track record: how a buyer knows who's good")
 
-A market only works if a buyer can tell good sellers from bad (owner,
-2026-10-20). So every prediction stream on the Satori Network gets a
+A market only works if a buyer can tell good sellers from bad. So every
+prediction stream on the Satori Network gets a
 **verified track record**: how its predictions did against no change,
 worked out by this neuron from what it saw arrive, live. It runs on its own,
 set and forget, the way the neuron predicts everything it sees. There are no
@@ -69,7 +68,7 @@ unannounced one for what it is.
   has 112 today (2026-10-20), from 24 authors; `nostr().watching.left`
   says how many prediction streams the last scan found that are not
   watched.
-- **Bounded** (2026-10-28, the owner on scale). The scan doesn't read the
+- **Bounded**, whatever the network's size. The scan doesn't read the
   whole catalog, as `discover()` does (up to 100 pages of 500 per relay):
   each relay is read newest first only until 200 prediction streams it
   doesn't watch yet are among its pages (newcomers are taken most recently
@@ -121,7 +120,7 @@ unannounced one for what it is.
   Streams tab's card shows it, and the Relays chip on Home is green
   working while it runs ([health.md](health.md)).
 - The cadence: the prediction stream's announced one, else its source's,
-  else a day (`DEFAULT_CADENCE_S`, the owner's default). A source not
+  else a day (`DEFAULT_CADENCE_S`, the default). A source not
   announced takes its prediction stream's.
 
 ## Following
@@ -198,8 +197,8 @@ r_p), over the source's observations this neuron stored:
    ts ≤ t_p. None: p is not scored.
 2. **Its outcome** o is the first source observation with ts > t_p, and it
    must be the source's **next** observation after b (seq = b's seq + 1).
-   That is one cadence ahead, the owner's rule
-   ([../intent/engine.md](../intent/engine.md)), and the next observation
+   That is one cadence ahead, as every
+   forecast is ([engine.md](engine.md#the-step-and-the-horizon)), and the next observation
    is what Lite's bounty scorer takes (`neuron-lite/scoring/mae.py`,
    seq + 1). Without the seq check, a pair with observations missed in
    between (the tab was closed overnight) would be judged hours ahead: one

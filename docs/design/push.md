@@ -2,10 +2,10 @@
 
 [← OVERVIEW](OVERVIEW.md)
 
-The owner, 2026-10-27: the app works only while its tab is open, and a phone
+The app works only while its tab is open, and a phone
 can't keep a web page running. Push messages are the web's way to wake it once
 a day, as a setting the person turns on or off. Built 2026-10-27, both steps of
-the proposal at once (the owner: "do all of it").
+the proposal at once.
 
 ## What the platform allows
 
@@ -43,7 +43,7 @@ daily job, the daily run's row is in its place ([daily.md](daily.md)).
   when it plays the Game by hand itself (`reminderPlayer`, `src/main.js`).
 - **Off**: the server is told, the subscription dropped.
 - The browser's subscription is the switch's truth. The server is told only
-  what changes (the owner, 2026-10-27: not at each start): the player, when it
+  what changes (not at each start): the player, when it
   changes (Stake, Unstake, Automatic or By hand: `followPlayer`), and a
   subscription the browser replaces (the service worker's
   `pushsubscriptionchange`: the new one told with the same player, time zone
@@ -84,7 +84,7 @@ needs nothing new.
   subscriptions.
 - Only the browsers' push services are taken as endpoints (FCM, Apple's,
   Mozilla's, Windows'): the server never posts to an address a page chose.
-- **Each person's own time** (the owner, 2026-10-27: not everyone at once, and
+- **Each person's own time** (not everyone at once, and
   not while they sleep): the time of day they turned it on, sent as `minute`
   (of the local day, 0-1439) with that subscribe; the first is the next day.
   A new player is told with none, and the kept one stays (a subscription that

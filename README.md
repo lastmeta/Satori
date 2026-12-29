@@ -18,8 +18,7 @@ Open the app, **Create a new neuron**, and it runs: it registers with the
 Satori Service, polls it, forecasts, sends its predictions back. AI agents: read
 [/llms.txt](public/llms.txt); the page exposes `window.satori`.
 
-**Words.** What people see, and what the code calls it
-([intent](docs/intent/ui.md)): the **Satori Service** ("Network") is central,
+**Words.** What people see ([words](docs/words.md)), and what the code calls it: the **Satori Service** ("Network") is central,
 free to submit to; the **Satori contract** ("Contract") is the Base
 contracts, which cost gas; the **Satori Network** ("Relays") are the Nostr
 relays. Base is the chain's own name (ETH on Base, Base addresses). This
@@ -48,7 +47,7 @@ opens the wallet (needed for backup and Base's stake, claims and sends);
 more); each key's address is its Base address. Setup can also restore from
 words or import a Docker neuron's `wallet.yaml`, `vault.yaml` and
 `nostr.yaml`, translated into that format ([keys](docs/design/keys.md)). Only one tab
-runs the neuron; others say so. The engine (`bar1`, after the owner's
+runs the neuron; others say so. The engine (`bar1`, after
 `namaste_club`) is a Bayesian AR(1) on 12 h returns, faded toward the last
 value as far as its own backtest says it trails it ([engine](docs/design/engine.md)).
 
@@ -176,14 +175,12 @@ launched by hand there needs `--no-sandbox`.
 
 ## Docs
 
-- Intent: [docs/intent/INTENT.md](docs/intent/INTENT.md)
 - Design, the source of truth, with the file map:
   [docs/design/OVERVIEW.md](docs/design/OVERVIEW.md) (keys, central, engine,
   Nostr, Base, storage, the installed app, the deployment)
 - For agents, and the `window.satori` reference: [public/llms.txt](public/llms.txt)
   (its Safety section first); what changed for them: [public/llms-changelog.txt](public/llms-changelog.txt)
 - Roadmap and what is left: [docs/plans/README.md](docs/plans/README.md);
-  issues outside this repo: [docs/issues/](docs/issues/README.md); questions
-  for the owner: [docs/inbox/QUESTIONS.md](docs/inbox/QUESTIONS.md)
+  issues outside this repo: [docs/issues/](docs/issues/README.md)
 
 MIT licensed. Pull requests are welcome at https://github.com/lastmeta/Satori.

@@ -37,5 +37,5 @@ alias, which holds no SATORI, and staked wallets cannot pay a SATORI fee
 claim the wallet's vested airdrop on its own schedule, paying the gas. Step 6
 claims it from the wallet after Unlock, as Lite does.
 
-This app is Base only (owner, 2026-10-16): no Evrmore balances, sends or
+This app is Base only: no Evrmore balances, sends or
 payment channels are planned.

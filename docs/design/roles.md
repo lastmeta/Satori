@@ -3,8 +3,8 @@
 [← OVERVIEW](OVERVIEW.md) · the code: `src/neuron/roles.js` (each key declared once), `src/ui/roles.js` · the admin's
 own page: [admin.md](admin.md) · the dev fee's splitters: [devfee.md](devfee.md)
 
-The contracts give a few addresses powers no one else has. The owner (2026-10-29): "I would like to make a page for all
-of them individually", the ones a wallet in this app can sign for first; the governor Safe's keys later, on a page that
+The contracts give a few addresses powers no one else has. Each has a page of
+its own: first the ones a wallet in this app can sign for, then the governor Safe's keys, on a page that
 prepares the Safe's transactions.
 
 **Who sees a page**: the wallet that holds its key (read with the Base card at most every 15 min, and when the tab

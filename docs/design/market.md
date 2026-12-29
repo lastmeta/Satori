@@ -1,7 +1,6 @@
 # Market: paid streams
 
-[← OVERVIEW](OVERVIEW.md) · plan: [../plans/market.md](../plans/market.md) ·
-intent: [../intent/network.md](../intent/network.md)
+[← OVERVIEW](OVERVIEW.md) · plan: [../plans/market.md](../plans/market.md)
 
 Step 3 of the market plan: a neuron sells a prediction stream for a tiny
 amount of SATORI per observation and buys others' streams, paid through
@@ -31,7 +30,7 @@ not part of it.
 | Deliver | `publish_observation`: one 34601 per paying subscriber, `p` = them, the value encrypted, seq and timestamp in tags; the first observation free | The same, with `d = <stream>:<subscriber>`, because a relay keeps one event per `d` and would drop all but one subscriber's. The public `d = <stream>` gets Lite's heartbeat (tags, no value) on every observation |
 | Pay | `send_payment` (34603, `d = <stream>:<provider>` as its 34602's, encrypted) for `seq + 1` on each observation received | The same event and fields: `amount_sats` is the price, and `voucher: { channel, cumulative, signature }` takes the place of `tx_id`: the alias's cumulative EIP-712 voucher (`cumulative` in wei). It never signs past the deposit |
 | Check | `record_payment` believes the content | The seller reads the channel on chain when it accepts it: its payee is our wallet, its token SATORI, its signer the binding's, it is open, and the deposit covers a price. It then checks each voucher: the signer's, more than the last, at most the deposit. It delivers while the newest voucher covers every observation delivered before (the first is free) and the deposit covers one more |
-| Collect | the seller broadcasts the latest commitment | At most once a week (each settle costs gas; owner, 2026-10-25: the close signal is watched, so a daily one buys nothing), the hourly pass sends one `settleMany` for every channel whose voucher is above what is settled. When a buyer unsubscribes or the pass reads a close request, the seller stops delivering to it and settles at the next hourly pass, well inside the 7-day grace period |
+| Collect | the seller broadcasts the latest commitment | At most once a week (each settle costs gas; the close signal is watched, so a daily one buys nothing), the hourly pass sends one `settleMany` for every channel whose voucher is above what is settled. When a buyer unsubscribes or the pass reads a close request, the seller stops delivering to it and settles at the next hourly pass, well inside the 7-day grace period |
 | Stop | `unsubscribe_datastream` | The alias sends `requestClose` (no Unlock), then Lite's unsubscribe 34602. After the channel's grace period the hourly pass marks it stopped; what is left stays in the channel until the wallet takes it back (`withdrawTo`, any amount, any address) or a Buy of the same stream uses it again |
 
 - **Encryption is NIP-04**, as satorilib's `encryption.py` does it (Lite
@@ -70,7 +69,7 @@ not part of it.
 
 ## The Market tab
 
-The market's own page (owner, 2026-10-25), Menu › Market on a phone, the top
+The market's own page, Menu › Market on a phone, the top
 nav on a computer (`src/ui/market.js`):
 
 - **What it is**, and the totals: SATORI earned (what buyers paid), how much

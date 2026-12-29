@@ -4,8 +4,8 @@
 (the Safe transaction's hash, the signatures, Safe's service), `src/ui/safe.js` · the other keys: [roles.md](roles.md)
 
 The token's root, upgrade and freeze keys, and the airdrop loader, are held by a Safe (1.4.1; on Base Sepolia
-`0x61a9…2f18`, 3 of 5 owners). The owner (2026-10-30): "make a page for the safe so that it can prepare the
-contracts". The app can't sign as the Safe; its owners can, one by one.
+`0x61a9…2f18`, 3 of 5 owners). The Safe tab prepares the contracts'
+transactions for it: the app can't sign as the Safe; its owners can, one by one.
 
 **How a change happens.** An owner fills in a key's card and taps Propose: the app builds the Safe transaction (a call,
 no value, no gas refund) at the next free nonce (after those waiting), signs its EIP-712 hash with the wallet (free),
@@ -18,7 +18,7 @@ run in nonce order.
 **The page**: the Safe, Waiting, then each key the Safe holds, its values and a folded card per action (a whole page
 unfolded is a long scroll on a phone).
 
-**No fee key** (the owner, 2026-10-30; contract 2bd52e03): the dev fee is 15% for good, so the fee authority, its
+**No fee key** (contract 2bd52e03): the dev fee is 15% for good, so the fee authority, its
 proposals and freezing the dev fee are gone. The Base Sepolia token still has them (it can't be upgraded); the app
 leaves them out.
 

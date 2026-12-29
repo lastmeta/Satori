@@ -197,7 +197,7 @@ The `'other'` text on a phone: [Home](../screenshots/wallet-mismatch-phone.png),
 
 ## The pool
 
-(The owner, 2026-11-05.) Satori Lite's Stake page lets a neuron stake with a
+Satori Lite's Stake page lets a neuron stake with a
 pool by its address, for off-chain scoring: the Satori Service counts its
 stake toward that pool (a **lender** in central's words) and shares the pool's
 rewards with it. The app does the same in **Service › Pool**:
@@ -222,10 +222,9 @@ rewards with it. The app does the same in **Service › Pool**:
 
 ## The reward address
 
-The owner (2026-10-19, [../intent/INTENT.md](../intent/INTENT.md)): "We need
-to be able to specify a reward address, in the settings or in the wallet."
-It is where the Satori Service sends this neuron's rewards instead of the
-wallet, such as a pool. Satori is Base only, so it is a Base (0x) address.
+A neuron can name a reward address, set under Settings. It is where the
+Satori Service sends this neuron's rewards instead of the wallet, such as a
+pool. Satori is Base only, so it is a Base (0x) address.
 With none set, rewards go to the wallet (register's `wallet_address`,
 [above](#the-wallets-link)). It has nothing to do with staking:
 Stake with this app gives the wallet's prediction power on the Satori
@@ -236,8 +235,8 @@ Backup (`#settings-reward`). Not the Wallet: the Wallet is the Base card,
 the wallet's balances and its transactions, each one asking for the
 passphrase and using gas. The reward address is none of that: the Satori
 Service keeps it, the alias signs it on its own, it is free, and it is
-set and forgotten. The UI intent puts addresses and endpoints behind
-Settings ([../intent/ui.md](../intent/ui.md)); the card comes right after
+set and forgotten. Technical detail such as addresses and endpoints sits
+behind Settings, not on the main screen; the card comes right after
 the keys, whose wallet it replaces as the payee.
 
 **The calls** (central `peer.py:26-120`): `GET /api/v1/peer/reward-address`
@@ -358,7 +357,7 @@ cleared at the end (null). Nothing was sent to prod.
 
 ## The protocol audit
 
-The owner's direction of 2026-10-16 ("migrate in, never back"): Satori Lite
+Migrate in, never back: Satori Lite
 is the reference for how the network behaves, not for local formats. Each
 place that copied Lite's exact text was checked against the code that reads
 it (central `base-upgrade`, satorilib, Lite), and kept only where a reader
@@ -378,7 +377,7 @@ Nostr's part of the audit is in [nostr.md](nostr.md#the-protocol-audit).
 ## Pausing
 
 Service › Satori Service predictions and the bottom of Home's Service card
-hold one toggle (owner, 2026-10-31), `central_paused` in the database and
+hold one toggle, `central_paused` in the database and
 `status().central.paused`. Paused, a poll does nothing: no observations, no
 models for the Satori Service's streams, no predictions sent, so their `_pred`
 streams stop too. Register still runs when the app starts or the address
@@ -459,12 +458,12 @@ relay list and Base's config are read from the new central at once.
 | No start delay: Lite waits a random 5–30 min on every start; we poll at once, right after register, when the poll is due (a new neuron: none stored; a reopened one: `next_poll_at` passed while it was closed). | Lite's jitter spreads a fleet of containers that restart together (an update, a reboot); browser opens are not synchronized, so there is no herd to spread, and the person who just opened Satori sees it get to work. |
 | `meta.next_poll_at` is stored; on load a time still ahead (by at most 11 h) is kept; a due, missing or too-far one means poll now. | A tab reloads far more often than a Docker container restarts. Polling on every load would poll on every reload; storing the time keeps the 11 h cadence. |
 | The [catch-up pass](../plans/runtime.md#catch-up-pass): on the 30 s heartbeat and on every wake (visible, resume, pageshow, online), a poll whose time has passed runs now. Lite sleeps 11 h in one `time.sleep`. | A browser's timers don't count the time a device sleeps, and a laptop or phone sleeps with the page open: one 11 h timer could leave a due poll waiting hours. |
-| **Poll now** (Streams) and `window.satori.poll()` run a cycle at once; the next poll is then 11 h later. A second call while one runs returns the same run. | The owner reviews in the running app and agents drive it: neither should wait up to 11 h to see a cycle. |
+| **Poll now** (Streams) and `window.satori.poll()` run a cycle at once; the next poll is then 11 h later. A second call while one runs returns the same run. | A change is checked in the running app and agents drive it: neither should wait up to 11 h to see a cycle. |
 | Pending predictions live in the `predictions` table, so they survive a reload; Lite's queue is in memory. | The browser has no long-lived process; a queue lost on every reload would rarely be resent. |
 | Pending predictions older than 2 × 11 h are dropped before a submission; Lite's queue has no cap. | Lite's queue is emptied by every restart; ours is not, so a central that refused every batch would grow it without end. Two polls' worth is enough to ride out one failed cycle. |
 | Changing the central URL drops the pending queue and the stream list (see Settings). | Lite has one central per install; uuids differ between centrals. |
 | Every call (register, challenge and login too) is resent once on a network error, a timeout or a 5xx. satorilib resends only through `_makeAuthenticatedCall`, when it raises (`server.py:231-268`): the observations GET and the predictions POST pass `raiseForStatus=False` (`server.py:1282,1325`), so there a 5xx answer is not resent, only a network error or a timeout. | One rule in one place (`call`). A 5xx that carries CORS headers comes from central itself and a second try is cheap; nginx's 502/429 have no CORS header and arrive as network errors anyway. |
-| A poll forecasts every stream in its batch whose latest observation has no prediction made from it, not only those that got a new row (Lite: `engine.py:695-712`). `streams.predicted_ts` (migration 9) is the observation each stream was last predicted from; a stream predicted before this version counts as predicted through its latest observation. | Lite forecasts in the same long-lived process that stored the rows. A tab can reload mid-poll, after the rows are committed and before the forecasts: with Lite's trigger those streams waited for their next new row (up to 11 h), and the next poll, with nothing to send, counted as good. The owner's intent is that the neuron predicts everything it sees; an observation is still predicted once, as in Lite (a dropped, never-sent prediction too). A stream whose model gives no forecast is tried again at the next poll. A polled row older than the stream's latest (central's latest went back) is stored and not predicted: its latest was (Lite would predict again). |
+| A poll forecasts every stream in its batch whose latest observation has no prediction made from it, not only those that got a new row (Lite: `engine.py:695-712`). `streams.predicted_ts` (migration 9) is the observation each stream was last predicted from; a stream predicted before this version counts as predicted through its latest observation. | Lite forecasts in the same long-lived process that stored the rows. A tab can reload mid-poll, after the rows are committed and before the forecasts: with Lite's trigger those streams waited for their next new row (up to 11 h), and the next poll, with nothing to send, counted as good. The neuron predicts everything it sees; an observation is still predicted once, as in Lite (a dropped, never-sent prediction too). A stream whose model gives no forecast is tried again at the next poll. A polled row older than the stream's latest (central's latest went back) is stored and not predicted: its latest was (Lite would predict again). |
 | After a successful poll, anything pending is sent even if this cycle made no new prediction; Lite flushes only when it collected a new one (`start.py:4724`). | One rule ("send what is pending after each poll") is simpler, and a kept queue does not wait for the next new observation. |
 | Login signs central's challenge UUID (`GET /auth/challenge`), not `str(time.time())` (`server.py:91`). | Central takes a challenge it issued, once, or a Unix time within 5 minutes of its clock, once (`central/src/utils/login_fresh.py`, since central a66eb98): a challenge does not depend on the device's clock. |
 | A fresh login for each submission; no stored token, no refresh. | The token lives 1 h and the neuron submits every 11 h. |
@@ -474,9 +473,9 @@ relay list and Base's config are read from the new central at once.
 | No per-prediction signature (step 1 signed each prediction locally). | Lite does not sign predictions; the login signature authenticates the batch. |
 | Prediction numbers are sent as JS prints them (`100`, `1e-7`), not as Python's `str` (`100.0`, `1e-07`). | Central reads them with `float()`; nothing depends on the layout ([the protocol audit](#the-protocol-audit)). |
 | The register result checks the wallet (`walletMismatch`, with both Base addresses). | Central pays the linked wallet: a mismatch, or no link, means this wallet is not paid ([the wallet's link](#the-wallets-link)). |
-| The reward address is read signed in (the login's Bearer token), not by the alias's pubkey alone; no copy is kept in the app, and it is read when Settings opens (and by `rewardAddress()`), not synced both ways (Lite: `start.py:5020-5085`). | The owner's call (2026-10-19): read it as the app's other signed calls. The Satori Service is the one source, so nothing local can disagree with it ([the reward address](#the-reward-address)). |
+| The reward address is read signed in (the login's Bearer token), not by the alias's pubkey alone; no copy is kept in the app, and it is read when Settings opens (and by `rewardAddress()`), not synced both ways (Lite: `start.py:5020-5085`). | It is read as the app's other signed calls are. The Satori Service is the one source, so nothing local can disagree with it ([the reward address](#the-reward-address)). |
 | The model is `bvar`/`bar1`/`naive` after namaste_club, not Lite's adapters; each target's spec is drawn from the alias and evolved after each poll. | [engine.md](engine.md#deviations-and-why) |
-| Central's history is fetched once per stream (`/observations/history`, [above](#history-an-addition-beyond-lite)); Lite never asks for history. | The owner's direction (2026-10-15): a new neuron starts with data instead of from nothing ([../intent/engine.md](../intent/engine.md)). |
+| Central's history is fetched once per stream (`/observations/history`, [above](#history-an-addition-beyond-lite)); Lite never asks for history. | A new neuron starts with data instead of from nothing ([history](#history-an-addition-beyond-lite)). |
 
 ## Live: the first poll at once
 

@@ -2,6 +2,10 @@
 
 [← OVERVIEW](OVERVIEW.md)
 
+The relays carry data, raw streams and predictions alike: numbers at cadences
+from about a minute to a day. They are not for high-frequency streaming or for
+agents talking to each other.
+
 The neuron follows free Satori streams on Nostr relays and publishes a
 prediction stream, `<stream>_pred`, for each one, the way Satori Lite
 (`../neuron`, the Docker neuron) does it. Relay streams are kept apart from
@@ -43,15 +47,15 @@ written; `git -C ../satorilib show dec62db:src/satorilib/satori_nostr/client.py`
 | Intake | `_networkListen` drops streams not subscribed by (stream_name, author) (START:1112-1137); empty content is a heartbeat (CLIENT:1818-1820); content is `DatastreamObservation` JSON (MODELS:105-140). `save_observation` dedupes by round, event id, then (stream, provider, seq) (NDB:597-636); only a new row runs the engine (START:621-667). | Same order: empty → skip; JSON with `stream_name, timestamp, value, seq_num`; subscribed or watched by (stream_name, author); id and signature verified once; a timestamp more than max(cadence, 300 s) ahead of its arrival: dropped ([data growth](#data-growth)); a subscription's: insert or ignore on event id and (stream, provider, seq), and only a new row is forecast; a watched stream's (a prediction stream or its source): kept in `watch_observations` with when it arrived, never forecast or published; both: both ([track-record.md](track-record.md#following)). |
 | Value | `_numericObservationValue` (START:1365-1410): a scalar → `float()`; a dict → `value`, else `raw` unless `unit == 'tick'`; anything else none (the prediction echoes). Timestamps outside 2000–2100 give no forecast (`_safeEpoch`, START:1413-1424). | `numericValue` (`src/nostr/satori.js`), with Python's `float()` rules for strings, nan and inf none, as Lite's; checked against Lite's own function on 20 values (fixture). |
 | Model id | `uuid5(DNS, "satori-relay:<lowercase pubkey>:<stream>:")` (`satorineuron/relay_ids.py`), pinned in `neuron/tests/test_relay_ids.py:23-28`. | Same uuid keys the relay tables; the vector is Lite's pinned one. |
-| Forecast | `predictForRelay` → `str(firstPredictionOf(_runForecast(…)))` (`engine-lite/engine.py:714-739`); `_runForecast` returns the second, autoregressed forecast (the first with its value appended), falling back to the first (`:1153-1186`): t2. With little data the StarterAdapter forecasts the last value, as a float (`"82234.0"`). No model, a bad timestamp or a non-numeric value echoes the value (`json.dumps` unless a string) (START:1276-1310, 1413-1424). | `forecast(history, { step: cadence, horizon: cadence })`; value = `String(value)` (JS's text; readers take `float()` of it, [the protocol audit](#the-protocol-audit)), **one cadence ahead** (the owner's rule; Lite sends t2, two steps ahead); `naive` gives the last value; echo as Lite when there is no number (`JSON.stringify` unless a string). |
+| Forecast | `predictForRelay` → `str(firstPredictionOf(_runForecast(…)))` (`engine-lite/engine.py:714-739`); `_runForecast` returns the second, autoregressed forecast (the first with its value appended), falling back to the first (`:1153-1186`): t2. With little data the StarterAdapter forecasts the last value, as a float (`"82234.0"`). No model, a bad timestamp or a non-numeric value echoes the value (`json.dumps` unless a string) (START:1276-1310, 1413-1424). | `forecast(history, { step: cadence, horizon: cadence })`; value = `String(value)` (JS's text; readers take `float()` of it, [the protocol audit](#the-protocol-audit)), **one cadence ahead** (Lite sends t2, two steps ahead); `naive` gives the last value; echo as Lite when there is no number (`JSON.stringify` unless a string). |
 | Publish `_pred` | `_networkPublishObservation` (START:3549-3617): seq = `last_seq_num + 1` (NDB:835-848), content `{stream_name, timestamp: int(now), value, seq_num}` (MODELS:105-140, Python `json.dumps`), tags `[d, stream, seq, satori=observation]` (CLIENT:579-596), to every connected relay; seq advances even with none. | The same fields and values, as compact JSON (`JSON.stringify`; satorilib reads it with `json.loads`, [the protocol audit](#the-protocol-audit)), to every connected relay we write to. The observation, the seq and the prediction are checkpointed first (Lite commits `mark_published` before sending); then the event is sent beside the intake queue, and the count that answered OK is stored when they answer. |
-| Announce `_pred` | `_networkAnnouncePublications` (START:3442-3482) on each new connection (START:326-328, 4539): `DatastreamMetadata` (MODELS:14-40) with `name "Predictions for <name>"`, `description ""`, `tags []`, the source's cadence, `created_at` = when the publication was added, `metadata {source_stream_name, source_provider_pubkey, alias_pubkey}` (the alias's compressed pubkey); tags `[d, satori=datastream, stream=satori:stream:<name>, source_stream, source_pubkey]` (CLIENT:294-356). | The same, on every connect and reconnect and on a change (subscribe, a price), not hourly; signed with the time its content last changed (`meta.nostr_announced`; the owner, 2026-10-28), so a re-send is the same event, which a relay holding it ignores, and a change (a tombstone too) gets a later time; plus `a` = `34600:<source provider>:<source stream>` (2026-10-28, not Lite's): NIP-01's address of the stream it predicts, a single-letter tag relays index, so `{"#a": [...]}` finds a stream's predictions without the whole catalog; and `direct` = `webrtc` when the app takes direct links (`DIRECT_TAG`; a Lite image built before direct links ignores it, neither answering nor dialing; one built with them, config `direct links`, on by default, answers offers, tags its own announcements and dials a publisher with the tag that it follows). |
+| Announce `_pred` | `_networkAnnouncePublications` (START:3442-3482) on each new connection (START:326-328, 4539): `DatastreamMetadata` (MODELS:14-40) with `name "Predictions for <name>"`, `description ""`, `tags []`, the source's cadence, `created_at` = when the publication was added, `metadata {source_stream_name, source_provider_pubkey, alias_pubkey}` (the alias's compressed pubkey); tags `[d, satori=datastream, stream=satori:stream:<name>, source_stream, source_pubkey]` (CLIENT:294-356). | The same, on every connect and reconnect and on a change (subscribe, a price), not hourly; signed with the time its content last changed (`meta.nostr_announced`), so a re-send is the same event, which a relay holding it ignores, and a change (a tombstone too) gets a later time; plus `a` = `34600:<source provider>:<source stream>` (2026-10-28, not Lite's): NIP-01's address of the stream it predicts, a single-letter tag relays index, so `{"#a": [...]}` finds a stream's predictions without the whole catalog; and `direct` = `webrtc` when the app takes direct links (`DIRECT_TAG`; a Lite image built before direct links ignores it, neither answering nor dialing; one built with them, config `direct links`, on by default, answers offers, tags its own announcements and dials a publisher with the tag that it follows). |
 | Unsubscribe | Soft delete (NDB:496-503), 34602 with `action=unsubscribe`, `satori=unsubscription` (CLIENT:1600-1644), and a tombstone 34600 for `_pred` (`[d, satori=datastream, status=deleted]`, content = empty metadata with `created_at 0`; START:3683-3720). | The same three steps. The row stays (inactive), so a later subscribe keeps counting `_pred` seq from where it was. The two events wait in an outbox (`meta.nostr_outbox`, kept over a reload) for every relay we write to that is not open or does not answer, and go when it opens. |
 | Cadence | Hourly reconcile loop (START:200-292); NIP-65 10002 of the connected relays daily (START:288-291, 370-389, CLIENT:405-428). | Hourly reconcile; NIP-65 of the relays open at the time, when the last one is a day old (`meta.nostr_relay_list_at`), checked hourly and whenever any relay opens, sent only when a relay we write to is open. |
 
 ## Follow and predict
 
-Following a stream is not predicting it (owner, 2026-10-25). Subscribe
+Following a stream is not predicting it. Subscribe
 follows: the 34602 is sent, the stream followed, its observations kept
 (Streams, the engine's inputs, the track record), nothing announced or
 published. **Predict** (the Streams tab's button per subscription,
@@ -64,8 +68,8 @@ subscriptions made before were all predicted, so they stay so. One
 
 ## Our other streams
 
-Every stream this app produces goes to the relays unless it is private
-(owner, 2026-10-25), not only the `_pred` of the relay streams it predicts:
+Every stream this app produces goes to the relays unless it is private,
+not only the `_pred` of the relay streams it predicts:
 
 - **The Satori Service's predictions**: after each poll that predicted,
   each stream's forecast (24 h ahead, as sent to the Satori Service) as
@@ -115,7 +119,7 @@ The 10002 id (6077ae96…) is the same in both.
 
 ## The protocol audit
 
-The owner's direction of 2026-10-16 ("migrate in, never back"): copy what
+Migrate in, never back: copy what
 readers depend on, not Lite's bytes. Checked against satorilib
 (dec62db), Lite and central's relay watcher:
 
@@ -303,12 +307,12 @@ background, and a poll waits at most one batch; afterwards a day of a
 12 h; the first-lag spacing is `step / 2` (6 h at 12 h) and the rest (6 lag
 pairs before `bar1`, so at least one observation every step; 28 backtest
 origins; the clamp) is counted in buckets, so nothing else changes. A relay
-stream uses its `cadence_seconds` (a day when it has none, the owner's
+stream uses its `cadence_seconds` (a day when it has none, the
 default cadence) as both the step and
 the horizon: `_pred` is the forecast **one cadence ahead**
 ([engine.md](engine.md#the-step-and-the-horizon)).
 
-The owner's rule (2026-10-15, [../intent/engine.md](../intent/engine.md)): a
+The rule: a
 forecast predicts a stream one cadence ahead. Lite publishes t2, two cadences
 ahead (`engine-lite/engine.py:733-735, 1176-1186`), while its bounty code
 scores a prediction against seq + 1, the next observation
@@ -320,12 +324,12 @@ the browser follows the rule, not Lite's t2 (a deviation, below).
 
 | Deviation | Why |
 |---|---|
-| `_pred` is the forecast one cadence ahead; Lite's is t2, two cadences ahead. | The owner's rule: a forecast is one cadence ahead ([../intent/engine.md](../intent/engine.md)); it is also what Lite's bounty scorer scores (seq + 1). |
+| `_pred` is the forecast one cadence ahead; Lite's is t2, two cadences ahead. | A forecast is one cadence ahead ([engine.md](engine.md#the-step-and-the-horizon)); it is also what Lite's bounty scorer scores (seq + 1). |
 | Subscribing also predicts; Lite has subscribe and predict as two actions (ROUTES:2592, 2690). | The neuron's job is the prediction; one action keeps the flow and the UI small. |
 | The follow REQ is per-provider `#d` filters only, not `{authors:[…]}` plus a separate latest-per-stream fetch. | One filter set gives both the catch-up and the live events of exactly the subscribed streams. An authors-only filter would pull every stream of a big provider (e5e6… has ~400) and still hit strfry's 500-per-filter cap. |
 | Every listed relay is kept connected; Lite hunts relay by relay for inactive subscriptions, marks them stale for 24 h and drops relays carrying nothing it needs (START:4407-4547). | Central lists one relay today; with a handful, staying on all of them is the same result without the stale bookkeeping. |
 | The 34602 is published when the user subscribes; Lite publishes it when reconcile finds the stream active on a relay (on every start, and after a stale period). | The browser has no hunt step. The 34602 is informational for free streams (providers use it for paid ones, later). |
-| An announcement's `created_at` is when its content last changed, not when it is sent. | Sent again on every connect, it is the identical event (the same id): a relay already holding it stores nothing. No hourly re-announce (the owner, 2026-10-28): a relay that lost it drops our connection, and the reconnect restores it. |
+| An announcement's `created_at` is when its content last changed, not when it is sent. | Sent again on every connect, it is the identical event (the same id): a relay already holding it stores nothing. No hourly re-announce: a relay that lost it drops our connection, and the reconnect restores it. |
 | No round dedupe (bridge streams) and no paid, encrypted or approval-gated streams. | Base bridge streams are step 6; payments are later. Such streams show in the catalog but can't be subscribed. |
 | Every catalog event's id and signature are checked before `discover()` returns it (2026-10-19), as are the announcement subscribed from and every stored observation; satorilib's `discover_datastreams` takes what the relay sends. | A relay can forge any provider's name, description and tags, and agents read them (the security review). A schnorr verify costs ~4–5 ms in JS, so ~1,000 events are checked in slices of 20 with a yield between them (the tab stays responsive; "Checking the announcements' signatures · 400 of 1,061"), each signature once per page load. The page does not check the catalog, it checks what it shows: `candidates()` (src/nostr/satori.js) groups the unchecked announcements per (author, d), newest first, and `lazy()` (src/neuron/nostr.js) checks a stream's claims in that order and takes the first that checks (a forged newer one is passed over; a tombstone hides a stream only if it checks), until `limit` entries match the search (`browse`, the Network Streams card's: the first 50, again as the search changes, from the last read of the relays). 21,190 announcements: all checked took 629 s, the first 50 rows 2.5 s (1.2 s of it `candidates()`, once a read), on a box at load 27. The counts before that ("announced, not checked") are from the unchecked claims; the watched set is kept only from a full `discover()` (the scan for prediction streams covers the rest). |
 | The relay connection, NIP-65 and the `_pred` announcement go to relays we write to; with "Publish to central's relays" off, central's relays are read only. | A dev checkout must not write to production (satorian). |
