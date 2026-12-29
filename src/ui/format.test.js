@@ -98,10 +98,10 @@ test('shortKey', () => {
 
 test('daysText: the day strip\'s summary counts only the days since the neuron began', () => {
   const days = (codes) => codes.map((code) => ({ code }));
-  expect(daysText(days(['full', 'closed', 'part', 'full']))).toBe('2 of 4 full days');
-  expect(daysText(days([...Array(13).fill('before'), 'full']))).toBe('1 full day'); // a new neuron's first day
-  expect(daysText(days([...Array(13).fill('before'), 'closed']))).toBe('0 full days');
-  expect(daysText(days([...Array(11).fill('before'), 'full', 'error', 'full']))).toBe('2 of 3 full days');
+  expect(daysText(days(['full', 'closed', 'part', 'full']))).toBe('3 of 4 days predicted'); // part of a day predicted too
+  expect(daysText(days([...Array(13).fill('before'), 'full']))).toBe('1 day predicted'); // a new neuron's first day
+  expect(daysText(days([...Array(13).fill('before'), 'closed']))).toBe('0 days predicted');
+  expect(daysText(days([...Array(11).fill('before'), 'full', 'error', 'full']))).toBe('2 of 3 days predicted');
   expect(daysText([])).toBe('');
 });
 

@@ -33,14 +33,14 @@ export function fmtWhen(s) {
 }
 
 /**
- * The day strip's summary (health().days, the days shown): '12 of 14 full days'. A neuron younger than the strip
- * counts only its own days: '1 full day' on its first, then '2 of 3 full days'.
+ * The day strip's summary (health().days, the days shown): '12 of 14 days predicted', a day predicted in part counted.
+ * A neuron younger than the strip counts only its own days: '1 day predicted' on its first, then '2 of 3 days predicted'.
  */
 export function daysText(days) {
   const mine = days.filter((d) => d.code !== 'before');
-  const full = mine.filter((d) => d.code === 'full').length;
+  const did = mine.filter((d) => d.code === 'full' || d.code === 'part').length;
   if (!days.length) return '';
-  return mine.length > 1 ? `${full} of ${mine.length} full days` : `${full} full day${full === 1 ? '' : 's'}`;
+  return mine.length > 1 ? `${did} of ${mine.length} days predicted` : `${did} day${did === 1 ? '' : 's'} predicted`;
 }
 
 /** The register result (neuron register()) in a few words. */

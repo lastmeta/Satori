@@ -65,9 +65,16 @@ export const networkStreams = (streams, since) => streams
     description: `This app's forecast of the Satori Service stream ${s.name}, 24 hours ahead, as sent to the Satori Service.`,
     tags: ['satori-network'] }));
 
+const CONTRACT = 'satori-contract-';
+/** How many streams of ours have gone out, and how many of them are the Satori contract's: Home's Relays card names each kind sent. */
+const counted = (own) => {
+  const names = Object.keys(own);
+  return { streams: names.length, contract: names.filter((s) => s.startsWith(CONTRACT)).length };
+};
+
 /** The Satori contract's: each game's call (1 up, -1 down) as `satori-contract-<stream id>_pred`. */
 export const contractCalls = (games, at) => (games ?? []).filter((g) => g.direction === UP || g.direction === DOWN)
-  .map((g) => ({ stream: `satori-contract-${g.streamId}_pred`, name: `Satori contract calls for stream ${g.streamId}`,
+  .map((g) => ({ stream: `${CONTRACT}${g.streamId}_pred`, name: `Satori contract calls for stream ${g.streamId}`,
     value: g.direction === UP ? 1 : -1, at, source: `satori-contract-${g.streamId}`, cadence: 86_400, tags: ['satori-contract'],
     description: `This app's daily call on the Satori contract's stream ${g.streamId}: 1 up, -1 down.` }));
 
@@ -308,7 +315,7 @@ export function createNostr({ db, key, aliasPubkey, central, defaults, makeRelay
   /** NIP-65 of the open relays, when the last one is a day old (start.py:370-389); one at a time. */
   let listing = null;
   const ownLine = serial(); // publishOwn: one at a time
-  let ownInfo = { published: 0, at: null, streams: 0 }; // the last publishOwn, and how many streams of ours: Home's Relays card
+  let ownInfo = { published: 0, at: null, ...counted({}) }; // the last publishOwn, and the streams of ours so far: Home's Relays card
   const relayList = () => (listing ??= (async () => {
     const at = t();
     if (at - ((await db.get('nostr_relay_list_at')) ?? 0) < RELAY_LIST_S) return;
@@ -916,7 +923,7 @@ export function createNostr({ db, key, aliasPubkey, central, defaults, makeRelay
         reached = new Set(last.reached);
         watchInfo = { found: last.found, left: last.left, error: null };
       }
-      ownInfo.streams = Object.keys(await ownStreams()).length; // our other streams so far
+      Object.assign(ownInfo, counted(await ownStreams())); // our other streams so far
       await market.load(); // and the streams we buy
       const cfg = await Promise.resolve().then(() => central().relayConfig()).catch(() => null);
       maxStreams = Number(cfg?.max_streams) > 0 ? Number(cfg.max_streams) : MAX_STREAMS;
@@ -974,7 +981,7 @@ export function createNostr({ db, key, aliasPubkey, central, defaults, makeRelay
         })),
         subscriptions: (await db.relayStreams({ active: true })).map(view),
         links: await linksView(),
-        own: { ...ownInfo }, // our other streams (publishOwn): the last run's count and time, how many there are
+        own: { ...ownInfo }, // our other streams (publishOwn): the last run's count and time, how many there are, the contract's among them
         // the track record: the watched prediction streams and sources, the last scan's finds (left: past the cap), when it worked
         watching: { ...watch.count(), found: watchInfo.found, left: watchInfo.left, at: Number.isFinite(watchedAt) ? Math.floor(watchedAt) : null,
           error: watchInfo.error },
@@ -1183,7 +1190,7 @@ export function createNostr({ db, key, aliasPubkey, central, defaults, makeRelay
       await db.checkpoint(); // kept before anything is sent: a reload never sends a seq again
       for (const ev of events) background(publish(ev));
       const n = events.length / 2;
-      ownInfo = { published: n, at, streams: Object.keys(own).length };
+      ownInfo = { published: n, at, ...counted(own) };
       onChange();
       return n;
     }),

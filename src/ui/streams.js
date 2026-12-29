@@ -77,7 +77,7 @@ function nostrCard(a) {
   return html`
   <details class="card nostr" data-test="relay-streams">
     <summary>${() => `Published Network Streams · ${state.nostr.subscriptions.length || 'none yet'}`}</summary>
-    <p class="muted" hidden="${() => n().subscriptions.length > 0}">Not yet publishing any streams to the relays.</p>
+    <p class="muted" hidden="${() => n().subscriptions.length > 0}">Not yet publishing your predictions for any stream you subscribe to.</p>
     <div class="srows" hidden="${() => !n().subscriptions.length}">
       <div class="row nrow head" aria-hidden="true"><span>Stream</span><span class="num">Latest</span><span>Observed</span><span class="num">Our _pred</span><span class="num">Seq</span><span>Relays</span><span></span></div>
       <div>${() => n().subscriptions.map((s) => subRow(s, a).key(`${s.uuid} ${s.observation?.seq} ${s.prediction?.seq} ${s.predict}`))}</div>

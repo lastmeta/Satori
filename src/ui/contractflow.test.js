@@ -59,6 +59,14 @@ test('the Relays card: connected, watching, publishing', () => {
   expect(relaysOn({ relays: [] })).toBe(false);
 });
 
+test("the Relays card names only the predictions of ours that went out: the Satori Service's, the Satori contract's", () => {
+  const own = (o) => relayChecks({ relays: [{ state: 'open' }], watching: { streams: 1 }, subscriptions: [], own: o }).find((c) => c.id === 'own').text;
+  expect(own({ streams: 100, contract: 0 })).toBe("Publishing this app's 100 other streams: its Satori Service predictions.");
+  expect(own({ streams: 103, contract: 3 })).toBe("Publishing this app's 103 other streams: its Satori Service and Satori contract predictions.");
+  expect(own({ streams: 1, contract: 1 })).toBe("Publishing this app's 1 other stream: its Satori contract predictions.");
+  expect(own({ streams: 0, contract: 0 })).toBe("This app's Satori Service predictions are published after its next poll.");
+});
+
 test('the Relays card says its direct links calmly: none, linking, linked (by stream, else npub)', () => {
   const l = (o) => ({ with: 'ab'.repeat(32), npub: 'npub1qqqqqqqqqqqqqqqq', direction: 'out', state: 'open', streams: [], ...o });
   expect(directCheck([])).toMatchObject({ id: 'direct', state: 'wait', text: expect.stringContaining('No direct links yet') });

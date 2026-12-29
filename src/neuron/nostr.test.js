@@ -933,7 +933,9 @@ describe('subscribe → follow → intake → `_pred`', () => {
     await settle();
     const again = relays.get(USER_RELAY).published.filter((e) => e.kind === 34601 && e.tags[0][1] === 'aave_pred').at(-1);
     expect(JSON.parse(again.content).seq_num).toBe(2);
-    expect((await nostr.status()).own).toMatchObject({ published: 1, streams: 2 });
+    expect((await nostr.status()).own).toMatchObject({ published: 1, streams: 2, contract: 1 });
+    await nostr.start(); // counted again from what is kept, as on the next load
+    expect((await nostr.status()).own).toMatchObject({ streams: 2, contract: 1 });
     // a relay stream we predict, named aave: its aave_pred is that stream's, ours skipped
     relays.get(CENTRAL_RELAY).stored.push(announce('aave'));
     await nostr.subscribe(PROV_PUB, 'aave', PREDICT);

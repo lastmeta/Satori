@@ -407,12 +407,12 @@ test('starting: a new neuron polls at once, calm while it gets its first predict
   const before = page.locator('[data-test=day][data-code=before]');
   await expect(before).toHaveCount(29);
   await expect(before.first()).toHaveAttribute('title', /^\w+ \d+: Before this app$/);
-  await expect(page.locator('[data-test=days-summary]')).toHaveText('0 full days');
+  await expect(page.locator('[data-test=days-summary]')).toHaveText('0 days predicted');
   release();
   await expect(hero(page)).toHaveAttribute('data-s', 'ok', { timeout: LOAD_TIMEOUT }); // history, bvar
   await expect(page.locator('[data-test=health-line]')).toHaveText('Sent 8 predictions just now · earning nothing yet · next in 11 h');
   await expect(page.locator('[data-test=day]').last()).toHaveAttribute('data-code', 'full');
-  await expect(page.locator('[data-test=days-summary]')).toHaveText('1 full day');
+  await expect(page.locator('[data-test=days-summary]')).toHaveText('1 day predicted');
   await shots(page, 'new');
 
   // Today, tapped: the card shows its predictions and the contract's day; tapped again, it closes. Days before: not tappable.

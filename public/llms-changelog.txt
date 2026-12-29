@@ -4,6 +4,14 @@ The history of what changed for agents and for people driving the page,
 newest first. The current reference is /llms.txt; read that first. An entry's
 "below" or "above" meant /llms.txt as it was then.
 
+## Changed 2026-12-29 (a first day's lines say what went out)
+
+- `days-summary` counts the days predicted, part of a day too: "1 day predicted", "12 of 14 days predicted" (before:
+  "full days").
+- The `relays` card's `own` check names only the kinds of the app's predictions that have gone out: the Satori
+  contract's once one of its calls has.
+- **Published Network Streams**, empty, says it lists the streams you subscribe to.
+
 ## Changed 2026-12-29 (SATORI held on Evrmore is looked for under every key)
 
 - Opening an in-app wallet now looks under every key it holds for SATORI from Evrmore (before, only the one key Import

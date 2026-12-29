@@ -286,7 +286,7 @@ Every icon and symbol in the UI, 2026-10-18, by the rule above:
 | The status bar's segments | Models | keep | its legend under it, in the rows' words |
 | The sort icon (stacked lines) | Models | keep | beside "Sort" |
 | The chips' glow | Home | keep | ambient traffic, never information: the chip's words carry the state |
-| The day strip's colours | Home | keep | the summary says it in words ("11 of 14 full days"), a computer shows the legend, each day's tooltip names it |
+| The day strip's colours | Home | keep | the summary says it in words ("11 of 14 days predicted"), a computer shows the legend, each day's tooltip names it |
 | Sparklines | Home (a computer), Streams | keep | under "Trend", or beside the stream |
 | The engine's state disc | Models | keep | beside "Resting", "Working" |
 | The track record's pill | Streams' Prediction streams | keep | the Models tab's: words in the mark's colour ("12% better") |

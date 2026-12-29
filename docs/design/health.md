@@ -648,9 +648,9 @@ from the whole log, not only the rows loaded), or when its keys were made
 Records from before `created` have only the log.
 
 Today has an outline. Each day is `{ date: 'YYYY-MM-DD', code, ran, today }`.
-The summary counts the neuron's own days: "12 of 14 full days"; a neuron
-younger than the strip, "1 full day" on its first day, then "2 of 3 full
-days". The legend shows "Before this app" only while such a day is shown.
+The summary counts the neuron's own days predicted, `full` or `part`: "12 of
+14 days predicted"; a neuron younger than the strip, "1 day predicted" on its
+first day, then "2 of 3 days predicted". The legend shows "Before this app" only while such a day is shown.
 
 ### A day opened
 
@@ -748,7 +748,7 @@ used". A session that missed nothing is not shown.
   Try again minutes later) and then taken: amber, amber, green, never red
   (a MutationObserver on the hero), then a refused login red; a register
   that fails twice, then succeeds before a later poll; a new neuron (29 days before it,
-  "0 full days", then "1 full day"); a new neuron with a wallet mismatch
+  "0 days predicted", then "1 day predicted"); a new neuron with a wallet mismatch
   (*Starting* in `health()` and on Home, the mismatch's card; *Predicting*
   after the first poll); a chip glowing while central's stub serves a poll
   and fading after, `lastTraffic`, reduced motion still; and the screenshots below.

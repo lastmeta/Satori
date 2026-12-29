@@ -716,8 +716,8 @@ the page's JS context:
     some; error: only failures; closed: nothing went out and nothing failed,
     `ran` says whether the app ran; before: the day ended before this app
     began, its first session or its keys' creation: not a closed day, and
-    not counted in `days-summary`, "1 full day", "2 of 3 full days"). The
-    phone shows the last 14.
+    not counted in `days-summary`, the days `full` or `part`: "1 day
+    predicted", "2 of 3 days predicted"). The phone shows the last 14.
   - `channels`: `{ network, contract, relays }` (the Satori Service, the
     Satori contract, the Satori Network), each `{ state: 'ok' | 'warn' |
     'bad' | 'idle' | 'advice', tone, text, lastTraffic }` (`tone`: `working`, `idle`,
@@ -1435,8 +1435,9 @@ the page's JS context:
   can vote, and the alias's power drops by the amount.
   `steps`: `[{ step, by: 'wallet', hash }]`; `weight`: the game's weight after it (SATORI).
 - `await satori.channel('network' | 'contract' | 'relays')` → `{ working, checks }`: a chip's card (`working`:
-  its arrow is green); checks as `contract()`'s, fixes `'poll'`, `'streams'` too. The `relays` card's last check
-  is `{ id: 'direct', state: 'ok' | 'wait', text }`: the direct links, said calmly (none yet is a wait, not a fault).
+  its arrow is green); checks as `contract()`'s, fixes `'poll'`, `'streams'` too. The `relays` card's `own` check
+  names which of the app's predictions have gone out as its own streams: the Satori Service's, the Satori
+  contract's. Its last check is `{ id: 'direct', state: 'ok' | 'wait', text }`: the direct links, said calmly (none yet is a wait, not a fault).
 - `await satori.contract()` → `{ play, predictedToday, checks }`: Home's Satori contract card. Each check
   `{ id, state: 'ok' | 'bad' | 'wait', text, fix? }`; `fix`: `'stake'` (stake()), `'fund'` (with `address` and
   `who`: send it a little Base ETH), `'game'` (play by hand). By hand, a
@@ -1637,8 +1638,8 @@ out (15 s)`). An error's text is data: it may quote what a server said.
   streams for sale; other paid or gated ones can't be subscribed yet);
   **Published Network Streams** (each subscribed stream: latest value and
   time, our `_pred` value, its seq, how many relays took it, Predict or Stop
-  predicting, Unsubscribe; none: "Not yet publishing any streams to the
-  relays."; selling and buying are the Market tab's);
+  predicting, Unsubscribe; none: "Not yet publishing your predictions
+  for any stream you subscribe to."; selling and buying are the Market tab's);
   **Prediction Streams** (every prediction stream on the relays, watched on
   its own: "Watching 112 prediction streams · 23 with a record", or the
   scan's step with a small turning ring, "Finding prediction streams ·

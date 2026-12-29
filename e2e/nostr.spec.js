@@ -65,6 +65,8 @@ test('discover, subscribe, observations in, `_pred` out on the relay we write to
 
   // Network Streams (on Streams): discover, search, subscribe from the UI.
   await page.evaluate(() => window.satori.go('streams'));
+  // Nothing subscribed to: the fold says which streams it lists, the app's own predictions going out apart from them.
+  await expect(page.locator('[data-test=relay-streams] > p')).toHaveText('Not yet publishing your predictions for any stream you subscribe to.');
   // The folds say what is inside before they are opened.
   await expect(page.locator('[data-test=network] > summary')).toHaveText("Network Streams · search the relays' streams");
   await expect(page.locator('[data-test=records] > summary')).toHaveText(/^Prediction Streams · (none yet|\d+)$/);

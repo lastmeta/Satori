@@ -84,7 +84,8 @@ keeps its `<name>_pred`: ours of the same name is skipped. Announced with
 each publication, with the time its content last changed (so unchanged, a relay
 stores nothing new), not in the hourly pass. Not built: private streams (none yet).
 Relays that only take a stranger's `_pred` whose source they hold (Lite's
-write policy) may refuse these.
+write policy) may refuse these. The Relays card (`status().nostr.own`: `streams`, and the `contract`'s among
+them) names only the kinds that have gone out.
 
 ## Event shapes (verified)
 

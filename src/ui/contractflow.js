@@ -106,13 +106,15 @@ export function relayChecks(n) {
   const up = all.filter((r) => r.state === 'open').length;
   const watching = n.watching?.streams ?? 0;
   const subs = (n.subscriptions ?? []).filter((x) => x.predict !== false).length;
+  const [own, contract] = [n.own?.streams ?? 0, n.own?.contract ?? 0];
+  const sent = [own > contract && 'Satori Service', contract && 'Satori contract'].filter(Boolean).join(' and ');
   return [
     up ? { id: 'connected', state: 'ok', text: `Connected to ${up} of ${all.length} relay${all.length === 1 ? '' : 's'}.` }
       : { id: 'connected', state: all.length ? 'bad' : 'wait', text: all.length ? 'No relay connected right now; it keeps trying.' : 'No relays yet.' },
     watching ? { id: 'watching', state: 'ok', text: `Watching ${watching} prediction stream${watching === 1 ? '' : 's'}, keeping their track records.` }
       : { id: 'watching', state: 'wait', text: 'Looking for prediction streams…' },
-    (n.own?.streams ?? 0) ? { id: 'own', state: 'ok', text: `Publishing this app's ${n.own.streams} other stream${n.own.streams === 1 ? '' : 's'}: its Satori Service and Satori contract predictions.` }
-      : { id: 'own', state: 'wait', text: "This app's Satori Service and Satori contract predictions are published after its next poll." },
+    own ? { id: 'own', state: 'ok', text: `Publishing this app's ${own} other stream${own === 1 ? '' : 's'}: its ${sent} predictions.` }
+      : { id: 'own', state: 'wait', text: "This app's Satori Service predictions are published after its next poll." },
     subs ? { id: 'publishing', state: 'ok', text: `Publishing your predictions for ${subs} stream${subs === 1 ? '' : 's'} you subscribe to.` }
       : { id: 'publishing', state: 'wait', text: 'You can choose streams to predict; their predictions are relayed to the Nostr network.', fix: 'streams' },
     ...(Array.isArray(n.links) ? [directCheck(n.links)] : []),
