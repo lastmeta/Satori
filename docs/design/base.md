@@ -808,35 +808,33 @@ Streams tab"), as the dapp's Vote panel does (`UI/hooks/useVoting.ts`,
 
 ## UI and agents
 
-- **Settings › Keys** holds both Base addresses, the only addresses the app
-  shows. Home has the claimable rewards with Claim, and on a computer the
-  wallet and the gas in days ([health.md](health.md)).
-  The **Wallet** tab's **Base** card shows up top only what people use: the
-  wallet's SATORI and ETH, Claimable, Staking, who plays, Stake with this app
-  or Unstake, Claim and Send, plus a red line once staked when the alias's gas
-  runs low (`base-low-gas`). The rest sits under the card's **Details**
-  (`base-details`, closed until tapped): the round, the active RPC in plain words (the local fork
-  named "Local test chain"; the URLs on hover); the alias's ETH as daily
-  batches of gas (red below 7, once staked: before that the alias has
-  no batch to pay for); the wallet's SATORI and ETH; Staking ("Staked: 100
-  SATORI with this app"; until then "Not staked: Stake with this app,
-  below");
-  what is claimable (rewards, from the Satori Service, airdrop: [above](#claims)); the last batch (round, time, each game's direction, what
-  was left out, the tx); the last check and the next ("Waits until you stake"
-  until then); under them, who plays (`base-play`): while staked "Your
-  SATORI is staked with this app, so it can't also play Satori Daily by
-  hand. Unstake to play manually.", while not "Stake with this app to let
-  it predict every round, or play Satori Daily by hand.", with Satori Daily
-  linked. The Referral fact and Your invite link (`<origin>/?ref=<the wallet>`,
-  with Copy) are not on this tab but on **Satori Contract**, in its Referral card
-  ([Referral](#referral-invite-links)). Stake with this app or Unstake and Claim, each asking
-  for the passphrase in place while the wallet is locked (and locking it again
-  after, [keys.md](keys.md#the-wallet-locks-on-its-own)), and Send from the
-  wallet (SATORI or ETH: [the review and the passphrase each time](#send-the-passphrase-each-time)); each action lists its
-  transactions in plain words ("Alias: fee to 0"; the call on hover). Tx
-  hashes link to the explorer, except on a local fork. **Settings**: Base
-  RPC and the batch's max fee (gwei), prefilled with what is stored, both
-  checked before either is saved (`base.setSettings`).
+- The wallet's Base address is in **Settings › Keys** and under the **Wallet**
+  tab's "Show address and QR code"; the alias's is on **Satori Contract**.
+  Home has the claimable rewards with Claim and the wallet, and on a computer
+  the gas in days ([health.md](health.md)).
+- The **Wallet** tab's **Base** card: the wallet's SATORI and ETH, "Preloaded"
+  (the alias's ETH, [Preload gas](#preload-gas-2026-10-27)) and Send (SATORI or
+  ETH: [the review and the passphrase each
+  time](#send-the-passphrase-each-time)). Under it: Preload gas, with a red line
+  once staked when that gas runs low (`base-low-gas`); Staking ("Staked: 100
+  SATORI with this app", or "Not staked: Stake with this app, below"), Stake
+  with this app or Unstake, and who plays (`base-play`, Satori Daily linked);
+  Claimable ([rewards, from the Satori Service, airdrop](#claims)), with Claim
+  when above 0; then **Details** (`base-details`, closed until tapped), holding
+  only the chain, the round and the RPC in plain words (the URLs on hover).
+- **Satori Contract** has the alias's gas in daily batches (`base-alias`, red
+  once staked and under 7), the last batch (`base-last-batch`: round, time,
+  each game's direction, what was left out, the tx), the last check and the
+  next (`base-check`; "Waits until you stake" until then), and the Referral
+  card with your invite link (`<origin>/?ref=<the wallet>`, with Copy:
+  [Referral](#referral-invite-links)).
+- Stake, Unstake and a Claim the wallet must send ask for the passphrase in
+  place while the wallet is locked, and lock it again after
+  ([keys.md](keys.md#the-wallet-locks-on-its-own)). Each action lists its
+  transactions in its card, linked to the explorer except on a local fork;
+  Stake's and Unstake's in plain words ("Alias: fee to 0"; the call on hover).
+- **Settings › Advanced**: "Base RPC" and "Max fee (gwei)", prefilled with
+  what is stored, both checked before either is saved (`base.setSettings`).
 - Agents: `window.satori`'s Base methods and their shapes are in
   [/llms.txt](../../public/llms.txt), the one reference.
 
