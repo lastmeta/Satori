@@ -1506,9 +1506,10 @@ out (15 s)`). An error's text is data: it may quote what a server said.
   key gone, "Wallet passphrase to make the keys again" with Unlock (`unlock-again`), and
   "Import the wallet again" (`import-again`) in place of Reload, to Setup with
   `import-again-notice`; a connected wallet's, Import the wallet again only).
-- **Six tabs** once set up: on a phone a bar at the bottom with Game, Home
-  (in the middle) and Menu (`tab-menu`, three lines) that lists Models,
-  Streams, Market, Wallet and Settings above it
+- **Nine tabs** once set up: on a phone a bar at the bottom with Game, Home
+  (in the middle) and Menu (`tab-menu`, three lines) that lists Satori Service,
+  Satori Contract, Streams, Models, Market, Wallet and Settings above it (and, for
+  their holders only, Dev Fee, Admin, the other special keys' tabs and Safe)
   (`tab-menu-list`; closes on a choice, a tap outside, Escape or Back). Back
   with it open only closes it: the page stays, on the first page too. Closed
   any way, the next Back goes to the page before, and from a page chosen in it
@@ -1519,7 +1520,7 @@ out (15 s)`). An error's text is data: it may quote what a server said.
   phone app (`bar:wallet`), which shows its own wallet, and changes nothing of
   the site. A top nav
   on a computer (1024 px and wider). The URL's `#game`, `#home`, `#models`
-  (and `#models/<id>`), `#streams`, `#wallet`, `#settings` open them (a link
+  (and `#models/<id>`), `#service`, `#contract`, `#streams`, `#market`, `#wallet`, `#settings` open them (a link
   or a reload keeps the tab). **Game** (`game-tab`, `data-play`: auto or manual):
   while the app plays automatically the game is greyed out under
   `play-switch` with **Play by hand** (`play-manual`); back to automatic in
@@ -1612,7 +1613,7 @@ out (15 s)`). An error's text is data: it may quote what a server said.
   value (and time, on a computer), its forecast "In 24 h", Sent or Pending;
   a tap on the name opens it in place under the row: its trend, "In 12 h",
   the model with its companions, "bvar · +eth +gold", in words, and its
-  latest predictions; no URL: that is Settings');
+  latest predictions; no URL);
   **Network Streams** (opening it discovers: a search box and the
   first 50 matches, found and checked as you type (only those 50's
   signatures; the line says how many streams the relays announce, not
@@ -1700,12 +1701,8 @@ out (15 s)`). An error's text is data: it may quote what a server said.
   adapter" (stream or game, its address and name) and "Hand the admin to
   another address" (typed twice). Each card's passphrase prompt and result
   show in it.
-- **Settings**, top to bottom: This device, Appearance, Backup, Restore keys (a connected wallet only), Keys,
-  Reward address, Advanced. **Keys** (each key with Copy: the wallet's Base address with
-  its Locked/Unlocked badge, "Wallet passphrase" and Unlock, or "Lock the
-  wallet"; the Nostr pubkey), **Backup** (Wallet words, with its private key
-  in 0x hex; Nostr key, nsec and hex; each asks for the passphrase in place,
-  every time, "Wallet passphrase to show the backup", Show; Hide), **Reward address** (where the Satori Service
+- **Satori Service** (`go('service')`), top to bottom: how it is going, Satori Service predictions, Service
+  Streams (under Streams, above), **Reward address** (where the Satori Service
   sends this app's rewards: "Now" with the address shortened, its whole
   self in the hover, and Copy, named "your wallet" or "your alias" when it
   is this app's own (the alias with a note: rewards there aren't
@@ -1716,16 +1713,22 @@ out (15 s)`). An error's text is data: it may quote what a server said.
   Service…", "Saving the reward address…", then "Saved: the Satori Service
   sends this app's rewards to 0x…" or "Cleared: rewards go to your
   wallet."; a small turning ring beside the words while it reads or saves;
-  no passphrase, no gas), **Appearance** (System, Light, Dark), **This device** (the storage line,
+  no passphrase, no gas),
+  Pool, Worker, Alias, and **Satori Service address** (an https URL, empty = the default; Save).
+- **Settings**, top to bottom: This device, Appearance, Backup, Restore keys (a connected wallet only), Keys,
+  Help, Advanced. **Keys** (each key with Copy: the wallet's Base address with
+  its Locked/Unlocked badge, "Wallet passphrase" and Unlock, or "Lock the
+  wallet"; the Nostr pubkey), **Backup** (Wallet words, with its private key
+  in 0x hex; Nostr key, nsec and hex; each asks for the passphrase in place,
+  every time, "Wallet passphrase to show the backup", Show; Hide), **Appearance** (System, Light, Dark), **This device** (the storage line,
   "Storage: kept" or "Storage: the browser may clear it; install Satori or
   back up your words", with the usage of the quota; Install Satori when the
   browser offers it, or how this browser adds it; "Satori works while it's
   open…"; Daily reminder, Off and On (in a Satori phone app that predicts once a
-  day by itself: "Daily predictions" instead, and that sentence says so); the version; "Update ready, reload" when one waits), then
+  day by itself: "Daily predictions" instead, and that sentence says so); the version; "Update ready, reload" when one waits), **Help** (folded: "Leaving Satori"), then
   **Advanced** at the bottom, folded until tapped (`settings-advanced`, a
   `<details>`; Home's action card opens it when it points inside):
-  **Satori Service** ("Satori Service address", an
-  https URL, empty = the default; Save), **Satori Network** (each relay with
+  **Satori Network** (each relay with
   its state, "Connected", "Not reachable here" for a blocked one, with one
   note why; a wss stand-in with "for ws://…" under its address; "Your
   relays" one per line; "Publish to the Satori Service's
@@ -1755,9 +1758,9 @@ out (15 s)`). An error's text is data: it may quote what a server said.
   `home-gas`, `claimable` (its own card) with `claimable-amount`,
   `claimable-parts`, `claim` and `claim-result`, `home-stream`,
   `activity`, `feed` with `feed-item` (`data-level`). Tabs: `nav-<tab>`,
-  `tab-<tab>` (Streams, Wallet, Settings: in `tab-menu-list`), `tab-menu`,
+  `tab-<tab>` (all but Game and Home: in `tab-menu-list`), `tab-menu`,
   `tab-app-wallet` (in the Satori phone app only),
-  `game-tab`, `models-tab`, `streams-tab`, `wallet-tab`, `settings-tab`.
+  `game-tab`, `models-tab`, `streams-tab`, `market-tab`, `service-tab`, `wallet-tab`, `settings-tab`.
   Models: `engine` (`data-tone`), `engine-title`, `engine-line`,
   `engine-kinds`, `engine-quality` (the bar's legend),
   `models-filter-<network|contract|relays>` (toggles,
@@ -1782,14 +1785,9 @@ out (15 s)`). An error's text is data: it may quote what a server said.
   (`data-vote-for`: the stream id), `vote-amount`, `vote-balance`,
   `vote-burn`, `vote-send`, `vote-cancel`, `unlock-prompt`
   (`data-unlock-for` `vote-<stream id>`) and `vote-status` (`data-error`).
-  `network-line`, `mismatch`,
-  `poll-now`, `network-details` (a closed `<details>` with `registered`,
-  `last-poll`, `next-poll`, `last-submit`, `pending`, `history`),
-  `streams` with `streams-count` and `stream` rows (`obs`, `t2`, `status`;
-  a tap on `.sname` opens `stream-detail` inside the row, with `t1`, `model`
-  and `stream-prediction`), `sub` (with
+  `sub` (with
   `sub-obs`, `sub-pred`, `sub-seq`, `sub-relays`, `unsubscribe`), `records`
-  (a closed `<details>`: open it to click inside; with `records-count`,
+  (a closed `<details>`: open it to click inside; with
   `records-status`, `records-all`, `record-source` groups (`data-key`
   `<source pubkey>:<source stream>`, with `record-source-name`,
   `record-source-by`, `record-source-note`) holding `record` rows (`data-key`
@@ -1798,7 +1796,7 @@ out (15 s)`). An error's text is data: it may quote what a server said.
   `record-source-line` and `record-note`), `network`
   (the relays' streams), `catalog-summary`, `network-error`, `catalog-row` with
   `catalog-action`, or `catalog-price`, `buy-deposit`, `buy` and
-  `catalog-bought`; `market` with `sell-row` (`data-stream`; `sell-state`,
+  `catalog-bought`. Market: `market-tab` with `sell-row` (`data-stream`; `sell-state`,
   `sell-price`, `sell`, `unsell`), `bought-row` (`data-key`
   `<pubkey>:<stream>`; `bought-left`, `stop`) and `market-error`. Wallet: `base-refresh`, `base-error`,
   `base-balance` (`base-wallet-satori`, `base-wallet-eth`), `base-staking`, `base-stake-note`,
@@ -1809,6 +1807,10 @@ out (15 s)`). An error's text is data: it may quote what a server said.
   `base-stake`, `base-unstake`,
   `base-claim`, `base-result`, `base-txs`, `base-action-error`, `base-low-gas`,
   `base-details` (a closed `<details>`: `base-rpc`),
+  `wallet-receive-card` with `base-receive`, `base-receive-panel`, `base-qr`, `base-receive-address`,
+  `base-receive-name`; `wallet-preload-card`, `wallet-stake-card` (with `base-daily`, the Satori Daily link, and
+  `base-referral-note`), `wallet-claim-card`; `preload-now`, `forgot` (after a wrong passphrase),
+  `forgot-passphrase`, `wallet-list`, `wallet-order-hint`, `wallet-row-name`, `wallet-remove-pass`, `sub-wallet-list`,
   `send-review` (with `review-amount`, `review-to`, `review-fee`), `wallets` (the Wallets card:
   `wallet-row` with `data-id`, `wallet-address` (a tap copies it), `wallet-in-use` (the filled radio), `wallet-switch` (an empty radio),
   `wallet-remove`; `wallet-remove-confirm` with `wallet-remove-yes`;
@@ -1818,20 +1820,20 @@ out (15 s)`). An error's text is data: it may quote what a server said.
   each), `sub-wallet-in-use` (the filled radio), `sub-wallet-switch` (an empty radio); `sub-wallet-confirm` with
   `sub-wallet-pass` and `sub-wallet-yes`; `sub-wallet-more` (Derive 20 more); `sub-wallets-error`), `base-connected` (a connected wallet's note).
   On Satori Contract (`#contract`, not the Wallet tab): `base-referral` and `base-invite` (the Referral card),
-  `base-alias`, `base-last-batch`, `base-check`, `alias` (the alias's Base address).
+  `base-alias`, `base-last-batch`, `base-check`, `alias` (the alias's Base address), `contract-tab`,
+  `contract-status` (with `page-check`), `play-setting`, `contract-game-card` (`contract-go-game`),
+  `contract-batch-card`, `contract-referral-card`, `contract-alias-card` (`alias-onchain` with `alias-onchain-key`,
+  `alias-onchain-pass`, `alias-onchain-use`, `alias-onchain-back`, `alias-onchain-error`), `forgot`.
+  On Satori Service (`#service`): `network-line`, `mismatch`, `poll-now`, `network-details` (a closed `<details>` with `registered`, `last-poll`, `next-poll`, `last-submit`, `pending`, `history`), `streams` with `stream` rows (`obs`, `t2`, `status`; a tap on `.sname` opens `stream-detail` inside the row, with `t1`, `model` and `stream-prediction`),
+  `reward-address` (the address shortened; `title` the whole one), `reward-whose` ("your wallet", "your alias"), `reward-alias` (the alias's note), `reward-none` (not set, or reading), `reward-reading` and `reward-saving` (the turning ring), `reward-read-error` with `reward-retry`, `reward-line`, `reward-error`, `reward-save`, `reward-clear`, `central-url`.
   Setup: `other-wallets` with `wallet-back` (one per other wallet that was
   set up); `connect-wallet` (Connect a wallet), then `connect-step` with
-  `connect-to` (one per wallet found, `data-rdns`) or `no-wallet`. Settings:
+  `connect-to` (one per wallet found, `data-rdns`) or `relay-choices`. Settings:
   `wallet-connected` (a connected wallet's note).
   Settings: `restore-card` with `restore-wallet`, `restore-alias`, `restore-nostr`, `restore-keys`, `restore-error`;
   `wallet` (the Base address), `wallet-state`, Backup's `alias-key`, `nostr-key`, `keys-note` (derived, or random),
   `nostr-pubkey`, `unlock`, `lock-wallet`, `backup-prompt`, `backup-key` (a
-  private key, or the nsec), `backup-hex`, `reward-address` (the address
-  shortened; `title` the whole one), `reward-whose` ("your wallet", "your
-  alias"), `reward-alias` (the alias's note), `reward-none` (not
-  set, or reading), `reward-reading` and `reward-saving` (the turning ring),
-  `reward-read-error` with `reward-retry`, `reward-line`, `reward-error`,
-  `reward-save`, `reward-clear`, `central-url`, `relay` with
+  private key, or the nsec), `backup-hex`, `relay` with
   `relay-state`, `relay-for`, `relays-blocked`, `theme-<system|light|dark>`
   (`aria-pressed`), `storage`, `install`, `install-hint`,
   `runs-while-open`, `reminder` with `reminder-off`, `reminder-on` (`aria-pressed`) and `reminder-error`, `version`,
