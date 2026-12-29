@@ -668,7 +668,7 @@ export function createActions(app) {
       go('wallet', 'preload');
       requestAnimationFrame(actions.preloadForm);
     },
-    /** Preload gas: the Send form filled in, Base ETH to this app's alias, a month of daily batches; the person checks and sends. */
+    /** Preload gas: the Send form filled in, Base ETH to this app's alias (alias.preload); the person checks and sends. */
     preloadForm() {
       const f = document.querySelector('form.send');
       if (!f) return;

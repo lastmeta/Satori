@@ -5,8 +5,8 @@
 The neuron predicts on Base the way Satori Lite (`../neuron`, the Docker
 neuron) does: the **wallet** stakes with this app, and the **alias**
 signs one batch of up/down predictions a day on its own, with no passphrase.
-The wallet signs only what moves or stakes its funds: Stake, Unstake, claims
-and sends, each after **Unlock**. Where the dapp (`../contract/satori-ui`)
+The wallet signs what moves or stakes its funds, and its own game when
+unstaked, each after **Unlock**. Where the dapp (`../contract/satori-ui`)
 goes further than Lite (it claims on-chain rewards, lets only our wallet
 stake with the alias, mirrors the engine's predict gate), the browser
 follows the dapp.
@@ -17,13 +17,13 @@ in the wallet and earns. Everything
 people and agents read says stake and unstake (Lite's word); the contracts
 and the code keep their names, and Lock and Unlock stay the passphrase's.
 
-**Automatic only (the owner's split, 2026-10-15).** On-chain the neuron plays
-only automatically, through the alias's daily batch; manual play is
-**Satori Daily**, the dapp at https://games.satorinet.io (`SATORI_DAILY_URL`,
-`src/chain/config.js`). The two are mutually exclusive per wallet per round:
-the engine refuses a staked wallet's own predictions
+**Automatic by default (the owner, 2026-10-25).** On-chain the neuron plays
+through the alias's daily batch; by hand is the Game tab
+([Played by hand](#played-by-hand)) or **Satori Daily**, the dapp at
+https://games.satorinet.io (`SATORI_DAILY_URL`, `src/chain/config.js`). The
+engine refuses a staked wallet's own predictions
 (`if (delegate != address(0)) revert Delegated();`,
-`C/next/SatoriEngine.sol:711`). The Base card says which one is in force.
+`C/next/SatoriEngine.sol:711`).
 
 ```
 page load ─▶ config (bundled D7 addresses, central's /api/v1/base/config over them, 1 h)
@@ -54,8 +54,8 @@ Each key's 32-byte secret is also its EVM private key, as satorilib makes it
 uncompressed public key. The wallet's Base address is computed from its public
 key, kept in clear in the keys record ([keys.md](keys.md#the-record)), so the
 status needs no Unlock (Lite's `wallet.ethAddress` needs the decrypted wallet).
-Base is the only chain this app shows: each key's address in the app is its
-Base address. Transactions are signed inside the key's signer
+Each key's address in the app is its Base address (Sub-wallets adds Evrmore
+ones). Transactions are signed inside the key's signer
 (`src/keys/index.js`), which Lock wipes; the private key is never handed to
 viem as a string (`src/chain/index.js` wraps the signer in a viem custom
 account).
@@ -81,7 +81,7 @@ account).
   overlay, but a central that could point the wallet at other contracts would
   move its funds; a new deployment is a new build). central2 answers with the
   bundle's own values (`base().config` `'central'`: it answered; the
-  Wallet card's tooltip says its addresses are checked, never used) once it
+  Details tooltip says its addresses are checked, never used) once it
   serves D7, and until then (central2 still answered with D6's on 2026-10-23)
   says they differ, as above; prod answers with its own, chain 8453 (read 2026-12-10). Central's payload has no `lens` or `voting`.
 - **RPC** (Settings, `meta.base_rpc_url`): empty means the default. **A build
@@ -250,7 +250,7 @@ gas, `TransferHookFailed`): power 100, balance 100.000000000000000001,
 ([screenshots](health.md#staking-out-of-sync)).
 
 Words: "Stake with this app" / "Unstake", "Staked: 100 SATORI with this
-neuron" / "Not staked", as Lite says it ("Stake your wallet & predict on
+app" / "Not staked", as Lite says it ("Stake your wallet & predict on
 Base"). Unlock and Lock are the wallet's passphrase.
 
 **Sending a transaction** (`src/chain/index.js`, `write()`), as EVM:60-93:
@@ -263,7 +263,7 @@ EVM:74-75, on the base fee instead of the gas price). **Every transaction**
 replacement) is refused before it is sent when that max fee is over the
 ceiling, Settings' max fee (2 gwei by default; `FeeCeilingError`, "Gas is
 above the max fee: 3 gwei > 2 gwei. Try again later, or raise the max fee in
-Settings › Satori contract."): the RPC quotes the tip, so a hostile or broken
+Settings › Advanced › Base."): the RPC quotes the tip, so a hostile or broken
 one must not set what the wallet pays (the security review, 2026-10-19). The
 send's review says it before the passphrase. viem's **CCIP-read is off**
 (`ccipRead: false`): a contract revert asking for an EIP-3668 off-chain
@@ -411,7 +411,7 @@ in `base().play`:
 
 The Game tab while automatic: the game greyed out under "The app plays for
 you" and **Play by hand**. By hand: the game alone; the way back is
-Settings › Satori contract predictions (Automatic, By hand). The switch
+Automatic, on **Satori Contract** or Home's Contract card. The switch
 shows at once and is stored meanwhile (`setPlay`, `src/actions.js`). Agents:
 `satori.setPlay('auto' | 'manual')`.
 
@@ -619,21 +619,21 @@ did not answer keeps the last answer and is asked again at the next read.
 Nothing is shown as an error. `base().claimable` = `{ rewards, drop, airdrop,
 total }` (`total`: the parts known). Home shows the total, the parts above 0
 under it ("2 from the Satori Service · 1 airdrop"; all three on hover), the
-Wallet card all three, a line each ("0 SATORI rewards", "3.6185 SATORI
+Claimable card all three, a line each ("0 SATORI rewards", "3.6185 SATORI
 from the Satori Service", "0 SATORI airdrop"), with Claim on their right only
 when the total is above 0. Claim stays one button and runs the three.
 Read-only, the owner's wallet `0xda47…8c91`: central2's proof 3.61850955
 SATORI, `alreadyMintedTo` 0, so 3.61850955 claimable.
 
-**Gas.** A claim is a wallet transaction. While the wallet's ETH is under one
-transaction's gas (1.5M gas at twice the gas price, the batch's measure;
-`wallet.lowEth`), Claim says "The wallet needs a little Base ETH for gas to
-claim." before it tries (before Unlock too), and `claim()` throws it.
+**Gas.** While the wallet's ETH is under one transaction's gas (1.5M gas at
+twice the gas price, the batch's measure; `wallet.lowEth`), a Claim the wallet
+sends says "The wallet needs a little Base ETH for gas to claim." before it
+tries (before Unlock too), and `claim()` throws it.
 Stake the same way, on both keys: the alias signs two of its steps (and then
 the daily batch), so while the alias is under that (`alias.noGas`) it says
-"The alias needs a little Base ETH for gas: send some from the wallet to the
-alias's address, then stake.", and while the wallet is, "The wallet needs a
-little Base ETH for gas to stake." (2026-10-24: a raw "gas required exceeds
+"Before you can stake with this app, you must preload some gas.", and while
+the wallet is, "The wallet needs a little Base ETH for gas to stake."
+(2026-10-24: a raw "gas required exceeds
 allowance (0)" before).
 
 ## Send: the passphrase each time

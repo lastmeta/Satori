@@ -1,10 +1,9 @@
-// Wallet: Base (docs/design/base.md), a card each (the owner, 2026-10-28): the wallet's balances, Buy SATORI on Uniswap and
-// Send (its To scanned from a QR code, or typed); Receive (the
-// address and its QR code); Claimable with Claim; Staking (Stake with this app or Unstake, who plays: this app, or
-// Satori Daily by hand); Preload gas; then Details, folded: the round, referral, transfers, the gas for the daily batch,
-// the last batch and check, the RPC, the alias (the only place it shows) and the invite link; then the Name, the
-// Sub-wallets (a wallet imported from words) and the Wallets. The
-// wallet's actions ask for the passphrase in place (the inline Unlock), in their card, when it is locked.
+// Wallet: Base (docs/design/base.md), a card each (the owner, 2026-10-28): Receive, folded (the address and its QR
+// code); the wallet's balances, Buy SATORI on Uniswap and Send (its To scanned from a QR code, or typed); Preload gas;
+// Staking (Stake with this app or Unstake, who plays: this app, or Satori Daily by hand); Claimable with Claim; then
+// Details, folded: the round and the RPC; then the Name, the Sub-wallets (a wallet imported from words) and the
+// Wallets. Also here: the daily batch, referral and alias cards of the Satori Contract page (pages.js). Send asks for
+// the passphrase each time; Stake, Unstake and Claim ask in place (the inline Unlock), in their card, when needed.
 import { html } from '@arrow-js/core';
 import { state } from './state.js';
 import { fact, form, idRow, passError, preloadNow, unlockPrompt } from './parts.js';
