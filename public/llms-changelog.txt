@@ -4,6 +4,11 @@ The history of what changed for agents and for people driving the page,
 newest first. The current reference is /llms.txt; read that first. An entry's
 "below" or "above" meant /llms.txt as it was then.
 
+## Changed 2026-12-29 (a person can be asked before set-up, and Help is in the Menu)
+
+- Setup's first screen, and any error on its other steps, carry Help's line with the Discord invite (`ask`).
+- The phone's Menu ends with Help (`menu-help`): Settings, scrolled to its Help card.
+
 ## Changed 2026-12-27 (Back closes the Menu and the Sort list)
 
 - Back with the phone's Menu or the Models tab's Sort list open closes it and leaves the page where it is; before, the

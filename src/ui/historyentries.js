@@ -34,6 +34,16 @@ export function visitPage(hash) {
   else location.hash = hash;
 }
 
+/**
+ * Close what is open over the page, then `fn`, once its entry is left: the step off it puts the page's scroll back, over
+ * one `fn` made before (a section of the page on screen).
+ */
+export function closeThen(fn) {
+  for (const k of OVERLAYS) state[k] = false;
+  if (!onOverlayEntry()) return void fn();
+  addEventListener('popstate', () => setTimeout(fn), { once: true });
+}
+
 /** One entry over the page while something is open over it, none otherwise. */
 function match() {
   if (leaving || open() === onOverlayEntry()) return;

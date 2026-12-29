@@ -1508,7 +1508,8 @@ out (15 s)`). An error's text is data: it may quote what a server said.
 - **Nine tabs** once set up: on a phone a bar at the bottom with Game, Home
   (in the middle) and Menu (`tab-menu`, three lines) that lists Satori Service,
   Satori Contract, Streams, Models, Market, Wallet and Settings above it (and, for
-  their holders only, Dev Fee, Admin, the other special keys' tabs and Safe)
+  their holders only, Dev Fee, Admin, the other special keys' tabs and Safe),
+  then Help (`menu-help`), which opens Settings at its Help card
   (`tab-menu-list`; closes on a choice, a tap outside, Escape or Back). Back
   with it open only closes it: the page stays, on the first page too. Closed
   any way, the next Back goes to the page before, and from a page chosen in it
@@ -1827,7 +1828,9 @@ out (15 s)`). An error's text is data: it may quote what a server said.
   `reward-address` (the address shortened; `title` the whole one), `reward-whose` ("your wallet", "your alias"), `reward-alias` (the alias's note), `reward-none` (not set, or reading), `reward-reading` and `reward-saving` (the turning ring), `reward-read-error` with `reward-retry`, `reward-line`, `reward-error`, `reward-save`, `reward-clear`, `central-url`.
   Setup: `other-wallets` with `wallet-back` (one per other wallet that was
   set up); `connect-wallet` (Connect a wallet), then `connect-step` with
-  `connect-to` (one per wallet found, `data-rdns`) or `relay-choices`. Settings:
+  `connect-to` (one per wallet found, `data-rdns`) or `relay-choices`; `ask`
+  (where a person is asked, Satori's Discord: on the first screen, and under an
+  error on the others, as in Settings' Help). Settings:
   `wallet-connected` (a connected wallet's note).
   Settings: `restore-card` with `restore-wallet`, `restore-alias`, `restore-nostr`, `restore-keys`, `restore-error`;
   `wallet` (the Base address), `wallet-state`, Backup's `alias-key`, `nostr-key`, `keys-note` (derived, or random),

@@ -319,6 +319,8 @@ function device(a) {
 }
 
 const DISCORD_URL = 'https://discord.gg/va6FK77R3F'; // the one satorinet.io gives
+/** Where a person is asked: in Help, and on setup's screens, which have no Settings yet. */
+export const askLine = () => html`<p class="small" data-test="ask">Ask a person on <a href="${DISCORD_URL}" target="_blank" rel="noopener">Satori's Discord</a>. Nobody from Satori will ever ask for your words or your passphrase.</p>`;
 /** What a lost phone leaves open, from what is sealed and what is not (docs/design/keys.md#a-lost-device). */
 const lostText = () => `Lost a phone with this app? ${state.connected ? `Your funds are in ${state.connected.name}, behind its own lock` : 'Its wallet stays locked behind your passphrase'}, but whoever can open the app there can predict as you and change where your rewards go. If that phone had no lock${state.connected ? '' : ', or the passphrase is a weak one'}, move your SATORI to a new wallet.`;
 /** What only the site holds of its wallets, to save before its data goes: one list, for a browser and the app's tab. */
@@ -359,7 +361,7 @@ function help() {
   return html`
   <section class="card settings-section" id="settings-help" data-test="help">
     <h2>Help</h2>
-    <p class="small">Ask a person on <a href="${DISCORD_URL}" target="_blank" rel="noopener">Satori's Discord</a>. Nobody from Satori will ever ask for your words or your passphrase.</p>
+    ${askLine()}
     <p class="muted small" data-test="help-lost">${lostText}</p>
     <details data-test="leaving">
       <summary>Leaving Satori</summary>

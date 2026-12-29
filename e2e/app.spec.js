@@ -635,6 +635,27 @@ test("setup: an Evrmore holder's line, its link the video guide, till Dec 31 has
   await expect(note).toHaveCount(0);
 });
 
+test("setup: a person can be asked, by the Dec 31 line and under a refused import, and after Dec 31 still", async ({ context, page }) => {
+  await stubCentral(context);
+  await page.clock.setFixedTime(new Date('2026-12-29T12:00:00Z'));
+  await openApp(page);
+  const line = "Ask a person on Satori's Discord. Nobody from Satori will ever ask for your words or your passphrase.";
+  const invite = 'https://discord.gg/va6FK77R3F';
+  const ask = visible(page.locator('.setup [data-test=ask]'));
+  await expect(ask).toHaveText(line);
+  await expect(ask.getByRole('link', { name: "Satori's Discord" })).toHaveAttribute('href', invite);
+  expect(await ask.evaluate((el) => el.previousElementSibling.dataset.test)).toBe('evrmore-note');
+  await page.getByRole('button', { name: 'Import', exact: true }).click();
+  await expect(ask).toHaveCount(0); // nothing refused yet
+  await page.locator('[data-test=import-wallet]').fill('abandon '.repeat(23) + 'art');
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await expect(page.getByRole('alert').filter({ hasText: 'The wallet: not 12 or 24 words or a private key.' })).toBeVisible();
+  await expect(ask).toHaveText(line);
+  await page.clock.setFixedTime(new Date('2027-01-01T12:00:00Z'));
+  await reloadApp(page);
+  await expect(ask).toHaveText(line);
+});
+
 test('setup: its first line says what Satori is, linked to explain; beside Create a wallet, what it costs and what earning takes', async ({ context, page }) => {
   await stubCentral(context);
   await openApp(page);

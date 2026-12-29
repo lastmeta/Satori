@@ -18,14 +18,14 @@ import { adminTab } from './admin.js';
 import { rolesTabs } from './roles.js';
 import { safeTab } from './safe.js';
 import { ROLES, ROLE_IDS } from '../neuron/roles.js';
-import { settingsTab, install, runsText } from './settings.js';
+import { settingsTab, install, runsText, askLine } from './settings.js';
 import { here, dataLost } from './phone.js';
 import { serviceTab, contractTab } from './pages.js';
 import { EXPLAIN_URL } from './how.js';
 import { SERVICE_STAKE } from '../central/index.js';
 import { watchSecrets } from './secretshown.js';
 import { appBar, toWallet, watchBar } from './appbar.js';
-import { keepOverlayEntry } from './historyentries.js';
+import { closeThen, keepOverlayEntry } from './historyentries.js';
 
 export { state };
 export { CATALOG_SHOWN } from './streams.js';
@@ -65,6 +65,8 @@ const ICON = {
   // a gear (three lines is the menu's)
   settings: () => html`<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"></path><circle cx="12" cy="12" r="6.5"></circle></svg>`,
 };
+// a question in a ring
+const HELP_ICON = () => html`<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M9.2 9.3a2.9 2.9 0 1 1 4.2 2.6c-.9.5-1.4 1.1-1.4 2.1M12 17.2h.01"></path></svg>`;
 const MENU_ICON = () => html`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"></path></svg>`;
 // the header's icons: share (one dot joined to two), and the theme: the sun in dark mode (to light), the moon in light
 // a circular arrow: reload for the update
@@ -80,10 +82,11 @@ export const RECOVERED_NOTICE = 'Recovered the database: unsaved changes from th
 const show = (screen) => () => state.screen !== screen;
 const showStep = (step) => () => state.step !== step;
 /**
- * Setup's error; a wallet already in the app: the button that opens it, on the form for a forgotten passphrase, or (a
+ * Setup's error, and under it where a person is asked; a wallet already in the app: the button that opens it, on the form for a forgotten passphrase, or (a
  * connected one) just switches to it. While it shows it is the way on: the step's own button is not the filled one.
  */
 const errorLine = (a) => html`<p class="error" role="alert" hidden="${() => !state.error}">${() => state.error}</p>
+      <div hidden="${() => !state.error}">${askLine()}</div>
       <div class="actions" hidden="${() => !state.already}"><button class="primary" type="button" data-test="already-reset" disabled="${() => !!state.busy}" @click="${() => a.openReset(state.already)}">${() => (state.alreadyConnected ? 'Switch to it' : 'Switch and set a new passphrase')}</button></div>`;
 const lead = () => (state.already ? '' : 'primary');
 const current = (t) => () => (state.tab === t ? 'page' : false);
@@ -94,10 +97,12 @@ const goTo = (a, t) => (e) => {
 const navLink = (a, t) => html`<a href="${`#${t}`}" data-test="${`nav-${t}`}" aria-current="${current(t)}" hidden="${() => !tabShown(t)}" @click="${goTo(a, t)}">${LABEL[t]}</a>`;
 const barLink = (a, t) => html`<a href="${`#${t}`}" data-test="${`tab-${t}`}" aria-current="${current(t)}" @click="${goTo(a, t)}">${ICON[t]()}<span>${LABEL[t]}</span></a>`;
 const menuLink = (a, t) => html`<a href="${`#${t}`}" role="menuitem" data-test="${`tab-${t}`}" aria-current="${current(t)}" hidden="${() => !tabShown(t)}" @click="${(e) => { state.menuOpen = false; goTo(a, t)(e); }}">${ICON[t]()}<span>${LABEL[t]}</span></a>`;
-/** The phone's menu (☰ Menu, the bar's third button): Models, Streams, Market, Wallet, Settings, listed above it. */
+/** The menu's last row: Help is a card of Settings, screens down it. */
+const helpLink = (a) => html`<a href="#settings" role="menuitem" data-test="menu-help" @click="${(e) => { e.preventDefault(); closeThen(() => a.go('settings', 'help')); }}">${HELP_ICON()}<span>Help</span></a>`;
+/** The phone's menu (☰ Menu, the bar's third button): Models, Streams, Market, Wallet, Settings and Help, listed above it. */
 const tabMenu = (a) => html`<div class="tabmenu">
     <button class="menu-btn" data-test="tab-menu" aria-haspopup="menu" aria-expanded="${() => String(!!state.menuOpen)}" data-current="${() => MENU.includes(state.tab)}" @click="${() => { state.menuOpen = !state.menuOpen; }}">${MENU_ICON()}<span>Menu</span></button>
-    <div class="menu-list" role="menu" data-test="tab-menu-list" hidden="${() => !state.menuOpen}">${MENU.map((t) => menuLink(a, t))}</div>
+    <div class="menu-list" role="menu" data-test="tab-menu-list" hidden="${() => !state.menuOpen}">${MENU.map((t) => menuLink(a, t))}${helpLink(a)}</div>
   </div>`;
 /** The Satori phone app's way back to its wallet, at the bar's right end, where that app's own bar has its Satori button. */
 const appButton = () => html`<button class="bar-btn" type="button" data-test="tab-app-wallet" @click="${toWallet}">${ICON.wallet()}<span>Wallet</span></button>`;
@@ -126,6 +131,7 @@ function setup(a) {
         your time, to claim it on Base. After Dec 31, SATORI on a wallet not imported can never be claimed on Base. Once your
         wallet is imported, there is no deadline to claim. That is what the video means by “no deadline”.
         <a href="${EVRMORE_HOW}" target="_blank" rel="noopener">Watch how</a></p>` : ''}
+      ${askLine()}
       <div class="actions">
         <button class="primary" @click="${a.newWords}">Create a wallet</button>
         <button @click="${() => a.goStep('restore')}">Import</button>

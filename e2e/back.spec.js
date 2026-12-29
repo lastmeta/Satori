@@ -65,6 +65,27 @@ test('B1: Back with the Menu open closes it; the page, its scroll and what is ty
   await shows(page, 'home');
 });
 
+test('Menu › Help shows Settings’ Help card, from another page and from Settings itself; Back goes to the page before', async ({ page }) => {
+  const help = page.locator('[data-test=help]');
+  await openMenu(page);
+  await tap(page, 'menu-help');
+  await settled(page);
+  await shows(page, 'settings');
+  await expect(help.locator('h2')).toBeInViewport();
+  await back(page);
+  await shows(page, 'home');
+  await go(page, 'settings');
+  await page.evaluate(() => scrollTo(0, 0));
+  await expect(help.locator('h2')).not.toBeInViewport();
+  await openMenu(page);
+  await tap(page, 'menu-help');
+  await settled(page);
+  await shows(page, 'settings');
+  await expect(help.locator('h2')).toBeInViewport();
+  await back(page);
+  await shows(page, 'home');
+});
+
 test('B2: on the first page, Back closes the Menu and the site is not left', async ({ page }) => {
   await openMenu(page);
   expect(await canGoBack(page)).toBe(true); // so the phone app's web view hands the Back to the page
