@@ -201,8 +201,7 @@ booked power, and unstaking then underflows (Panic 0x11), for good, until the
 contract fix. So while it is live:
 
 - **Stake is advice, not warn** (2026-10-19): Home is no longer amber for an
-  unstaked wallet, and the card says the risk, short and calm, before
-  anyone stakes. The Wallet card's staking note says it too.
+  unstaked wallet.
 - **The frozen state is detected exactly.** Once the alias accepts only
   this wallet (`allowedDelegator == wallet`, set by Stake) and the wallet
   stakes with it, the wallet is the alias's only staker, so
@@ -871,7 +870,7 @@ for `ok`, `idle`, `warn` and `bad`, and `new` (a new neuron's first day).
 
 <img src="../screenshots/home-ok-phone-light.png" alt="ok: predicting" width="240"> <img src="../screenshots/home-idle-phone-light.png" alt="idle: caught up after being asleep, predicting" width="240"> <img src="../screenshots/home-warn-phone-dark.png" alt="warn: the alias's gas is low" width="240"> <img src="../screenshots/home-bad-phone-dark.png" alt="bad: the Satori Service refused the login" width="240">
 
-The Stake card, advice (the hero stays green; the risk said before staking):
+The Stake card, advice (the hero stays green), as on D6, when it also said the token-hook risk:
 
 <img src="../screenshots/home-stake-phone-light.png" alt="the Stake card as advice" width="240">
 

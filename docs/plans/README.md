@@ -4,7 +4,7 @@ The steps, in order, and what is left. What is
 built is in [../design/](../design/OVERVIEW.md); this folder keeps what is left of each part, researched against Satori Lite
 (`../neuron`), satorilib, central and the contracts, with file:line evidence:
 [runtime](runtime.md), [Nostr transport](transport.md), [chain](chain.md),
-[engine](engine.md), [market](market.md) (a proposal), [bounties](bounties.md) (a proposal). The daily push is built: [../design/push.md](../design/push.md). Blockers outside this repo: [../issues/](../issues/README.md).
+[engine](engine.md), [market](market.md) (selling and buying built), [bounties](bounties.md) (a proposal). The daily push is built: [../design/push.md](../design/push.md). Blockers outside this repo: [../issues/](../issues/README.md).
 
 ## Steps
 
@@ -108,10 +108,12 @@ built is in [../design/](../design/OVERVIEW.md); this folder keeps what is left 
    alias; the chain refuses a second batch per round), so Import could say
    to stop the Docker neuron.
 16. **A market of data streams**: paid streams, paid per
-   observation in SATORI on Base with no gas per payment. A proposal, not
-   approved: [market.md](market.md) (Base payment channels compared with
-   Evrmore's Spilman channels, the contract, the flow over the relays, a
-   track record, the steps). The fixes to today's relay code wait on it.
+   observation in SATORI on Base with no gas per payment. Approved; selling
+   and buying are built (`src/neuron/market.js`, the Market tab):
+   [market.md](market.md) (Base payment channels compared with Evrmore's
+   Spilman channels, the contract, the flow over the relays, a track record,
+   the steps). The other fixes to the relay code wait until the network design
+   settles.
 17. **Wallet, alias, accounts**
    ([../design/wallets.md](../design/wallets.md)): the alias key is the
    wallet's **alias**; one app holds several accounts (a wallet, its alias, its
@@ -141,14 +143,13 @@ built is in [../design/](../design/OVERVIEW.md); this folder keeps what is left 
   central2's uuids to prod. Only Settings resets them. Fix: remember the
   central the data is from and reset at start when it differs
   ([../design/deploy.md](../design/deploy.md#the-move-to-the-production-central)).
-- **The token's hook starves on an estimated gas limit.** When a staked
-  wallet receives SATORI (any claim, any transfer to it) in a transaction sent
-  with `eth_estimateGas`'s limit, the token's try/catch hook fails silently
-  and the wallet can never unstake (Panic 0x11); anyone can do it to any
+- ~~The token's hook starves on an estimated gas limit.~~ On D6, when a staked
+  wallet received SATORI (any claim, any transfer to it) in a transaction sent
+  with `eth_estimateGas`'s limit, the token's try/catch hook failed silently
+  and the wallet could never unstake (Panic 0x11); anyone could do it to any
   staked wallet with 1 wei. The app pads its own writes by 500,000 gas,
-  which protects only those. Fixed in the contracts (`humble` 86e2bdb3),
-  live once D7 deploys; until then the app offers staking as advice with the
-  risk said and detects a stake out of sync
+  which protected only those. Fixed in the contracts (`humble` 86e2bdb3),
+  live since D7 (2026-10-23); the app still detects a stake out of sync
   ([issue](../issues/token-hook-gas-estimate.md)).
 - ~~Every browser neuron votes DOWN on Base for now.~~ Resolved 2026-10-19:
   a tie (a forecast equal to the latest value) follows the stream's last

@@ -793,12 +793,12 @@ people can vote for a game without leaving this app, as the dapp's Vote panel do
 | `setAllowedDelegator(wallet)` is sent by the alias (the dapp); Lite does not. | Only our wallet can stake with the alias. |
 | Referral: the wallet's `setReferral` at Stake, and an invite link with the wallet's address; the dapp sets the predictor's through `predictMultipleWithReferral`, and Lite has none. | The wallet is the earner here ([Referral](#referral-invite-links)); the alias's referral would never be paid. |
 | `hub.claim()` when the lens says > 0 (the dapp); Lite never claims on-chain rewards. | They are the wallet's staking earnings. |
-| Words: Lite's "Stake" / "Unstake" , not the dapp's. | The app's Lock/Unlock is the passphrase. |
+| Words: Lite's "Stake" / "Unstake", not the dapp's. | The app's Lock/Unlock is the passphrase. |
 | A send has a review step (the recipient in full, the amount, the asset, the fee), asks for the passphrase each time, and refuses the zero address; Lite sends from its unlocked dashboard. | The security review (2026-10-19): an unlocked tab must not move funds without the passphrase, and a typo should be seen before it is sent. |
 | The wallet's Base address is computed from its public key, in clear in the keys record. | Status without Unlock; Lite needs the decrypted wallet. |
 | The dev server's default RPC is a local fork (`/rpc`). | By default a dev checkout does not send to a public chain. |
 | Every contract write's gas limit is the estimate + 500,000. | The token's try/catch hook ([issue](../issues/token-hook-gas-estimate.md)). |
-| Stake is offered as advice with the risk said, and a stake out of sync is detected and shown (Lite and the dapp do neither). | The token-hook bug was live on D6 (fixed in D7): staking could freeze the wallet, through anyone else's transaction. |
+| Stake is offered as advice, and a stake out of sync is detected and shown (Lite and the dapp do neither). | The token-hook bug was live on D6 (fixed in D7): staking could freeze the wallet, through anyone else's transaction. |
 | A Sentiment stream (a signed counter) is forecast on changes (`bar1d`). | Lite's engine falls back to the last value, which votes DOWN forever. |
 | A tie (the forecast equals the latest value) follows the stream's last move; only a flat history is DOWN. Lite answers DOWN on every tie (`direction_from`, BP:141-143). | A no-opinion model should not cast the same DOWN on every stream and every neuron. |
 

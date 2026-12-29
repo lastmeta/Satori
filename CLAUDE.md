@@ -7,7 +7,7 @@ Read first: `README.md` (what the app does, running and testing it),
 
 ## Rules
 - **Stair-step MVPs.** The smallest working slice per step; propose the next
-  step rather than bundling several. Research is parked in `docs/future/`; the
+  step rather than bundling several. What is parked is in `docs/plans/`; the
   half-built full v1 is on branch `draft/v1-full`.
 - **Scope.** For the MVP the app predicts everything it sees, with no user
   controls. Long-term ideas are recorded in `docs/plans/`, never turned into

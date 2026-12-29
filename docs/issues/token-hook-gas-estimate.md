@@ -11,7 +11,7 @@ and `SatoriToken.test.js` (MockTransferHook modes 1 to 3). D7, deployed from
 `humble` at or after those commits, fixes the freeze; D6 had it.
 
 **What the app did on D6, and still does as a guard** (2026-10-19, [../design/health.md](../design/health.md#staking-out-of-sync)):
-Stake is advice, its card saying the risk before staking; the frozen state
+Stake is advice (on D6 its card said the risk before staking); the frozen state
 is detected exactly (the alias accepts only this wallet, so its power must
 equal the wallet's SATORI) and shown as *Staking is out of sync* on Home, the
 Contract chip and the Wallet card ("Unstaking will fail until the contract
