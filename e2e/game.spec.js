@@ -84,6 +84,8 @@ test('the Game tab: greyed out while automatic; by hand, pick, skip, back, submi
     .toEqual(['manual', true]);
   await expect(name(page)).toHaveText('bitcoin', { timeout: 30_000 });
   await expect(t(page, 'game-latest')).toHaveText(/^\d{2},\d{3}\.\d{2}$/);
+  await expect(t(page, 'game-up')).toContainText('Higher in 24 hours?'); // what each arrow asks
+  await expect(t(page, 'game-down')).toContainText('Lower in 24 hours?');
   // what SUBMIT needs, said before the first call: this wallet holds no SATORI yet
   await expect(t(page, 'game-need')).toHaveText('Must have at least 1 SATORI in your wallet to participate.');
   // a finger on the chart: a line and a dot where it is, and the value at the top says that point's; lifted, the latest

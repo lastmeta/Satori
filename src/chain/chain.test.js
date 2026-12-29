@@ -206,10 +206,11 @@ describe('the batch\'s pieces', () => {
     s.streams[2] = { game: 0, named: false, cadence: 60, history: [] }; // no game
     s.streams[3] = { game: 9, named: true, cadence: 60, history: [{ hour: ROUND * 24 + 8, value: 5n }] };
     s.streams[4] = { game: 10, named: false, cadence: 60, history: [{ hour: ROUND * 24 + 8, value: 5n }] }; // anyone's stream: weight 0
+    s.streams[3].target = 10080; // its game asks about a week ahead
     s.weights[9] = 5n * E18;
     expect(await chain.streams()).toEqual([
-      { streamId: 1, gameId: 1, named: false, cadenceMinutes: 1440, latestHour: ROUND * 24, count: 2, latest: 59058240589371161n, weight: E18 },
-      { streamId: 3, gameId: 9, named: true, cadenceMinutes: 60, latestHour: ROUND * 24 + 8, count: 1, latest: 5n, weight: 5n * E18 },
+      { streamId: 1, gameId: 1, named: false, cadenceMinutes: 1440, latestHour: ROUND * 24, count: 2, latest: 59058240589371161n, weight: E18, targetMinutes: 1440 },
+      { streamId: 3, gameId: 9, named: true, cadenceMinutes: 60, latestHour: ROUND * 24 + 8, count: 1, latest: 5n, weight: 5n * E18, targetMinutes: 10080 },
     ]);
   });
   test('a revert of isNamedStream (unknown ids) reads as not named', async () => {

@@ -442,7 +442,8 @@ between the header and the tab bar.
   streak at or above it earns on the curve's top. Then its name with a star
   on the left, its latest value on the right, its line alone (no axes, grid, bars or numbers), then two big
   buttons: down, red, an arrow at -45° (pointing right and down), and up,
-  green, at 45°. A press picks and moves on; a swipe left skips, a swipe
+  green, at 45°, each over what it asks in the game's own duration
+  (`targetMinutes`: "Higher in 24 hours?", `askText`, as the dapp words it). A press picks and moves on; a swipe left skips, a swipe
   right goes back. Every move slides: the stream (name, star, value and
   line) follows the finger, then slides off as the next slides on; the
   buttons stay, except at the last stream, when they slide off with it and
@@ -480,7 +481,9 @@ between the header and the tab bar.
   (`src/chain/streamOrientation.js`, its `streamOrientation.ts` ported).
   `chain.streamDisplays` asks the pool for its pair (`tickPrice`: each
   token's symbol and decimals; a pool that does not answer: the tick as it
-  is). A pool whose own price is under 1 at tick 0 reads upside down
+  is. A request the chain does not answer throws: the game says so, as its
+  tick read as a price would turn a call round; what takes no call reads the
+  pair kept). A pool whose own price is under 1 at tick 0 reads upside down
   (SATORI/USDC: tick 290116 is 3.97 SATORI per USDC, shown as 0.252, "USDC per
   SATORI"), so the price falls as the tick rises, and everything shown flips
   with it from that one flag: the value, the chart's line, each Up and Down

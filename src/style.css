@@ -164,6 +164,10 @@ body[data-tab="game"] #app { padding-bottom: calc(4px + var(--bar) + env(safe-ar
 .gbtn.up { background: var(--ok-soft); border-color: var(--ok); color: var(--ok); }
 .gbtn[aria-pressed="true"] { outline: 3px solid var(--text); outline-offset: 3px; }
 .gbtn svg { width: 46%; height: auto; max-height: 72%; fill: none; stroke: currentColor; stroke-width: 3.4; stroke-linecap: round; stroke-linejoin: round; overflow: visible; }
+/* an arrow and, under it, what it asks */
+.gbtn.down, .gbtn.up { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; }
+.gbtn.down svg, .gbtn.up svg { max-height: 60%; }
+.gask { font-size: 0.85rem; font-weight: 700; }
 .gbtn.submit { background: var(--game-blue-soft); border-color: var(--game-blue); color: var(--game-blue); aspect-ratio: auto; width: 100%; height: 56px; }
 .gbtn .glabel { font-size: 1.35rem; font-weight: 800; letter-spacing: 0.14em; }
 .gwallet { flex: none; display: grid; gap: 10px; margin-bottom: 6px; }

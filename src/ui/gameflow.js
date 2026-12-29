@@ -1,6 +1,7 @@
 // The Game tab's flow (docs/design/base.md#the-game), pure: which streams it shows and in what order, when Submit
 // shows early, the chart's line and the latest value's words. src/ui/game.js draws it; main.js keeps its state.
 import { valueText } from './format.js';
+import { UP } from '../chain/index.js';
 import { displayValueOf, directionToChain, directionToDisplay, orientationOf } from '../chain/streamOrientation.js';
 
 const WAIT = { DuplicatePrediction: 'already predicted this round', AlreadyPredicted: 'already predicted this round' };
@@ -70,6 +71,16 @@ export function latestText(stream, at = null) {
 export function shownHistory(stream) {
   if (!orientationOf(stream.display).isTick) return stream.history;
   return stream.history.map((x) => ({ ...x, value: displayValueOf(Number(x.value), stream.display) ?? Number(x.value) }));
+}
+
+/**
+ * What the arrow asks, in the game's own duration (minutes, the chain's targetMinutes; unread: the daily one), as
+ * Satori Daily words it (PredictionButtons.tsx formatTargetDuration).
+ */
+export function askText(direction, targetMinutes) {
+  const m = targetMinutes > 0 ? targetMinutes : 1440;
+  const span = m === 1440 ? '24 hours' : m % 1440 === 0 ? `${m / 1440} days` : m === 60 ? '1 hour' : m % 60 === 0 ? `${m / 60} hours` : `${m} minutes`;
+  return `${direction === UP ? 'Higher' : 'Lower'} in ${span}?`;
 }
 
 /**

@@ -260,7 +260,8 @@ export function fakeSatori({ round = 20741, hour = 9, eth = {} } = {}) {
       setDustTarget: ([n], ctx) => { tuner(ctx); if (n > 9999) revert('BadInput'); if (ctx.write) s.target = BigInt(n); },
       setOffchainReporter: ([who], ctx) => { onlyAdmin(ctx, 'OnlyAdmin'); if (ctx.write) s.reporter = lc(who); },
     }),
-    [DEFAULTS.games]: fns(abi.gamesAbi, { binaryGameByStream: ([id]) => s.streams[id]?.game ?? 0 }),
+    [DEFAULTS.games]: fns(abi.gamesAbi, { binaryGameByStream: ([id]) => s.streams[id]?.game ?? 0,
+      targetMinutes: ([game]) => Object.values(s.streams).find((x) => x.game === Number(game))?.target ?? 1440 }),
     [DEFAULTS.registry]: fns(abi.registryAbi, {
       getAllDataStreams: () => Object.keys(s.streams).map(Number),
       getLatestUpdateInfo: ([id]) => {

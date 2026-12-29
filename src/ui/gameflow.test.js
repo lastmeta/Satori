@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { queueOf, stepOf, played, favoritesIn, submitEarly, latestText, linePoints, nothingText, opensAgain, againText, pointAt, shownHistory, callOf, shownPlay } from './gameflow.js';
+import { queueOf, stepOf, played, favoritesIn, submitEarly, latestText, linePoints, nothingText, opensAgain, againText, pointAt, shownHistory, callOf, shownPlay, askText } from './gameflow.js';
 import { UP, DOWN } from '../chain/index.js';
 
 const s = (streamId, weight, o = {}) => ({ streamId, weight: String(weight), blocked: null, named: false, history: [], ...o });
@@ -122,4 +122,10 @@ test('a play as it is shown: kept as the chain scores it, each call drawn the wa
   expect(play.calls[0].direction).toBe(DOWN); // what is kept is not touched
   const noted = { round: 20754, count: 1, hash: null }; // noted without its calls: as it is
   expect([shownPlay(noted, streams), shownPlay(null, streams)]).toEqual([noted, null]);
+});
+
+test('askText: what each arrow asks, in the game\'s own duration (as Satori Daily words it)', () => {
+  expect([askText(UP, 1440), askText(DOWN, 1440)]).toEqual(['Higher in 24 hours?', 'Lower in 24 hours?']);
+  expect([askText(UP, 10080), askText(UP, 120), askText(DOWN, 60), askText(UP, 90), askText(UP, undefined)]).toEqual(
+    ['Higher in 7 days?', 'Higher in 2 hours?', 'Lower in 1 hour?', 'Higher in 90 minutes?', 'Higher in 24 hours?']);
 });

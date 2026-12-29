@@ -7,7 +7,7 @@ import { html } from '@arrow-js/core';
 import { state } from './state.js';
 import { unlockPrompt } from './parts.js';
 import { figure } from './format.js';
-import { latestText, linePoints, nothingText, pointAt, shownHistory, shownPlay, submitEarly, stepOf, opensAgain, againText } from './gameflow.js';
+import { latestText, linePoints, nothingText, pointAt, shownHistory, shownPlay, submitEarly, stepOf, opensAgain, againText, askText } from './gameflow.js';
 import { UP, DOWN } from '../chain/index.js';
 import { SATORI_DAILY_URL } from '../chain/config.js';
 import { gameNeeds } from './contractflow.js';
@@ -279,8 +279,8 @@ function play(a) {
     }}</div>
     <div class="gbtns-area">
       <div class="gbtns" data-rest="${() => String(resting())}" inert="${resting}">
-        <button class="gbtn down" data-test="game-down" aria-label="Down" aria-pressed="${picked(DOWN)}" @click="${tap(() => m.pick(DOWN))}">${ARROW_DOWN()}</button>
-        <button class="gbtn up" data-test="game-up" aria-label="Up" aria-pressed="${picked(UP)}" @click="${tap(() => m.pick(UP))}">${ARROW_UP()}</button>
+        <button class="gbtn down" data-test="game-down" aria-label="Down" aria-describedby="game-ask-down" aria-pressed="${picked(DOWN)}" @click="${tap(() => m.pick(DOWN))}">${ARROW_DOWN()}<span class="gask" id="game-ask-down">${() => askText(DOWN, current()?.targetMinutes)}</span></button>
+        <button class="gbtn up" data-test="game-up" aria-label="Up" aria-describedby="game-ask-up" aria-pressed="${picked(UP)}" @click="${tap(() => m.pick(UP))}">${ARROW_UP()}<span class="gask" id="game-ask-up">${() => askText(UP, current()?.targetMinutes)}</span></button>
       </div>
       <p class="grest" data-test="game-rest" hidden="${() => !resting()}">Come back tomorrow to see how your predictions were scored.</p>
     </div>

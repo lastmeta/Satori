@@ -57,7 +57,8 @@ export const engineAbi = abi(
   'function setDustTarget(uint16 newTargetBps)',
 );
 
-export const gamesAbi = abi('function binaryGameByStream(uint32) view returns (uint32)');
+export const gamesAbi = abi('function binaryGameByStream(uint32) view returns (uint32)',
+  'function targetMinutes(uint32 gameId) view returns (uint24)');
 
 export const registryAbi = abi(
   'function getAllDataStreams() view returns (uint32[])',

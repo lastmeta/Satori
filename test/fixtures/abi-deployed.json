@@ -21,7 +21,8 @@
       "function setDustTarget(uint16) -> () nonpayable"
     ],
     "SatoriGames": [
-      "function binaryGameByStream(uint32) -> (uint32) view"
+      "function binaryGameByStream(uint32) -> (uint32) view",
+      "function targetMinutes(uint32) -> (uint24) view"
     ],
     "SatoriRegistry": [
       "function adapter(uint32) -> (address) view",
