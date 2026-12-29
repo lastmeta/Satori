@@ -1,4 +1,4 @@
-// Settings: the technical detail, behind Home (docs/intent/ui.md): this device (storage, install, update), the appearance (System, Light, Dark:
+// Settings: the technical detail, behind Home: this device (storage, install, update), the appearance (System, Light, Dark:
 // src/ui/theme.js), the backup, the keys and their addresses with Unlock and Lock, the reward address (where the
 // Satori Service sends the rewards), who sends the Satori contract predictions (automatic or by hand), and folded under Advanced the Satori Service's server
 // (central's URL), the Satori Network, the Base RPC and the batch's max fee. Each section has an id (#settings-<name>)
@@ -19,7 +19,7 @@ const walletName = () => state.wallets.wallets.find((w) => w.active)?.name ?? ''
 /** Settings with the form for a forgotten passphrase open: where a switch to another wallet for it lands (actions.openReset). */
 export const RESET_ROUTE = '#settings/reset';
 
-/** How Satori runs (docs/intent/ui.md: say it plainly), on Setup and in Settings › This device. */
+/** How Satori runs (say it plainly), on Setup and in Settings › This device. */
 const RUNS_WHILE_OPEN = "Satori works while it's open. Leave it open, or install it, and it predicts on its own.";
 export const runsText = () => (runsDaily() && state.daily?.on !== false
   ? "Satori predicts on its own while it's open, and once a day with the app closed." // the phone app's daily run

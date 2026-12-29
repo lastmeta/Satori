@@ -183,7 +183,7 @@ describe.skipIf(!online)(`live: PaymentChannels at ${DEFAULTS.channels} on Base 
   });
 });
 
-describe('selectors and calldata (Lite\'s and the brief\'s)', () => {
+describe('selectors and calldata (Lite\'s and the design\'s)', () => {
   test('DuplicatePrediction is 0xe372c20e (base_predict.py:132)', () => {
     expect(toFunctionSelector('DuplicatePrediction()')).toBe('0xe372c20e');
   });

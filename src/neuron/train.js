@@ -1,4 +1,4 @@
-// The training pass (docs/design/models.md#the-training-pass, docs/intent/engine.md: never rest with work pending).
+// The training pass (docs/design/models.md#the-training-pass, never rest with work pending).
 // Scoring is part of training: every model the neuron runs keeps a current fit, its backtest against no change and its
 // inputs' influence, computed on the history it has now. The poll fits the models it predicts; this pass fits every
 // other one that lacks a current fit, from stored history only: on load, after a poll, and whenever a model became

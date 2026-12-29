@@ -281,7 +281,7 @@ export function createNostr({ db, key, aliasPubkey, central, defaults, makeRelay
 
   /** A `_pred`'s announcement: priced, with its listing (market.listing: price_per_obs and the channel's market). */
   /**
-   * An announcement (or tombstone) signed with the time its content last changed (the owner, 2026-10-28): sent again
+   * An announcement (or tombstone) signed with the time its content last changed: sent again
    * unchanged it is the same event (the same id), which a relay already holding it ignores; a change gets a later time.
    */
   let stamps;
@@ -577,7 +577,7 @@ export function createNostr({ db, key, aliasPubkey, central, defaults, makeRelay
     const cadence = cadenceOf(sub.cadence_seconds);
     const windowS = cadence * RELAY_WINDOW;
     const o = { seq: obsSeq, value: raw };
-    // one cadence ahead (docs/intent/engine.md): steps of the cadence, one of them; from the engine's window
+    // one cadence ahead (docs/design/engine.md): steps of the cadence, one of them; from the engine's window
     const f = value === null ? null : forecast(await db.relayHistory(uuid, windowS), { step: cadence, horizon: cadence });
     const pub = predValue(f, o.value);
     const seq = await db.nextPredSeq(uuid);
@@ -713,7 +713,7 @@ export function createNostr({ db, key, aliasPubkey, central, defaults, makeRelay
   }
 
   /**
-   * The scan for prediction streams (the watch's), bounded whatever the network's size (the owner, 2026-10-28: scale;
+   * The scan for prediction streams (the watch's), bounded whatever the network's size (scale:
    * scan() reads the whole catalog, up to MAX_PAGES × PAGE per relay). The selection takes newcomers most recently
    * announced first, at most WATCH_CAP (selectWatched), so each relay is read newest first only until WATCH_CAP
    * prediction streams we don't know are among its pages; then the current announcements of those we know (watched,
@@ -1157,7 +1157,7 @@ export function createNostr({ db, key, aliasPubkey, central, defaults, makeRelay
     },
 
     /**
-     * Our other streams, to the relays (owner, 2026-10-25: every stream this app produces is published unless private;
+     * Our other streams, to the relays (every stream this app produces is published unless private;
      * docs/design/nostr.md#our-other-streams): each `{ stream, name, description, value, at, cadence, source, tags }`
      * announced (34600) and observed (34601, its own seq) where we write. `source`: what it predicts (its
      * source_stream_name). A name one of our predicted relay streams has is that stream's: skipped. One run at a time.

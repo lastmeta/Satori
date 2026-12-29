@@ -1,4 +1,4 @@
-// The training pass in Chrome (docs/design/models.md#the-training-pass; docs/intent/engine.md: never rest with work
+// The training pass in Chrome (docs/design/models.md#the-training-pass; never rest with work
 // pending): a profile whose specs were stored before their scores were (here: cleared through the e2e store page, as a
 // version before migration 11 left them) opens to "Scoring models · k of n" on Home and the Models tab, in working
 // green, then shows every score and Resting, with no poll and no predictions batch: it trains on stored history only.

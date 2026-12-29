@@ -1,7 +1,7 @@
 // A reload or a crash with no checkpoint (docs/design/storage.md#the-checkpoint-rule).
 // DuckDB-WASM 1.32.0 (DuckDB 1.4.3) cannot replay a WAL that holds migration 3,
 // an ALTER TABLE … ADD COLUMN on a table with a nextval default (duckdb#18259):
-// the owner's "Satori could not start" after a reload on the Setup screen. So
+// the "Satori could not start" after a reload on the Setup screen. So
 // every commit is checkpointed (no WAL is left), and a WAL an older version
 // left is set aside, never deleted, with a notice.
 import { expect, test, chromium } from '@playwright/test';
@@ -117,7 +117,7 @@ function neuronFiles() {
 }
 const keyRows = (rows) => `INSERT OR REPLACE INTO meta VALUES ${rows.map(([k, v]) => `('${k}', ${sqlText(v)})`).join(', ')}`;
 
-test("the owner's profile: a WAL DuckDB cannot replay is set aside, never deleted; Setup opens with a notice", async ({ context, page }) => {
+test("a real profile: a WAL DuckDB cannot replay is set aside, never deleted; Setup opens with a notice", async ({ context, page }) => {
   await stubCentral(context);
   // A first load of the app before this fix, then a reload: "Satori could not start".
   await page.goto('/e2e/store/');

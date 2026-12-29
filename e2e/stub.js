@@ -7,7 +7,7 @@
 // checked for a Base address as central's base-upgrade change does), and a
 // stream's history when `history` is set (else 404, as central2 today);
 // anything else is a 404, as prod's /base/config is. A token is good until the
-// stub ends, as central's last an hour. Satorian, its wss stand-in (wss://relay.satorinet.io) and the owner's dev
+// stub ends, as central's last an hour. Satorian, its wss stand-in (wss://relay.satorinet.io) and the dev server's
 // relay (7778) are never reached; /rpc is aborted unless a fake chain is given (e2e/base.spec.js).
 import { secp256k1 } from '@noble/curves/secp256k1';
 import { getAddress, isAddress, recoverMessageAddress, verifyMessage, zeroAddress } from 'viem';

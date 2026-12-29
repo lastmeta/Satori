@@ -1,7 +1,7 @@
 // A key is one 32-byte secp256k1 secret: at once the private key and the BIP39
 // entropy of its 24 words, with no HD path (satorilib's scheme, kept so a
 // migrating neuron's words give the same keys and Base addresses; whether new
-// neurons should use BIP32 paths is docs/inbox/QUESTIONS.md). Its Base (EVM)
+// neurons should use BIP32 paths is not decided). Its Base (EVM)
 // address and transaction signatures. Design: docs/design/keys.md
 import { secp256k1 } from '@noble/curves/secp256k1';
 import { keccak_256 } from '@noble/hashes/sha3';

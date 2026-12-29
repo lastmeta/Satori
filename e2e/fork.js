@@ -1,6 +1,6 @@
 // The local test chain for the e2e that need the real contracts (docs/design/base.md#the-local-fork-dev): an anvil fork of
-// Base Sepolia on :8545 (node scripts/fork.mjs start). Those specs run only while it answers (dev tests, the owner,
-// 2026-11-06); the stub central (stub.js) sends the page's /rpc to it with forkRpc.
+// Base Sepolia on :8545 (node scripts/fork.mjs start). Those specs run only while it answers (they are dev
+// tests); the stub central (stub.js) sends the page's /rpc to it with forkRpc.
 export const FORK = 'http://127.0.0.1:8545';
 
 /** The fork answers. */

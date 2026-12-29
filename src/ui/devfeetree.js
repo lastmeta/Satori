@@ -1,4 +1,4 @@
-// The Dev Fee page's picture of the splitters (owner, 2026-10-29: "a representation of the contract"): the top splitter,
+// The Dev Fee page's picture of the splitters, a representation of the contract: the top splitter,
 // its branches (each with its authority and what a redirect needs), and their payees as dots with each share on its line
 // and the SATORI not claimed yet; only the line down to the wallet's own splitter and what is under it, unless it is an
 // authority (the top's sees everything, a branch's every branch but not the others' payees). The wallet is green; a line it can change carries a word (move, vote,
@@ -39,7 +39,7 @@ export function treeLayout(tree) {
   const top = tree?.nodes?.[0];
   if (!top) return null;
   const branchOf = (payee) => tree.nodes.find((n) => n.parent && n.address.toLowerCase() === payee.toLowerCase());
-  // what this wallet sees (owner, 2026-10-29): the top's authority or a payee of the top, everything; a branch's
+  // what this wallet sees: the top's authority or a payee of the top, everything; a branch's
   // authority, every branch but only its own payees; a payee of a branch, the line down to it and its payees
   const all = top.isAuthority || top.mySlotId != null;
   const asAuthority = tree.nodes.some((n) => n.parent && (n.isAuthority || n.isOffered));

@@ -7,7 +7,7 @@ const WAIT = { DuplicatePrediction: 'already predicted this round', AlreadyPredi
 
 /**
  * Already predicted this round (the app's own batch, say): played as if nothing were wrong,
- * and on Submit not sent, just done (owner, 2026-10-25: it doesn't matter, and must not confuse).
+ * and on Submit not sent, just done (it changes nothing for the person, and must not confuse them).
  */
 export const played = (s) => s.blocked in WAIT;
 
@@ -53,7 +53,7 @@ export const favoritesIn = (queue, favorites = []) => queue.filter((s) => favori
 export const submitEarly = ({ index, favorites, picks, split = 0 }) => picks > 0 && ((favorites > 1 && index >= favorites) || (split > 0 && index >= split));
 
 /**
- * The latest value as the game shows it, above the chart: the number, Sentiment streams too (the owner, 2026-10-26), in
+ * The latest value as the game shows it, above the chart: the number, Sentiment streams too, in
  * the stream's own units: the chain keeps an integer with the adapter's `decimals` after the point (`display`; a
  * Sentiment stream's 18: 999999228392505300 is 0.999999); a price stream's tick as its price (valueText).
  */

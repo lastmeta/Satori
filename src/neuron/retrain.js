@@ -1,4 +1,4 @@
-// Retrain, as the app runs it (docs/design/models.md#retrain; docs/intent/engine.md: never rest with work pending): a
+// Retrain, as the app runs it (docs/design/models.md#retrain; never rest with work pending): a
 // user's request to keep training one Satori Service model until one beats no change, then stop. The request is kept
 // with the spec (model_specs.retrain) when asked, with the search's place every few seconds, so a closed app continues
 // on open. One retrain at a time, in the order asked; it waits while central's work runs (one writer of a spec), then

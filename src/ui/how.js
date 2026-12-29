@@ -1,5 +1,5 @@
-// Home's "How Satori Works" card (owner, 2026-10-26): folded like Activity; open, "What is Satori?" first, then
-// five pictures in the icons' line style, each with the owner's sentence: the app (streams in, a phone, predictions
+// Home's "How Satori Works" card: folded like Activity; open, "What is Satori?" first, then
+// five pictures in the icons' line style, each with a sentence: the app (streams in, a phone, predictions
 // out: the Models icon, big), the network of apps listening to each other's predictions, the contract scoring them and
 // paying, sharing the app, and last what to do each day (2026-10-27: a phone, the Game's pad). The pictures are static
 // SVG, each one literal (no nested templates inside an <svg>).
@@ -70,7 +70,7 @@ const DAILY = () => html`<svg class="hw" viewBox="0 0 320 120" role="img" aria-l
   </g>
 </svg>`;
 
-/** The whole picture, in its own site (the owner, 2026-11-02): "Go on…" at the card's end, in a new tab. */
+/** The whole picture, in its own site: "Go on…" at the card's end, in a new tab. */
 export const EXPLAIN_URL = 'https://explain.satorinet.io';
 
 export function howCard() {

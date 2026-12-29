@@ -611,7 +611,7 @@ describe('subscribe → follow → intake → `_pred`', () => {
     await expect(nostr.subscribe(PROV_PUB, 'c', PREDICT)).rejects.toThrow(/limit of 2/);
   });
 
-  test('a new observation is stored, forecast one cadence ahead (the owner\'s rule) and published as `_pred` (seq + 1) where we write', async () => {
+  test('a new observation is stored, forecast one cadence ahead and published as `_pred` (seq + 1) where we write', async () => {
     await subscribed('btc');
     const c = relays.get(CENTRAL_RELAY);
     const u = relays.get(USER_RELAY);

@@ -5,7 +5,7 @@
 // points: [{ ts, value }] (ts in unix seconds), all of a stream's history.
 // step: the bucket in seconds (12 h for central's streams, a relay stream's
 // cadence); horizon: how far ahead `value` is, one cadence of the stream
-// (docs/intent/engine.md): 24 h for central (two 12 h steps: t2, as Lite sends),
+// (docs/design/engine.md#the-step-and-the-horizon): 24 h for central (two 12 h steps: t2, as Lite sends),
 // a relay stream's cadence, a Base stream's max(24 h, cadence). t1 and t2 are
 // one and two steps ahead.
 // `bar1`: a Bayesian AR(1) on 12 h returns, shrunk toward the random walk,

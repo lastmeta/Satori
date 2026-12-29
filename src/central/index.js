@@ -225,7 +225,7 @@ export function createCentral({ url, alias, version, fetch: fetchFn = globalThis
 
     /**
      * Where the Satori Service sends this wallet's rewards, as central answers it: { reward_address } (a 0x address, or
-     * null: the wallet; src/neuron/reward.js reads it). Signed in (the owner, 2026-10-19).
+     * null: the wallet; src/neuron/reward.js reads it). Signed in.
      */
     rewardAddress: ({ onStep } = {}) => signedIn((token) => call('GET', REWARD, bearer(token)), 'read', onStep),
     /** Set it (a checked 0x address: src/neuron/reward.js) or clear it (null) → the stored { reward_address }. */

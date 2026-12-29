@@ -11,7 +11,7 @@ import { classify } from '../neuron/quality.js';
 export { spanText, DESTS };
 
 const ARROW = { up: '↑', down: '↓', flat: '→' };
-// by the words people see (docs/intent/ui.md): the Satori Service (free), the Satori contract (uses gas), the Satori Network
+// by the words people see (docs/words.md): the Satori Service (free), the Satori contract (uses gas), the Satori Network
 const LABEL = { network: 'Service', contract: 'Contract', relays: 'Network' };
 const SOURCE = { central: 'Satori Service stream', base: 'Satori contract stream', nostr: 'Stream on the Satori Network' };
 const KINDS = ['bvar', 'bar1', 'bar1d', 'naive', 'echo'];

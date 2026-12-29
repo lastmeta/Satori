@@ -36,7 +36,7 @@ export const CHECK_EVERY_S = 3600;
 const AFTER_ROUND_S = 60; // the check after a round starts: 00:01 UTC, chain time
 const BATCH_GAS = 1_500_000n; // a one-game batch's limit (estimate + HOOK_GAS); measured 410k–790k used on the fork
 const LOW_BATCHES = 7; // warn below a week of batches
-const PRELOAD_MAX = 10n ** 17n; // Preload gas suggests half the wallet's ETH, up to 0.1 ETH (the owner, 2026-10-28)
+const PRELOAD_MAX = 10n ** 17n; // Preload gas suggests half the wallet's ETH, up to 0.1 ETH
 /** Rounded up to one significant digit: 0.000437 → 0.0005. */
 /**
  * The unattended batch's ceiling on the max fee per gas (Settings). Base's fees
@@ -75,7 +75,7 @@ export function checkMaxFee(raw) {
 
 /**
  * How far ahead the batch forecasts a registry stream: one cadence, and at least
- * the 24 h a round scores (docs/intent/engine.md): two 12 h steps for an hourly
+ * the 24 h a round scores (docs/design/engine.md#the-step-and-the-horizon): two 12 h steps for an hourly
  * stream, one 24 h step for the daily default stream.
  */
 export const horizonFor = (cadenceMinutes) => Math.max(ROUND_S, (Number(cadenceMinutes) || 0) * 60);
@@ -95,7 +95,7 @@ export function stepFor(cadenceMinutes) {
 export const directionOf = (forecast, latest) => (forecast > latest ? UP : DOWN);
 
 /**
- * A game's direction and the rule that decided it (the owner, 2026-10-19; docs/design/base.md#the-daily-batch-the-alias-on-its-own):
+ * A game's direction and the rule that decided it (docs/design/base.md#the-daily-batch-the-alias-on-its-own):
  * - 'forecast': UP if the forecast is above the latest value, else DOWN (Lite's rule, for every forecast but a tie);
  * - 'last-move': a forecast equal to the latest (a naive or no-opinion model) follows the stream's last move, the most
  *   recent change in its history: up → UP, down → DOWN (Lite answers DOWN);
@@ -134,12 +134,12 @@ const lowOnGas = (eth, gas) => eth != null && (eth === 0n || (gas != null && eth
 export const PROOF_TTL_S = 3600;
 /** A wallet transaction needs Base ETH for gas (Claim says so before it tries). */
 export const NEED_GAS = 'The wallet needs a little Base ETH for gas to claim.';
-/** Execute on the Safe tab with no gas (the owner, 2026-10-30: the RPC's "Missing or invalid parameters" said nothing). */
+/** Execute on the Safe tab with no gas (the RPC's "Missing or invalid parameters" says nothing). */
 export const NEED_SAFE_GAS = 'To execute, this wallet needs a little Base ETH for gas. Add some (Wallet › Show address and QR code), or execute it from another owner\'s wallet that has some. Signing stays free.';
-/** The Dev Fee, special keys' and Admin actions with no gas (the owner, 2026-11-03: the RPC's "Missing or invalid parameters" again). */
+/** The Dev Fee, special keys' and Admin actions with no gas (as above: the RPC's own error says nothing). */
 export const NEED_WALLET_GAS = 'This wallet needs a little Base ETH for gas. Add some (Wallet › Show address and QR code), then try again.';
 /** Stake's two alias steps and its wallet step need gas on each (said before trying, as Claim). */
-/** Said with a Preload now button beside it (the owner, 2026-10-30: say what to do, not what is wrong). */
+/** Said with a Preload now button beside it (say what to do, not what is wrong). */
 export const NEED_ALIAS_GAS = 'Before you can stake with this app, you must preload some gas.';
 export const NEED_STAKE_GAS = 'The wallet needs a little Base ETH for gas to stake.';
 export const ZERO_ADDRESS = 'The zero address (0x000…000) burns what is sent to it: refused.';

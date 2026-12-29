@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test, vi } from 'vitest';
 import { settleWal, setAsideWal, setAsideDatabase, fileBytes } from './recover.js';
 import { setAsideWalletFile } from '../wallets.js';
 
-// DuckDB-WASM 1.32.0's error on the owner's profile, as its worker sends it
+// DuckDB-WASM 1.32.0's error on a real profile, as its worker sends it
 const REPLAY = new Error('Opening the database failed with error: {"exception_type":"INTERNAL","exception_message":"Failure while replaying WAL file \\"opfs://satori-mvp.duckdb.wal\\": Calling DatabaseManager::GetDefaultDatabase with no default database set","stack_trace_pointers":""}');
 
 describe('settleWal: a WAL an older version left, before the database opens', () => {
@@ -24,7 +24,7 @@ describe('settleWal: a WAL an older version left, before the database opens', ()
     expect(await settleWal(o)).toBeNull();
     expect(log).toEqual(['checkpoint', 'checkpointed']);
   });
-  test('a WAL DuckDB cannot replay (the owner\'s): set aside as unreplayed → its new name', async () => {
+  test('a WAL DuckDB cannot replay: set aside as unreplayed → its new name', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     const { log, o } = calls({ bytes: 6250, fail: REPLAY });
     expect(await settleWal(o)).toBe('n.wal.unreplayed-t');

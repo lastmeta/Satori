@@ -218,7 +218,7 @@ test('Models: the engine\'s status, every model (central, Base, Network), filter
   expect(await names(page)).toEqual(['Rain gauge']);
   await toggle('contract').click();
   expect((await names(page)).sort()).toEqual(['Rain gauge', 'Stream 1', 'Stream 3']);
-  await expect(toggle('contract')).toHaveText('Contract'); // no counts (the owner, 2026-10-26)
+  await expect(toggle('contract')).toHaveText('Contract'); // no counts
   await toggle('network').click();
   await expect(rows(page)).toHaveCount(list.length);
   // not kept: another visit to the tab starts with all three on

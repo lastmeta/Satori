@@ -18,7 +18,7 @@ import { KIND, deliveryEvent, deliveryOf, parseSubscription, paymentEvent, payme
 
 export const DEPOSIT_OBS = 100; // a Buy's deposit unless one is given: 100 observations
 export const SAT = 10n ** 10n; // wei per satoshi: price_per_obs is Lite's, in satoshis (10⁻⁸ SATORI)
-export const SETTLE_EVERY_S = 7 * 86_400; // the seller settles at most once a week (owner, 2026-10-25): each settle costs gas; a closing channel at once
+export const SETTLE_EVERY_S = 7 * 86_400; // the seller settles at most once a week: each settle costs gas; a closing channel at once
 const HEX32 = /^0x[0-9a-fA-F]{64}$/;
 const B = (x) => BigInt(x ?? 0);
 const sat = (wei) => formatEther(B(wei));

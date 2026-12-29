@@ -1,4 +1,4 @@
-// Stake with the alias out of gas (the owner, 2026-10-30): what to do, not what is wrong, and Preload now, which opens
+// Stake with the alias out of gas what to do, not what is wrong, and Preload now, which opens
 // the Wallet tab's Preload gas with the form filled in.
 import { expect, test } from '@playwright/test';
 import { fakeSatori } from '../test/fake-satori.js';

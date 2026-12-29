@@ -9,7 +9,7 @@ export const TIE = MARGIN;
 export const classify = (ratio) => (ratio < 1 - TIE ? 'better' : ratio > 1 + TIE ? 'worse' : 'tie');
 
 /**
- * The mark in short words (the owner, 2026-10-18: a symbol beside an icon was not read): '7% better', 'Same as no
+ * The mark in short words (a symbol beside an icon was not read): '7% better', 'Same as no
  * change', '12% worse' ('Worse' when no change was perfect), 'Not scored yet'. The list row, the drill-in's header and
  * the status's legend say the same.
  */

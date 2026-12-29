@@ -72,7 +72,7 @@ describe('rules', () => {
   test('direction as Lite\'s direction_from: UP above the latest, else DOWN (a tie is DOWN)', () => {
     expect([directionOf(2, 1), directionOf(1, 1), directionOf(0.5, 1)]).toEqual([UP, DOWN, DOWN]);
   });
-  test('the owner\'s tie rule (2026-10-19): a forecast equal to the latest follows the stream\'s last move; flat stays DOWN', () => {
+  test('the tie rule: a forecast equal to the latest follows the stream\'s last move; flat stays DOWN', () => {
     const hist = (...v) => v.map((value, i) => ({ hour: i, value: BigInt(value) }));
     // not a tie: the forecast decides, as before
     expect(directionFor(12, hist(5, 9, 10))).toEqual({ direction: UP, rule: 'forecast' });

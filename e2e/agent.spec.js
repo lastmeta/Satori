@@ -81,7 +81,7 @@ test('an encrypted backup, restored in a fresh browser; the game by call; a day 
     await expect(page.locator(`[data-test=${at}] a`)).toHaveAttribute('href', 'https://basescan.org/token/0xc1c37473079884CbFCf4905a97de361FEd414B2B');
   }
   await expect(page.locator('[data-test=base-qr]')).toHaveAttribute('src', /^data:image\/svg\+xml/);
-  // the QR code first, big; the address under it, which a tap copies (no Copy button: the owner, 2026-10-30)
+  // the QR code first, big; the address under it, which a tap copies (no Copy button)
   const box = async (sel) => page.locator(`[data-test=wallet-receive-card] ${sel}`).first().boundingBox();
   const [qr, addr] = [await box('[data-test=base-qr]'), await box('[data-test=base-receive-address]')];
   expect(qr.y < addr.y && qr.width >= 240).toBe(true);

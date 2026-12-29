@@ -261,7 +261,7 @@ describe('the step (a relay stream forecasts in steps of its cadence)', () => {
   });
 });
 
-describe('the horizon: a forecast is one cadence ahead (docs/intent/engine.md)', () => {
+describe('the horizon: a forecast is one cadence ahead (docs/design/engine.md)', () => {
   const values = arPrices(90, 0.4, 0.02, 31);
   const pts = grid(values);
 

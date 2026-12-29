@@ -3,7 +3,7 @@
 // value and its forecast in 24 h; on a tap, in place, its trend, the forecast in 12 h, its model and its predictions), the subscriptions on the Satori Network (Nostr), every prediction stream on the
 // relays with its verified track record (docs/design/track-record.md#ui-streams; folded, it opens on a tap), and the relays' streams to discover.
 // Paid streams (docs/design/market.md) have their own tab (src/ui/market.js): the catalog sends a priced stream there (its streams for sale open).
-// The words people see (docs/intent/ui.md); the addresses are Settings'.
+// The words people see (docs/words.md); the addresses are Settings'.
 import { html } from '@arrow-js/core';
 import { formatEther } from 'viem';
 import { state } from './state.js';

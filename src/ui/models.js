@@ -1,4 +1,4 @@
-// Models (docs/design/models.md, docs/intent/ui.md): the engine's status on top (working or resting, how many models
+// Models (docs/design/models.md): the engine's status on top (working or resting, how many models
 // of each kind, when it last trained and runs next, how good they are against no change), then every model, each
 // named for the stream it predicts; a tap opens its drill-in (#models/<id>): In, the Model, Out, top to bottom, the
 // neuron's pipeline without a canvas. What each part says comes from ./drill.js (pure, tested); this places it.
@@ -14,7 +14,7 @@ import { menuKey } from './prefs.js';
 /** The models (models()), the open model (model(id)) and Retrain's statuses (central uuid → status), set by main.js. */
 export const box = { list: [], detail: null, retrains: {} };
 
-// where predictions go, by the words people see (docs/intent/ui.md): the Satori Service, the Satori contract, the Satori Network
+// where predictions go, by the words people see (docs/words.md): the Satori Service, the Satori contract, the Satori Network
 const TO = { network: 'Service', contract: 'Contract', relays: 'Network' };
 const FILTERS = [['network', 'Service'], ['contract', 'Contract'], ['relays', 'Network']]; // toggles, all on at first
 const SORTS = [['quality', 'Quality'], ['name', 'Name']];
@@ -25,7 +25,7 @@ export const modelHref = (id) => `#models/${encodeURIComponent(id).replace(/%3A/
 // Inside a list's item, an expression keeps one kind of value (always text, or always a template): ArrowJS 1.0.6 syncs
 // a reused item's slots in place, and a slot that was text and is now a template printed the template's source.
 // So what is shown or not is `hidden`, never a conditional template.
-/** Where predictions go: a tiny text tag (the owner could not read the pictograms). */
+/** Where predictions go: a tiny text tag (pictograms could not be read). */
 const dest = (to) => html`<span class="tag" data-to="${to}">${TO[to]}</span>`;
 
 function row(a, v) {

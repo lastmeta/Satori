@@ -25,7 +25,7 @@ function B() {
 }
 /**
  * The hero: the health, or the step the neuron is on (src/ui/hold.js's pace; docs/design/health.md#work). The last
- * visit's: its title and colour (sky with "Predicted", the owner 2026-10-28: not working green under it), the ring
+ * visit's: its title and colour (sky with "Predicted": not working green under it), the ring
  * turning while the neuron opens, the line saying what it waits for.
  */
 function hero() {
@@ -38,7 +38,7 @@ function hero() {
 }
 const HOME_ROWS = 8;
 const DAY_WORDS = { full: 'Predicted', part: 'Part of the day', error: 'Only failures', closed: 'App closed', before: 'Before this app' };
-// the Satori Service (free to submit to), the Satori contract (uses gas), the Satori Network (docs/intent/ui.md)
+// the Satori Service (free to submit to), the Satori contract (uses gas), the Satori Network (docs/words.md)
 const CHANNEL_TAB = { network: 'streams', contract: 'wallet', relays: 'streams' };
 
 const fullDays = (n) => daysText(h().days.slice(-n));
@@ -98,7 +98,7 @@ const claimTitle = () => claimableText(B().claimable);
 
 /** Under the wallet's SATORI: its ETH. */
 const walletLine = () => (B().wallet.eth == null ? '–' : amountText(B().wallet.eth, 'ETH'));
-/** On the card's right (owner, 2026-10-26): "Staked" when staked here; a Stake button when it isn't but holds SATORI; else nothing. */
+/** On the card's right: "Staked" when staked here; a Stake button when it isn't but holds SATORI; else nothing. */
 const stakedHere = () => B().wallet.staked === 'alias';
 const canStake = () => ['none', 'other'].includes(B().wallet.staked) && Number(B().wallet.satori) > 0;
 

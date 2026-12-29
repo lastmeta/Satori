@@ -316,7 +316,7 @@ details.card > summary { color: var(--text); font-weight: 600; }
 
 /* The hero's colours are registered so they can move: to green within 300 ms when work starts (vivid when it is
    critical), and to amber or red. At rest (sky) only a number moves, --hero-rest, 0 → 1: the colours are mixed from
-   the tone before (data-from, main.js) toward sky, over 1 s after work (the owner, 2026-10-28: "Predicted" in working
+   the tone before (data-from, main.js) toward sky, over 1 s after work ("Predicted" in working
    green read wrong; it was 2.5 min), else in 300 ms. The
    mix reads the current theme's tokens, so a theme change shows at once, mid-fade too (it once kept the old theme's
    fill under the new theme's text). */
@@ -455,7 +455,7 @@ button.cell:disabled { cursor: default; }
 .legend i[data-code="error"] { background: var(--bad); }
 .legend i[data-code="before"] { background: none; border: 1px dashed var(--muted); opacity: 0.6; }
 .chans { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-.chan { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 10px; display: grid; grid-template-rows: auto 1fr; gap: 4px; min-width: 0; /* each chip's text at its bottom, in line across the row (the owner, 2026-10-28) */
+.chan { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 10px; display: grid; grid-template-rows: auto 1fr; gap: 4px; min-width: 0; /* each chip's text at its bottom, in line across the row */
   position: relative; }
 /* traffic (src/ui/glow.js sets data-live): only the overlay's opacity moves, so nothing is laid out again;
    in 150 ms, out in 600 ms once traffic has been quiet for 1.5 s */
@@ -555,7 +555,7 @@ details.tile[open] > summary { margin-bottom: 0; }
 .reward-val { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; }
 .reward-val .badge { margin: 0; }
 .reward-step { display: flex; align-items: center; gap: 8px; }
-/* Settings › Reward address while it reads or saves (docs/intent/ui.md: never a silent wait): the hero's ring, small, its
+/* Settings › Reward address while it reads or saves (never a silent wait): the hero's ring, small, its
    arc turning as the hero's does (ring-turn); the only moving thing on Settings. Reduced motion: a still ring. */
 .spin { width: 16px; height: 16px; flex: none; border-radius: 50%; box-shadow: inset 0 0 0 3px var(--ok); position: relative; display: inline-block; }
 .spin::after { content: ""; position: absolute; inset: 0; border-radius: 50%;
@@ -1059,6 +1059,6 @@ details[open] > summary::after, .chan[aria-expanded="true"]::before, button.snam
 /* The Service and Contract pages: their status, in Home's chip words (src/ui/pages.js) */
 .checks.plain .check p { margin: 2px 0 0; }
 
-/* Satori Service, Satori Contract: one line each (the owner, 2026-11-06); a narrower computer screen packs the nav tighter */
+/* Satori Service, Satori Contract: one line each; a narrower computer screen packs the nav tighter */
 .topnav a, .tabbar .menu-list a { white-space: nowrap; }
 @media (min-width: 1024px) and (max-width: 1279px) { .topnav { gap: 0; } .topnav a { padding: 10px 9px; font-size: 0.85rem; } }

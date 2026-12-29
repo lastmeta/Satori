@@ -14,7 +14,7 @@ export function contractChecks(b) {
   const staked = b.wallet?.staked;
   const today = predictedToday(b);
   const fund = (who, address) => ({ fix: 'fund', address, who });
-  // first, in both modes: SATORI to take part with (the owner's words)
+  // first, in both modes: SATORI to take part with
   const satori = { id: 'satori', state: Number(b.wallet?.satori ?? 0) >= 1 ? 'ok' : 'bad', text: 'Must have at least 1 SATORI in your wallet to participate' };
   if (b.play === 'manual') {
     const byAlias = playerOf(staked) === 'alias';

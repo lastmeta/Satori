@@ -790,7 +790,7 @@ async function removeNeeds(id) {
   return removalKind(await readStoredKeys(file).finally(done));
 }
 /**
- * Remove a wallet that is not in use, with that wallet's passphrase (the owner, 2026-10-28): its entry gone, its database
+ * Remove a wallet that is not in use, with that wallet's passphrase: its entry gone, its database
  * file (its keys among it) set aside, never deleted.
  */
 const removeWallet = (id, passphrase) => exclusive('wallets', async () => {

@@ -1,4 +1,4 @@
-// The Satori Service and Satori contract pages (the owner, 2026-11-05): everything that is one kind of scoring only,
+// The Satori Service and Satori contract pages: everything that is one kind of scoring only,
 // gathered from Settings, Streams and Wallet. Satori Service: off-chain scoring (predictions sent to the Service, its
 // streams, the reward address, the pool, its alias, its address). Satori contract: on-chain scoring (who sends the daily
 // batch, the batch itself, the alias that sends it, the referral, the Game). Home keeps its chips; Settings keeps the

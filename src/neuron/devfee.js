@@ -173,7 +173,7 @@ export function devFeeView(t) {
 }
 
 /**
- * A dev fee wallet's name (the owner, 2026-10-30): "Dev fee 3", its payee's place in the tree (the top's slots in order,
+ * A dev fee wallet's name: "Dev fee 3", its payee's place in the tree (the top's slots in order,
  * a branch's payees in its place, as Dev Fee's picture draws them); else "Splitter authority" for a splitter's authority.
  */
 export function payeeName(t) {

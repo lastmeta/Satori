@@ -98,7 +98,7 @@ test('two wallets: Add, a wallet already in the app refused with a way back, Swi
   await page.setViewportSize({ width: 390, height: 844 });
   await page.locator('[data-test=wallets]').screenshot({ path: test.info().outputPath('wallets-card.png') });
 
-  // Reorder (the owner, 2026-11-02): a row dragged up or down, the order kept for the next visit
+  // Reorder: a row dragged up or down, the order kept for the next visit
   const order = async () => (await wallets(page)).wallets.map((w) => w.id);
   await expect(page.locator('[data-test=wallet-order-hint]')).toBeVisible();
   const [top, third] = [await rows.nth(0).boundingBox(), await rows.nth(2).boundingBox()];
@@ -136,7 +136,7 @@ test('two wallets: Add, a wallet already in the app refused with a way back, Swi
   await page.getByRole('button', { name: 'Cancel' }).click();
   await expect(page.locator('[data-test=wallet-remove-confirm]')).toBeHidden();
   await expect(page.evaluate(() => window.satori.removeWallet(2))).rejects.toThrow(/switch to another first/);
-  // that wallet's own passphrase is asked (the owner, 2026-10-28), checked against its file: wrong, nothing removed
+  // that wallet's own passphrase is asked, checked against its file: wrong, nothing removed
   await expect(page.evaluate(() => window.satori.removeWallet(1))).rejects.toThrow("The wallet's passphrase is needed");
   await rows.nth(0).locator('[data-test=wallet-remove]').click();
   const pass = page.locator('[data-test=wallet-remove-pass]');

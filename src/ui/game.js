@@ -203,9 +203,9 @@ function wallet(a) {
 }
 
 /**
- * The chart under a finger (the owner, 2026-10-30): a line and a dot at the point it is over, and the value at the top
+ * The chart under a finger: a line and a dot at the point it is over, and the value at the top
  * says that point's; lifted, back to the latest. Its own: the play area's swipe doesn't see it. But a flick across it
- * (fast, sideways, at least 40 px) skips or goes back like a swipe (the owner, 2026-10-30): a reading finger moves slowly.
+ * (fast, sideways, at least 40 px) skips or goes back like a swipe: a reading finger moves slowly.
  */
 const CHART_FLICK_PX = 40;
 const CHART_FLICK_PX_PER_MS = 0.5;

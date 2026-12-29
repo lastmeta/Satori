@@ -51,7 +51,7 @@ describe('events', () => {
       expect(verifyEvent(e), name).toBe(true);
     }
   });
-  test('the brief vectors (compact content) recompute: the id function, not the content', () => {
+  test('the golden vectors (compact content) recompute: the id function, not the content', () => {
     const S = 'btc-usd-price_pred';
     const e = { pubkey: fx.pubkeyHex, created_at: 1792073160, kind: 34601,
       tags: [['d', S], ['stream', S], ['seq', '1'], ['satori', 'observation']],

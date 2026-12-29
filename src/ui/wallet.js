@@ -1,4 +1,4 @@
-// Wallet: Base (docs/design/base.md), a card each (the owner, 2026-10-28): Receive, folded (the address and its QR
+// Wallet: Base (docs/design/base.md), a card each: Receive, folded (the address and its QR
 // code); the wallet's balances, Buy SATORI on Uniswap and Send (its To scanned from a QR code, or typed); Preload gas;
 // Staking (Stake with this app or Unstake, who plays: this app, or Satori Daily by hand); Claimable with Claim; then
 // Details, folded: the round and the RPC; then the Name, the Sub-wallets (a wallet imported from words) and the
@@ -45,7 +45,7 @@ export const txLink = (hash, label = '', title = '') => {
 const oldContractNote = (test) => html`<p class="muted small" data-test="${test}"><a href="${`${MAINNET.explorerUrl}/token/${SATORI_OLD_TOKEN_ADDRESS}`}" target="_blank" rel="noopener">${shortHash(SATORI_OLD_TOKEN_ADDRESS)}</a> is SATORI's old contract. Some price sites still show it, at a price that is not SATORI's. Do not buy it.</p>`;
 
 /**
- * The Satori contract page's cards from Wallet's Details (the owner, 2026-11-05): the daily batch (its gas, the last one,
+ * The Satori contract page's cards from Wallet's Details: the daily batch (its gas, the last one,
  * the next check), the alias that sends it, the referral and the invite link.
  */
 export function batchCard() {
@@ -203,7 +203,7 @@ export function walletTab(a) {
   </section>`;
 }
 
-// a trash can: Remove, on the left of a wallet's row; the radio on the right switches to it (the owner, 2026-10-30)
+// a trash can: Remove, on the left of a wallet's row; the radio on the right switches to it
 const TRASH = () => html`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13M10 11v6M14 11v6"></path></svg>`;
 
 /** A wallet as the app bar and the Wallets list name it: its name, else its short address. */

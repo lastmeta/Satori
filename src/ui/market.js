@@ -11,7 +11,7 @@ import { listingOf, DEPOSIT_OBS } from '../neuron/market.js';
 import { watchable } from '../neuron/records.js';
 import { shortKey, saleText, forSaleText, boughtText, buyerText, graceText } from './format.js';
 
-/** A stream's price per value when none is typed (owner, 2026-10-25), in SATORI. */
+/** A stream's price per value when none is typed, in SATORI. */
 export const DEFAULT_PRICE = '0.00001';
 
 const m = () => state.nostr.market ?? { selling: [], bought: [], error: null };

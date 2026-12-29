@@ -38,7 +38,7 @@ export const streamAddress = (provider, stream) => `${KIND.ANNOUNCE}:${provider}
 
 /**
  * A stream announcement (34600) as announce_datastream sends it (client.py:294-356). A prediction stream's also names
- * its source's address as an `a` tag (the owner, 2026-10-28; not Lite's): relays index single-letter tags, so
+ * its source's address as an `a` tag (not Lite's): relays index single-letter tags, so
  * {"#a": [streamAddress(provider, stream)]} finds a stream's predictions; source_stream and source_pubkey stay, as Lite reads.
  */
 export function announceEvent(m, now) {
@@ -279,7 +279,7 @@ export function numericValue(v) {
 
 /**
  * The published value, as text (Lite publishes str; readers take float() of it): the forecast one
- * cadence ahead (`value`, the owner's rule, docs/intent/engine.md; Lite's predictForRelay sends t2,
+ * cadence ahead (`value`, docs/design/engine.md#the-step-and-the-horizon; Lite's predictForRelay sends t2,
  * two steps ahead, engine.py:733-735, 1176-1186); or Lite's echo (start.py:1302-1308).
  */
 export const predValue = (f, value) => (f ? String(f.value) : typeof value === 'string' ? value : JSON.stringify(value));

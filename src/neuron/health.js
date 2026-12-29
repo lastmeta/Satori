@@ -195,7 +195,7 @@ function centralReasons({ now, rows, sessions, central, work }) {
   if (woke && after.length < 2) {
     const caught = after[0];
     const catching = atOnce ? 'Catching up now…' : `Catching up ${next}`;
-    // not how long it was closed (the owner, 2026-10-29: it read 3 h for a night); waiting, a Check in now on the hero
+    // not how long it was closed (it once read 3 h for a night); waiting, a Check in now on the hero
     out.push(reason('asleep', 'network', {
       line: caught ? `Caught up ${fmtAgo(now - caught.at)}.` : `${catching}${atOnce ? '' : '.'}`,
       chip: caught ? null : catching, checkIn: !caught && !atOnce }));
@@ -279,8 +279,8 @@ function baseReasons({ rows, base }) {
 
 /**
  * A relay that is down: not open for RELAY_GRACE_S (its reconnects get that long; downSince, ms, from src/nostr/relay.js).
- * One not asked to connect yet (closed, no downSince: the page just loaded) is starting, not down (the owner, 2026-10-28:
- * no red flash at load). A blocked one (ws:// on an https page) is neither down nor counted.
+ * One not asked to connect yet (closed, no downSince: the page just loaded) is starting, not down (no red
+ * flash at load). A blocked one (ws:// on an https page) is neither down nor counted.
  */
 const relayDown = (r, now) => r.state !== 'open' && r.downSince != null && now - r.downSince / 1000 >= RELAY_GRACE_S;
 /** The relays that count: not blocked (ws:// on an https page can never open there). */
@@ -304,7 +304,7 @@ function networkReasons({ nostr, now }) {
   return out;
 }
 
-// ── the next step (the owner, 2026-10-27) ──
+// ── the next step ──
 export const NEXT_STEP_DAYS = 3; // shown from the third day the app was opened; Not now puts it away this long
 /** n SATORI in dollars at `price` (USDC per SATORI), as the card says it: ' (about $0.18 today)', '' unknown. */
 const dollars = (n, price, today = '') => {
@@ -377,7 +377,7 @@ export const toneOf = (status, work) => (status === 'warn' || status === 'bad' ?
   : work ? (work.critical ? 'critical' : 'working') : 'idle');
 
 /**
- * The channels, by the words people see (docs/intent/ui.md, 2026-10-18): `network` the Satori Service (central, free to
+ * The channels, by the words people see (docs/words.md): `network` the Satori Service (central, free to
  * submit to), `contract` the Satori contract (Base, uses gas), `relays` the Satori Network (Nostr). Each one's work:
  * central's poll; the batch and the wallet's actions; discover and subscribe. TRAFFIC: each one's traffic channel
  * (src/traffic.js keeps the code's names).
@@ -588,7 +588,7 @@ export function healthOf({ now, rows = [], central, base, nostr, storage, app, b
   const d = base?.wallet?.staked;
   const baseRed = (d === 'alias' || (d == null && !!base?.lastBatch)) && reasons.some((r) => r.id === 'base-failing'); // the batch fails
   const tone = toneOf(status, leading(work, HERO));
-  // at rest and all good (sky): what it did, 'Predicted'; 'Predicting' while it works (the owner, 2026-10-26)
+  // at rest and all good (sky): what it did, 'Predicted'; 'Predicting' while it works
   const title = baseRed && c.lastGood && c.title !== 'Not predicting' ? 'Partly predicting'
     : c.title === 'Predicting' && tone === 'idle' ? 'Predicted' : c.title;
   const top = told[0];

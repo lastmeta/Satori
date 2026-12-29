@@ -247,7 +247,7 @@ describe('bad: predictions are failing', () => {
     expect(ids(h)).toEqual([]);
   });
 
-  test('at load, before the relays are asked to connect (closed, no downSince) or listed at all: starting, not down (the owner, 2026-10-28: no red flash)', () => {
+  test('at load, before the relays are asked to connect (closed, no downSince) or listed at all: starting, not down (no red flash)', () => {
     for (const relays of [[{ url: 'wss://a', state: 'closed', downSince: null }, { url: 'wss://b', state: 'closed', downSince: null }], []]) {
       const h = health({ nostr: nostr({ subscriptions: [sub], relays }) });
       expect([h.status, ids(h), h.channels.relays.tone]).toEqual(['ok', [], 'idle']);
@@ -824,7 +824,7 @@ describe('address changes: a quiet note on Home for 24 h, and in the feed (the s
   });
 });
 
-describe('the next step (the owner, 2026-10-27): a nudge toward predicting on the contract by itself', () => {
+describe('the next step: a nudge toward predicting on the contract by itself', () => {
   const days = (n) => Array.from({ length: n }, (_, k) => open(NOW - (n - 1 - k) * D - 3 * H, NOW - (n - 1 - k) * D - 2 * H));
   const manual = staked({ play: 'manual' });
   test('from the third day the app was opened, the first step missing, with its button and Not now', () => {

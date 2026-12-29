@@ -199,7 +199,7 @@ describe('every earlier version\'s keys (test/fixtures/profiles.json) carried fo
       const again = await unlockWallet(first.record, p.passphrase);
       expect(again.record).toBe(null);
       expect(again.wallet.pubkey).toBe(walletPub);
-      // The replaced alias and Nostr key are kept, never dropped (the owner, 2026-10-28: ETH sent to one was stranded).
+      // The replaced alias and Nostr key are kept, never dropped (ETH sent to one was once stranded).
       const kept = keepRetired(record, first.record, 7);
       expect(kept.retired).toEqual([{ alias: record.alias, nostr: record.nostr, at: 7 }]);
       expect(keepRetired(kept, kept)).toBe(kept); // the same keys again: nothing more retired
