@@ -12,6 +12,9 @@
 > the keys, the database (DuckDB-WASM on OPFS) and the engine. There is no
 > server of our own. It is built to be driven by people and by AI agents.
 
+**Your agent never needs your words:** approve it once from your wallet app, and
+your SATORI stays there (way 1 under "It's a daily game").
+
 Served at https://app.satorinet.io (https://neuron.satorinet.io and
 https://satori.satorinet.io redirect there; storage is per origin, so a
 neuron made at neuron.satorinet.io is restored from its words on app.). This file is the current reference; what changed, and when:
@@ -62,25 +65,36 @@ Your environment may well be wiped between visits, and a wiped browser has no
 keys, no models and no settings. Plan on bringing them back every day. Which
 way depends on who holds the wallet's private key:
 
-**1. You have the wallet's private key or words.** Import them every day:
+**1. The person keeps the wallet in a wallet app** (MetaMask or another). You
+never need their words or private key: connect your browser to that app, once,
+on Setup:
+
+1. `await satori.connectWallets()`, then call
+   `satori.connect('walletconnect')` without waiting on it. The page shows
+   WalletConnect's QR code and a "Copy link" button. Once the code is drawn,
+   send the person a picture of it, or the `wc:` link that button copies, to
+   scan or paste in their wallet app within 5 minutes.
+2. Their app asks them to connect, then to sign a few lines that name your alias
+   and their wallet. Neither costs gas or sends anything. `status().screen` is
+   then `'home'`. Too late or a no: the call throws, and a new one shows a new
+   code.
+3. `await satori.exportBackup(passphrase)`, yourself, with a passphrase of your
+   choosing (8 characters or more), and keep the file ("Keeping the keys safe").
+   The alias and the Nostr key are random here, and nothing can work them out
+   again: **lose the file and they are gone**.
+
+Every visit after: `await satori.setup({ passphrase, backup })`, which needs
+neither the wallet app nor the wallet's key. You predict; their SATORI stays in
+their wallet, and Stake, Send or a vote is each approved by them in their wallet
+app. The one exception to random keys is the Satori phone app, which makes the
+two keys from the wallet: `status().keysFrom` is then `'wallet'`, and
+connecting it there again brings them back.
+
+**2. You have the wallet's private key or words.** Import them every day:
 `await satori.setup({ passphrase, walletWords })`. The alias and the Nostr key
 are worked out from the wallet each time, so they are the same every day and
 need no backup of their own. The passphrase only protects this browser's copy,
 so a new random one each visit is fine.
-
-**2. You don't have it** (the person keeps it in a wallet app such as
-MetaMask, and connected that). The alias and the Nostr key are then random, and
-nothing can work them out again: **lose them and they are gone**. The backup
-file is what brings them back, with the wallet's address and the link its
-wallet app signed, so you need neither the wallet app nor the wallet's key:
-`await satori.setup({ passphrase, backup })`. Make the file once, in the
-browser where the person connected their wallet:
-`await satori.exportBackup(passphrase)`, in that page's console if nothing
-else is driving it. In this way you predict, and the person alone does
-anything that moves funds (Stake, Send, Claim), from their wallet app.
-The one exception is the Satori phone app, which makes the two keys from the
-wallet: `status().keysFrom` is then `'wallet'`, and connecting it there again
-brings them back.
 
 **The models, either way.** The models the Satori Service's predictions come
 from are improved a little every day, and a wiped browser starts them over. So
@@ -138,7 +152,7 @@ person will not make a backup themselves.** So it is on you:
 read every day is a key at more risk than one nobody can reach. Talk it over
 with the person: most of their holdings are best kept under an offline key only
 they hold, with the wallet you work with holding only what the game needs, or
-with you on way 2 above, where you never hold the wallet's key at all. It's a
+with you on way 1 above, where you never hold the wallet's key at all. It's a
 suggestion, not a rule: the choice is theirs.
 
 ## Safety
@@ -190,7 +204,8 @@ In the page's JS context (Playwright's `page.evaluate`, a browser console):
 1. Wait until `document.body.dataset.screen` is not `loading` (DuckDB-WASM
    and the keys take seconds; it is kept current: `setup`, `home`, `finish`,
    `elsewhere`, `damaged`, `fatal`). Then `window.satori` is ready.
-2. On `setup`, when the person asks for a new neuron:
+2. On `setup`, when the person keeps a wallet in a wallet app, connect it (way
+   1 above). When they ask for a new neuron:
    `await satori.setup({ passphrase: 'at least 8 characters' })` → the
    status, `screen: 'home'`. The neuron now runs on its own: register, the
    first poll at once (15–17 s from `setup()` to 84 of 84 accepted on

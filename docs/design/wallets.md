@@ -244,9 +244,9 @@ else tells the forms apart.
   and accepts the link when: the recovered address is the message's
   `wallet`; the message's `alias` is the address of the request's
   `alias-pubkey`; `issued` is not more than 5 minutes ahead of its clock; and
-  `issued` is not older than the link it holds for that wallet, if any. A
-  wallet is linked to one alias at a time: an accepted link moves it from any
-  other alias. The network keeps the message and the signature, so the link
+  `issued` is not older than the link it holds for that alias, if any. A
+  wallet may have any number of aliases: an accepted link takes that alias to
+  the wallet and leaves the others. The network keeps the message and the signature, so the link
   can be checked again later. A register without a link registers the alias
   alone; its answer names the wallet an older neuron registered for that
   alias, if any, so peers moving over keep being paid until they link,
