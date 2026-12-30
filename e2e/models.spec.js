@@ -229,6 +229,15 @@ test('Models: the engine\'s status, every model (central, Base, Network), filter
   await page.evaluate(() => window.satori.go('models'));
   expect(await pressed()).toEqual(['true', 'true', 'true']);
   await expect(rows(page)).toHaveCount(list.length);
+  // Find a model: the rows whose names hold what is typed, any case; the empty list says why, and follows the box
+  const find = page.locator('[data-test=models-find]');
+  await find.fill('rain GAUGE');
+  expect(await names(page)).toEqual(['Rain gauge']);
+  await find.fill('zzz');
+  await expect(rows(page)).toHaveCount(0);
+  await expect(page.locator('[data-test=models-empty]')).toHaveText('No model in this list is named like “zzz”.');
+  await find.fill('');
+  await expect(rows(page)).toHaveCount(list.length);
   // Sort: the filters stay on the left; on the right a borderless "Sort" with its current choice, a menu of two with a
   // check on the current one, by keyboard (arrows, Enter, Escape back to the button) or a tap.
   const sortBtn = page.locator('[data-test=models-sort]');

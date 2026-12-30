@@ -124,12 +124,20 @@ function controls(a) {
   </div>`;
 }
 
+/** What an empty list says. Both states are read before either is weighed, so the line follows them (box.list is not reactive). */
+const emptyText = () => {
+  void state.modelsRev;
+  const q = state.modelQuery.trim();
+  if (!box.list.length) return 'No models yet: the first poll builds one for each stream the Satori Service serves.';
+  return q ? `No model in this list is named like “${q}”.` : 'No model sends its predictions there yet.';
+};
+
 function list(a) {
   return html`
   <section class="tile mlist" data-test="models">
     <div class="mrow head" aria-hidden="true"><span>Quality in tests</span><span>Predicts</span><span>Model</span><span>Inputs</span><span class="r">Now · forecast</span><span class="r">Goes to</span></div>
     <div>${() => listed().map((v) => row(a, v).key(`${v.id}|${v.markText}|${v.kind}|${v.chips}|${v.latest}|${v.forecast}|${v.dests}`))}</div>
-    <p class="muted small" data-test="models-empty" hidden="${() => listed().length > 0}">${() => (!box.list.length ? 'No models yet: the first poll builds one for each stream the Satori Service serves.' : state.modelQuery.trim() ? `No model in this list is named like “${state.modelQuery.trim()}”.` : 'No model sends its predictions there yet.')}</p>
+    <p class="muted small" data-test="models-empty" hidden="${() => listed().length > 0}">${emptyText}</p>
   </section>`;
 }
 
