@@ -156,6 +156,7 @@ function setup(a) {
       <h2>Your wallet’s 24 words</h2>
       <p class="muted">Write them down in order and keep them safe. They are the only way to recover your wallet if
         ${dataLost()}.</p>
+      <p class="muted">New words each time you start: cross out any earlier list.</p>
       ${wordList(() => state.words)}
       <div class="actions">
         <button class="primary" @click="${a.toConfirm}">I wrote them down</button>

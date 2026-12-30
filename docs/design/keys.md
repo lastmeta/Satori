@@ -316,7 +316,10 @@ are the wallet, so they set a new one, in the app, for the wallet in use
   from it ([wallets.md](wallets.md#derived-keys)), the wallet's 24 words
   shown and three of them checked (they bring back all three keys; "Skip for
   now" leaves the check, and Home asks for the backup until it is done), one
-  passphrase. One record is stored.
+  passphrase. One record is stored. The same three are asked each time the list
+  is shown again, so a second look never renumbers what was typed; each
+  "Create a wallet" makes new words, and the words screen says to cross out an
+  earlier list (Back or a reload dropped it).
 - **Setup → Import**: the wallet's 24 words or its private key (`0x` and 64
   hex, as a Base wallet exports it), then the passphrase; the alias and the
   Nostr key are derived from it.

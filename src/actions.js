@@ -109,10 +109,10 @@ export function createActions(app) {
       wipePending();
       app.pending = { wallet: generateSecret() };
       state.words = wordsOf(app.pending.wallet).split(' ');
+      state.confirmAt = pickIndexes(3, 24); // the check's three, picked with the list: another look at it must not renumber what was typed
       goStep('words');
     },
     toConfirm() {
-      state.confirmAt = pickIndexes(3, 24);
       goStep('confirm');
     },
     confirmWords(f, el) {

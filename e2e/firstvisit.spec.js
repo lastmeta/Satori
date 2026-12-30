@@ -37,11 +37,20 @@ test('a first visit: Setup at once while the engine downloads; the keys wait for
   await expect(page.getByRole('button', { name: 'Create a wallet' })).toBeVisible();
   // Setup's first steps need no database: the words, their check, the passphrase
   await page.getByRole('button', { name: 'Create a wallet' }).click();
+  await expect(page.getByText('New words each time you start: cross out any earlier list.')).toBeVisible();
   const words = await visible(page.locator('ol.words li')).allTextContents();
   await page.getByRole('button', { name: 'I wrote them down' }).click();
+  const asked = visible(page.locator('form .fields label'));
+  const three = await asked.allTextContents();
   for (const input of await visible(page.getByLabel(/^Word #\d+/)).all()) {
     const n = Number((await input.evaluate((el) => el.closest('label').textContent)).match(/#(\d+)/)[1]);
     await input.fill(words[n - 1]);
+  }
+  // a look at the list again: the same three are asked, what was typed still under its own number
+  for (let look = 0; look < 3; look++) {
+    await page.getByRole('button', { name: 'Show the words again' }).click();
+    await page.getByRole('button', { name: 'I wrote them down' }).click();
+    await expect(asked).toHaveText(three);
   }
   await page.getByRole('button', { name: 'Continue' }).click();
   await visible(page.getByLabel('Passphrase', { exact: true })).fill(PASS);
