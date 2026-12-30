@@ -125,7 +125,7 @@ function setup(a) {
       <p data-test="setup-invited" hidden="${() => !state.invitedBy}">${() => (state.invitedBy ? invitedNote(state.invitedBy) : '')}</p>
       <p class="muted">Your <strong>wallet</strong> holds your funds: here, encrypted with your passphrase, or in
         ${here('your own wallet app (MetaMask or another)', "this phone's wallet")}, connected. The app signs its own
-        work with a key it keeps for itself, so it runs on its own.</p>
+        work with a key it keeps for itself.</p>
       <p class="muted" data-test="runs-while-open">${runsText}</p>
       ${evrmoreSay() === 'open' ? html`<p data-test="evrmore-note">Held SATORI on Evrmore? Import that wallet by Dec 31,
         your time, to claim it on Base. After Dec 31, SATORI on a wallet not imported can never be claimed on Base. Once your
@@ -164,7 +164,7 @@ function setup(a) {
       </div>
     </div>
 
-    <form data-secret hidden="${showStep('confirm')}" @submit="${(e) => a.confirmWords(form(e), e.target)}">
+    <form data-secret data-test="confirm-form" hidden="${showStep('confirm')}" @submit="${(e) => a.confirmWords(form(e))}">
       <h2>Check your words</h2>
       <p class="muted">Enter these words from your list.</p>
       <div class="fields">${() => state.confirmAt.map((i) => html`
@@ -195,7 +195,7 @@ function setup(a) {
     <div hidden="${showStep('connect')}" data-test="connect-step">
       <h2>Connect a wallet</h2>
       <p class="muted">Your wallet stays in your wallet app. It asks you each time the wallet is needed: to stake, claim
-        or send. The app predicts on its own meanwhile.</p>
+        or send. Predicting does not need it.</p>
       <p class="muted" hidden="${() => state.connectFound !== null}">${here('Looking for wallets in this browser…', "Looking for this phone's wallet…")}</p>
       <div data-test="relay-choices" hidden="${() => state.connectFound?.length !== 0}">
         <p class="muted small">No wallet in this browser: connect your wallet app instead.</p>

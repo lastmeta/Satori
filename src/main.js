@@ -63,6 +63,7 @@ import { isHttps } from './util.js';
 import { defaultsFrom, DEV_DEFAULTS, BUILD_DEFAULTS, versionOf } from './config.js';
 import { shortHash, fmtNum } from './ui/format.js';
 import { RESET_ROUTE } from './ui/settings.js';
+import { IMPORT_ROUTE } from './ui/evrmore.js';
 import { runsDaily } from './ui/phone.js';
 import { createDaily } from './neuron/daily.js';
 import { createClosedWallets, sendOwn, walletRunner } from './neuron/dailywallet.js';
@@ -1513,6 +1514,7 @@ async function boot() {
   root.replaceChildren(); // index.html's "Opening…", painted before any module loads
   const { tab, model } = routeOf(location.hash);
   const toReset = location.hash === RESET_ROUTE; // switched to for its forgotten passphrase (actions.openReset)
+  const toImport = location.hash === IMPORT_ROUTE; // added to import into (actions.importAnother)
   if (tab) Object.assign(state, { tab, modelOpen: model });
   else if (readPref(GAME_KEY, ['in', 'out'], 'out') === 'in') { // no route: where they were playing
     state.tab = 'game';
@@ -1541,7 +1543,8 @@ async function boot() {
   const fresh = await hasDatabase(dbPath).then((has) => !has, () => false); // OPFS can't say: the usual way
   dbOpening = openOpfsDb(dbPath, { onStep: (e) => { state.engine = e; } });
   dbOpening.catch(() => {}); // openWallet's own await reports it
-  if (fresh) state.screen = 'setup';
+  if (toImport) replacePage('#home');
+  if (fresh) Object.assign(state, { screen: 'setup' }, toImport && { step: 'restore' });
   else if (state.tab === 'home') {
     state.cached = readSnapshot();
     if (state.cached) state.lastCard = state.cached.health.action ?? null;

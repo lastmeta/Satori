@@ -7,6 +7,8 @@ import { state } from './state.js';
 import { figure } from './format.js';
 import { shortHash } from '../util.js';
 
+/** The card's "Import another wallet": the route the next wallet's Setup opens with, on Import (main.js boot). */
+export const IMPORT_ROUTE = '#home/import';
 export const NONE = "No unclaimed Evrmore SATORI found for this wallet's keys. If you held some, import those words or that key by Dec 31.";
 export const FAILED = 'Could not check for SATORI held on Evrmore. Try again before Dec 31.';
 export const NONE_CLOSED = "Nothing to claim from Evrmore for this wallet's keys: they held none, it has been claimed, "
@@ -36,6 +38,7 @@ export function evrmoreCard(a) {
   const row = (l) => html`<div class="evrmore-line"><p>${l.text}</p>${l.show == null ? '' : show(l.show)}</div>`.key(`${l.text}:${l.show}`);
   return html`<div class="action evrmore" data-test="evrmore-card" data-tone="idle" hidden="${() => !lines().length}">
     ${() => lines().map(row)}
+    <button data-test="evrmore-import" hidden="${() => !state.evrmore?.none || !!state.evrmore?.closed}" @click="${a.importAnother}">Import another wallet</button>
     <button data-test="evrmore-again" hidden="${() => !state.evrmore?.failed}" disabled="${() => !!state.evrmore?.checking}" @click="${a.checkEvrmore}">${() => (state.evrmore?.checking ? 'Checking…' : 'Try again')}</button>
   </div>`;
 }

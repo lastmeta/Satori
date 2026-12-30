@@ -136,7 +136,7 @@ test('Connect a wallet: the link it signs; Stake, Send, Backup asked of its wall
   const [put, nostrPut] = [randomBytes(32).toString('hex'), randomBytes(32).toString('hex')];
   await page.locator('[data-test=restore-alias]').fill('not a key');
   await page.locator('[data-test=restore-keys]').click();
-  await expect(page.locator('[data-test=restore-error]')).toHaveText('The alias key: not 24 backup words or a private key.');
+  await expect(page.locator('[data-test=restore-error]')).toHaveText('That is 3 words. It takes 12 or 24 words, or a private key.');
   await page.locator('[data-test=restore-alias]').fill(`0x${put}`);
   await page.locator('[data-test=restore-nostr]').fill(nostrPut);
   await Promise.all([page.waitForEvent('load', { timeout: LOAD_TIMEOUT }), page.locator('[data-test=restore-keys]').click()]);

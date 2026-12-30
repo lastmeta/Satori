@@ -519,6 +519,21 @@ test('SATORI held on Evrmore: after Dec 31 an imported wallet with nothing to cl
   await expect(card).toHaveText(line, { timeout: LOAD_TIMEOUT });
   await reloadApp(page);
   await expect(card).toHaveText(line, { timeout: LOAD_TIMEOUT });
+  await expect(page.locator('[data-test=evrmore-import]')).toBeHidden(); // past the last day an import gets nothing in
+});
+
+// Before it, a wallet with nothing found may be the wrong one: the card imports another, on Import itself.
+test('SATORI held on Evrmore: a wallet with nothing found imports another from the card', async ({ context, page }) => {
+  await setup(context);
+  await page.clock.setFixedTime(new Date(2026, 11, 30));
+  await openApp(page);
+  await page.evaluate(([w, p]) => window.satori.setup({ walletWords: w, passphrase: p }), [`${'abandon '.repeat(11)}about`, PASS]);
+  const button = page.locator('[data-test=evrmore-import]');
+  await expect(button).toBeVisible({ timeout: LOAD_TIMEOUT });
+  await phoneShot(page, 'evrmore-none');
+  await Promise.all([page.waitForEvent('load', { timeout: LOAD_TIMEOUT }), button.click()]);
+  await expect(page.locator('[data-test=import-wallet]')).toBeVisible({ timeout: LOAD_TIMEOUT });
+  expect(page.url()).toMatch(/#home$/);
 });
 
 // An imported words wallet: Home says which of its keys waits for the year-end load, and which the airdrop holds for.

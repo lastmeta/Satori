@@ -368,7 +368,9 @@ Satori GO) were never seen. So the app, once a page (`src/neuron/evrmore.js`):
 - **Home's card** (`src/ui/evrmore.js`) names each key noted for the load, and
   each the airdrop holds SATORI for that is not in use (Show it in Wallet lists
   it under Sub-wallets; the one in use shows in Claimable). It also says that
-  none was found, or that the check did not finish (Try again).
+  none was found (till Dec 31 ends, with **Import another wallet**: a wallet
+  more, its Setup opened on Import), or that the check did not finish (Try
+  again).
 - **What a person is told** turns at their own midnight ending Dec 31
   (`evrmoreSay`). Till then every wallet with keys is told to import what is
   missing. After it, till February, only an imported one is told there is

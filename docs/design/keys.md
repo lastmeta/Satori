@@ -319,7 +319,8 @@ are the wallet, so they set a new one, in the app, for the wallet in use
   passphrase. One record is stored. The same three are asked each time the list
   is shown again, so a second look never renumbers what was typed; each
   "Create a wallet" makes new words, and the words screen says to cross out an
-  earlier list (Back or a reload dropped it).
+  earlier list (Back or a reload dropped it). What was typed stays until the
+  keys are made, so Back from the passphrase finds it there.
 - **Setup → Import**: the wallet's 24 words or its private key (`0x` and 64
   hex, as a Base wallet exports it), then the passphrase; the alias and the
   Nostr key are derived from it.

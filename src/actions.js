@@ -18,6 +18,7 @@ import { queueOf, stepOf, favoritesIn, played, opensAgain, callOf } from './ui/g
 import { playerOf } from './neuron/play.js';
 import { DEFAULT_PRICE } from './ui/market.js';
 import { RESET_ROUTE } from './ui/settings.js';
+import { IMPORT_ROUTE } from './ui/evrmore.js';
 import { CATALOG_SHOWN } from './ui/streams.js';
 import { listingOf } from './neuron/market.js';
 import { formatEther, getAddress, isAddress, parseEther } from 'viem';
@@ -47,6 +48,7 @@ export function createActions(app) {
     checkSkipped = false;
     state.words = [];
     state.passNote = '';
+    document.querySelector('[data-test=confirm-form]')?.reset(); // the three words typed: kept till here, so Back still shows them
   }
 
   function goStep(step) {
@@ -115,10 +117,9 @@ export function createActions(app) {
     toConfirm() {
       goStep('confirm');
     },
-    confirmWords(f, el) {
+    confirmWords(f) {
       const ok = state.confirmAt.every((i) => (f[`w${i}`] ?? '').trim().toLowerCase() === state.words[i]);
       if (!ok) return void (state.error = 'Those words do not match. Check your list.');
-      el.reset();
       checkSkipped = false;
       goStep('passphrase');
     },
@@ -912,6 +913,11 @@ export function createActions(app) {
     readReward: () => void (app.reward && readRewardNow()),
     /** The Wallets card (docs/design/wallets.md#several-wallets): Add, Switch, and Remove after it asks. */
     addWallet: shownAt('walletsError', () => addWallet()),
+    /** Home's Evrmore card: a wallet more, its Setup opened on Import. */
+    importAnother() {
+      replacePage(IMPORT_ROUTE);
+      return actions.addWallet();
+    },
     /** The Name card: the wallet in use named, or '' to clear it (then a special key's name comes back by itself). */
     async saveWalletName(name) {
       Object.assign(state, { walletNameSaid: '', walletNameError: '' });

@@ -53,6 +53,11 @@ test('a first visit: Setup at once while the engine downloads; the keys wait for
     await expect(asked).toHaveText(three);
   }
   await page.getByRole('button', { name: 'Continue' }).click();
+  // Back from the passphrase: the check they passed is still filled in
+  const typed = () => visible(page.getByLabel(/^Word #\d+/)).evaluateAll((all) => all.map((i) => i.value));
+  await page.locator('[data-test=pass-back]').click();
+  expect(await typed()).toEqual(three.map((t) => words[Number(t.match(/#(\d+)/)[1]) - 1]));
+  await page.getByRole('button', { name: 'Continue' }).click();
   await visible(page.getByLabel('Passphrase', { exact: true })).fill(PASS);
   await page.getByLabel('Repeat passphrase').fill(PASS);
   await page.getByRole('button', { name: 'Create', exact: true }).click();

@@ -12,6 +12,11 @@ newest first. The current reference is /llms.txt; read that first. An entry's
   contract's once one of its calls has.
 - **Published Network Streams**, empty, says it lists the streams you subscribe to.
 
+## Changed 2026-12-30 (the Evrmore card can import another wallet)
+
+- Till Dec 31 ends, `evrmore-card` with no SATORI found has **Import another wallet** (`evrmore-import`): a new wallet
+  in this app, its Setup opened on Import. The one in use stays.
+
 ## Changed 2026-12-30 (once a day is enough)
 
 - Setup's and Settings › This device's `runs-while-open` reads "Satori predicts when you open it. Once a day is enough:
