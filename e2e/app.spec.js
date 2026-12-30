@@ -671,6 +671,9 @@ test('setup: its first line says what Satori is, linked to explain; beside Creat
   await expect(page.locator('.setup [data-test=create-free]')).toHaveText('Creating a wallet is free: no deposit, and no wallet of '
     + 'yours connected. To earn, it then holds SATORI: 1 or more for the Satori contract (and a little ETH for its fees), 250 or '
     + 'more for the Satori Service.');
+  // someone with Satori on a phone already: Create would make a second, empty wallet
+  await expect(page.locator('.setup [data-test=other-device]')).toHaveText('Already use Satori on a phone or another computer? '
+    + 'Import that wallet instead: its words are there, under Settings › Backup › Wallet words.');
 });
 
 test("import: a standard wallet's 12 words open the address MetaMask shows; Backup's 24 words reopen it", async ({ context, page }) => {

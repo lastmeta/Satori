@@ -407,13 +407,14 @@ test('starting: a new neuron polls at once, calm while it gets its first predict
   expect(h.days.slice(0, -1).every((d) => d.code === 'before' && !d.ran)).toBe(true);
   const before = page.locator('[data-test=day][data-code=before]');
   await expect(before).toHaveCount(29);
-  await expect(before.first()).toHaveAttribute('title', /^\w+ \d+: Before this app$/);
-  await expect(page.locator('[data-test=days-summary]')).toHaveText('0 days predicted');
+  await expect(before.first()).toHaveAttribute('title', /^\w+ \d+: Before this device$/);
+  await expect(page.locator('.days-tile .legend')).toContainText('Before this device'); // a wallet imported from a phone: its days there are not gone
+  await expect(page.locator('[data-test=days-summary]')).toHaveText('0 days predicted here');
   release();
   await expect(hero(page)).toHaveAttribute('data-s', 'ok', { timeout: LOAD_TIMEOUT }); // history, bvar
   await expect(page.locator('[data-test=health-line]')).toHaveText('Sent 8 predictions just now · earning nothing yet · next in 11 h');
   await expect(page.locator('[data-test=day]').last()).toHaveAttribute('data-code', 'full');
-  await expect(page.locator('[data-test=days-summary]')).toHaveText('1 day predicted');
+  await expect(page.locator('[data-test=days-summary]')).toHaveText('1 day predicted here');
   await shots(page, 'new');
 
   // Today, tapped: the card shows its predictions and the contract's day; tapped again, it closes. Days before: not tappable.

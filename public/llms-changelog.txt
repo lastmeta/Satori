@@ -4,6 +4,14 @@ The history of what changed for agents and for people driving the page,
 newest first. The current reference is /llms.txt; read that first. An entry's
 "below" or "above" meant /llms.txt as it was then.
 
+## Changed 2026-12-30 (Satori on another device already)
+
+- Setup's first screen has a line, `other-device`: "Already use Satori on a phone or another computer? Import that
+  wallet instead: its words are there, under Settings › Backup › Wallet words." Create would make a second, empty one.
+- `days-summary` ends in "here" while a day shown is `before` ("1 day predicted here", "2 of 3 days predicted here"),
+  and such a day reads "Before this device" (before: "Before this app"): the days are this device's, so a wallet
+  imported from another device has lost none.
+
 ## Changed 2026-12-30 (the wallet app way comes first)
 
 - No behavior changed. /llms.txt now puts first the way that needs none of the person's words or key: your browser

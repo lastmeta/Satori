@@ -640,7 +640,7 @@ on every day from `at` to `until`):
 | `part` | some channels |
 | `error` | only failures |
 | `closed` | nothing went out and nothing failed: the app never ran that day (`ran: false`), or ran with nothing due |
-| `before` | the day ended before the neuron began: an empty outlined cell, "Before this app", not a closed day |
+| `before` | the day ended before the neuron began on this device: an empty outlined cell, "Before this device", not a closed day |
 
 The neuron began at its first session in the log (`activity.first()`, read
 from the whole log, not only the rows loaded), or when its keys were made
@@ -649,8 +649,9 @@ Records from before `created` have only the log.
 
 Today has an outline. Each day is `{ date: 'YYYY-MM-DD', code, ran, today }`.
 The summary counts the neuron's own days predicted, `full` or `part`: "12 of
-14 days predicted"; a neuron younger than the strip, "1 day predicted" on its
-first day, then "2 of 3 days predicted". The legend shows "Before this app" only while such a day is shown.
+14 days predicted"; a neuron younger than the strip, "1 day predicted here" on its
+first day, then "2 of 3 days predicted here": the days are this device's, and a wallet imported from another device
+has its earlier days there. The legend shows "Before this device" only while such a day is shown.
 
 ### A day opened
 
@@ -751,7 +752,7 @@ closed" is there only until then.
   Try again minutes later) and then taken: amber, amber, green, never red
   (a MutationObserver on the hero), then a refused login red; a register
   that fails twice, then succeeds before a later poll; a new neuron (29 days before it,
-  "0 days predicted", then "1 day predicted"); a new neuron with a wallet mismatch
+  "0 days predicted here", then "1 day predicted here"); a new neuron with a wallet mismatch
   (*Starting* in `health()` and on Home, the mismatch's card; *Predicting*
   after the first poll); a chip glowing while central's stub serves a poll
   and fading after, `lastTraffic`, reduced motion still; and the screenshots below.

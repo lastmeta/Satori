@@ -145,6 +145,8 @@ function setup(a) {
       <p class="muted small" data-test="create-free">Creating a wallet is free: no deposit, and no wallet of yours connected.
         To earn, it then holds SATORI: 1 or more for the Satori contract (and a little ETH for its fees), ${SERVICE_STAKE} or
         more for the Satori Service.</p>
+      <p class="muted small" data-test="other-device">Already use Satori on a phone or another computer? Import that wallet
+        instead: its words are there, under Settings › Backup › Wallet words.</p>
       <div class="other-wallets" data-test="other-wallets" hidden="${() => !otherWallets().length}">
         <p class="muted small">Or go back to a wallet already in this app:</p>
         <div class="actions">${() => otherWallets().map((w) => html`<button class="small-btn" data-test="wallet-back" @click="${() => a.switchWallet(w.id)}">${shortHash(w.address)}</button>`.key(`${w.id}:${w.address}`))}</div>
