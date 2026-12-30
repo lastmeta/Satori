@@ -60,7 +60,7 @@ model).
       direction: 'up' | 'down' | 'flat' | null,
       influence: [{ stream, name, share }],             // largest first; sums to 1 (null shares: not kept yet)
       quality,
-      outcomes: [{ ts, predicted, actual }] | null,     // How it did (below); null: not read (Base's)
+      outcomes: [{ ts, predicted, actual, was }] | null, // How it did (below); null: not read (Base's)
       destinations: [{ to: 'network' | 'contract' | 'relays', status, when, ref }] }],
   // central's, as models() gave them before: uuid, model, spec { companions: [{ uuid, name }], lambda1, lambda2 }, score, generation, accepted
 }
@@ -81,7 +81,10 @@ forecasts. `src/neuron/outcomes.js` pairs them: each
 forecast (central: `predictions`' `t2`, made at `made_at` for 24 h later;
 Relays: `relay_predictions`, one cadence ahead) with the first observation
 at or after its time, within half a horizon; an outcome forecast twice keeps
-the latest forecast. Until two have come due it says so ("It shows once two
+the latest forecast. Under the chart, when those outcomes were, and the typical
+miss on them beside no change's, the median of each as the backtest takes it
+("Typically off by 4.2; guessing no change, by 5.1"; `typicalMiss`, over the
+pairs whose value at the forecast's time, `was`, is read). Until two have come due it says so ("It shows once two
 of its forecasts have come due (1 so far)"). A Contract model has none (its
 forecasts are not kept here): `outcomes: null`, nothing shown.
 
@@ -90,10 +93,9 @@ forecasts are not kept here): `outcomes: null`, nothing shown.
 **Whose score is it?** The neuron's own. The quality figure is the
 neuron's **backtest**: how its model would have done on past data against
 "no change", worked out as part of training. It is **not** central's
-scoring of the predictions the neuron submitted. The tab says so in one
-plain line under the bar: "The neuron's own backtest, made as it trains:
-how each model would have done on past data against no change. Not the
-Satori Service's score of the predictions it sent." (`engine-note`).
+scoring of the predictions the neuron submitted, so the page says "in tests
+on past data" where the figures are (the status tile's label, a day's line
+on Home) and "in tests" over the list's column.
 
 *Later (a plan, not built):* also show the real-world score, central's
 scoring of what was sent, next to the backtest, once central serves a
@@ -603,7 +605,7 @@ in four digits and a power of ten ("5.906e16", "1.234e−6"), never "0".
   `#models/<id>`.
 - `data-test`: `models-tab`, `engine` (`data-tone`), `engine-title`,
   `engine-line`, `engine-kinds`, `engine-quality` (the bar's legend: its items `.qleg`, its `aria-label` the
-  whole line), `engine-median`, `engine-note`,
+  whole line), `model-outcomes`, `model-outcomes-miss`,
   `models-filter-<network|contract|relays>` (toggles, `aria-pressed`), `models-sort` (the Sort button, `aria-expanded`),
   `models-sort-menu`, `models-sort-<quality|name>` (its items, `aria-checked`),
   `models`, `model-row` (`data-id`, `data-mark`) with `model-mark` (the words; `data-short`: the phone's),

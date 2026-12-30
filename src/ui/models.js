@@ -67,7 +67,7 @@ function status() {
     </div>
     <div class="engine-fact"><span class="label">Models</span><span data-test="engine-kinds">${() => sv().kinds}</span></div>
     <div class="engine-fact" hidden="${() => !summary().total}">
-      <span class="label">Against no change</span>
+      <span class="label">In tests on past data, against no change</span>
       <svg class="qbar" viewBox="0 0 100 8" preserveAspectRatio="none" aria-hidden="true"><rect class="seg" data-q="better" x="${x('better')}" y="0" width="${w('better')}" height="8"></rect><rect class="seg" data-q="tie" x="${x('tie')}" y="0" width="${w('tie')}" height="8"></rect><rect class="seg" data-q="worse" x="${x('worse')}" y="0" width="${w('worse')}" height="8"></rect><rect class="seg" data-q="unscored" x="${x('unscored')}" y="0" width="${w('unscored')}" height="8"></rect></svg>
       <span class="qlegend" data-test="engine-quality" aria-label="${() => sv().marks}">${['better', 'tie', 'worse', 'unscored'].map((k) => html`<span class="qleg" data-q="${k}" hidden="${() => !legendOf(k)}"><i aria-hidden="true"></i>${() => legendOf(k)?.text ?? ''}</span> `)}</span>
     </div>
@@ -124,7 +124,7 @@ function controls(a) {
 function list(a) {
   return html`
   <section class="tile mlist" data-test="models">
-    <div class="mrow head" aria-hidden="true"><span>Quality</span><span>Predicts</span><span>Model</span><span>Inputs</span><span class="r">Now · forecast</span><span class="r">Goes to</span></div>
+    <div class="mrow head" aria-hidden="true"><span>Quality in tests</span><span>Predicts</span><span>Model</span><span>Inputs</span><span class="r">Now · forecast</span><span class="r">Goes to</span></div>
     <div>${() => listed().map((v) => row(a, v).key(`${v.id}|${v.markText}|${v.kind}|${v.chips}|${v.latest}|${v.forecast}|${v.dests}`))}</div>
     <p class="muted small" data-test="models-empty" hidden="${() => listed().length > 0}">${() => (box.list.length ? 'No model sends its predictions there yet.' : 'No models yet: the first poll builds one for each stream the Satori Service serves.')}</p>
   </section>`;
@@ -209,7 +209,7 @@ function chart(o, i) {
 }
 
 function outBlock(o, i) {
-  return html`<div class="oblock" data-test="model-output" data-stream="${o.key}"><div class="ohead"><b data-test="model-output-name">${o.name}</b><small class="muted" hidden="${!o.as}">${`published as ${o.as}`}</small></div><div class="ovals"><span class="olatest">Latest <b>${o.latest}</b><small class="muted">${o.latestWhen ? ` · ${o.latestWhen}` : ''}</small></span><span class="oforecast" data-test="model-output-forecast">${o.forecast} <span class="dir" data-dir="${o.arrow}">${o.arrow}</span></span></div>${chart(o, i)}<p class="readout muted small" data-test="model-readout">${() => readout(o, i)}</p>${o.outcomes ? html`<figure class="rchart" data-test="model-outcomes"><figcaption class="small"><b>How it did</b></figcaption>${o.outcomes.actual ? html`<svg viewBox="0 0 300 80" preserveAspectRatio="none" role="img" aria-label="${`The last ${o.outcomes.n} outcomes and what this model forecast for each, from ${o.outcomes.bottom} to ${o.outcomes.top}`}"><path class="ra" d="${o.outcomes.actual}"></path><path class="rp" d="${o.outcomes.predicted}"></path></svg><figcaption class="small muted"><span class="lg la">Actual</span><span class="lg lp">Predicted</span><span>${o.outcomes.caption}</span></figcaption>` : html`<p class="small muted" data-test="model-outcomes-note">${o.outcomes.note}</p>`}</figure>` : ''}<ul class="dests">${o.destinations.map(destRow)}</ul></div>`;
+  return html`<div class="oblock" data-test="model-output" data-stream="${o.key}"><div class="ohead"><b data-test="model-output-name">${o.name}</b><small class="muted" hidden="${!o.as}">${`published as ${o.as}`}</small></div><div class="ovals"><span class="olatest">Latest <b>${o.latest}</b><small class="muted">${o.latestWhen ? ` · ${o.latestWhen}` : ''}</small></span><span class="oforecast" data-test="model-output-forecast">${o.forecast} <span class="dir" data-dir="${o.arrow}">${o.arrow}</span></span></div>${chart(o, i)}<p class="readout muted small" data-test="model-readout">${() => readout(o, i)}</p>${o.outcomes ? html`<figure class="rchart" data-test="model-outcomes"><figcaption class="small"><b>How it did</b></figcaption>${o.outcomes.actual ? html`<svg viewBox="0 0 300 80" preserveAspectRatio="none" role="img" aria-label="${`The last ${o.outcomes.n} outcomes and what this model forecast for each, from ${o.outcomes.bottom} to ${o.outcomes.top}`}"><path class="ra" d="${o.outcomes.actual}"></path><path class="rp" d="${o.outcomes.predicted}"></path></svg><figcaption class="small muted"><span class="lg la">Actual</span><span class="lg lp">Predicted</span><span>${o.outcomes.caption}</span></figcaption>${o.outcomes.miss ? html`<p class="small" data-test="model-outcomes-miss">${o.outcomes.miss}</p>` : ''}` : html`<p class="small muted" data-test="model-outcomes-note">${o.outcomes.note}</p>`}</figure>` : ''}<ul class="dests">${o.destinations.map(destRow)}</ul></div>`;
 }
 
 /** Retrain in the header (docs/design/models.md#retrain): the open model's runner status (box.retrains), or an error starting it. */

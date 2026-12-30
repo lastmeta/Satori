@@ -4,6 +4,7 @@
 // destinations, and In shows the inputs of the output chosen (the only one, today).
 import { fmtNum, fmtWhen, shortHash } from './format.js';
 import { recordChart } from './record.js';
+import { typicalMiss } from '../neuron/outcomes.js';
 import { fmtAgo } from '../neuron/health.js';
 import { spanText, markWords, kindLabelOf, descriptionOf, DESTS } from '../neuron/models.js';
 import { classify } from '../neuron/quality.js';
@@ -160,7 +161,10 @@ export function outcomesView(o) {
   const n = o.outcomes.length;
   const c = recordChart(o.outcomes ?? []);
   if (!c) return { n, note: `It shows once two of its forecasts have come due (${n} so far): each is for ${spanText(o.forecast.horizon)} after it was made.` };
-  return { ...c, caption: `the last ${c.n} outcomes, from ${c.bottom} to ${c.top}; each forecast made ${spanText(o.forecast.horizon)} before` };
+  const miss = typicalMiss(o.outcomes);
+  const when = `${fmtWhen(o.outcomes[0].ts)} to ${fmtWhen(o.outcomes.at(-1).ts)}`;
+  return { ...c, caption: `the last ${c.n} outcomes (${when}), from ${c.bottom} to ${c.top}; each forecast made ${spanText(o.forecast.horizon)} before`,
+    miss: miss && `Typically off by ${numText(miss.off)}; guessing no change, by ${numText(miss.still)}.` };
 }
 
 /** The Model, in plain lines (how it works first); the jargon (λ, mutations, coefficients, the weight, the errors) in details. */

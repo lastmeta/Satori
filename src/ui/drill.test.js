@@ -4,6 +4,7 @@ import { describe, expect, test } from 'vitest';
 import { drillView, rowView, outcomesView, statusView, chartOf, pctText, qualityText, destinationView, numText, retrainView, ratioWords } from './drill.js';
 import { summaryOf, qualityOf, baseModels } from '../neuron/models.js';
 import { rememberOrientation } from '../chain/streamOrientation.js';
+import { fmtWhen } from './format.js';
 
 const H = 3600;
 const q = (score, persist = 0.01, kind = 'bvar') => qualityOf({ kind, score, persist });
@@ -278,13 +279,15 @@ describe('Retrain in the drill-in\'s header (docs/design/models.md#retrain)', ()
 });
 
 describe('How it did: the forecasts beside what came (the Prediction Streams chart)', () => {
-  test('two lines on one scale, its caption; below two outcomes, when it will show', () => {
-    const o = { forecast: { horizon: 86_400 }, outcomes: [{ ts: 1, predicted: 10, actual: 11 }, { ts: 2, predicted: 12, actual: 14 }] };
+  test('two lines on one scale, its caption with when and the typical miss; below two outcomes, when it will show', () => {
+    const o = { forecast: { horizon: 86_400 }, outcomes: [{ ts: AT, predicted: 10, actual: 11, was: 9 }, { ts: AT + 2 * H, predicted: 12, actual: 14, was: 10 }] };
     const v = outcomesView(o);
     expect(v).toMatchObject({ n: 2, top: '14', bottom: '10' });
     expect(v.actual).toMatch(/^M/);
     expect(v.predicted).toMatch(/^M/);
-    expect(v.caption).toBe('the last 2 outcomes, from 10 to 14; each forecast made 24 h before');
+    expect(v.caption).toBe(`the last 2 outcomes (${fmtWhen(AT)} to ${fmtWhen(AT + 2 * H)}), from 10 to 14; each forecast made 24 h before`);
+    expect(v.miss).toBe('Typically off by 1.5; guessing no change, by 3.');
+    expect(outcomesView({ ...o, outcomes: o.outcomes.map(({ was, ...p }) => p) }).miss).toBeNull();
     expect(outcomesView({ ...o, outcomes: o.outcomes.slice(1) })).toEqual({ n: 1,
       note: 'It shows once two of its forecasts have come due (1 so far): each is for 24 h after it was made.' });
     expect(outcomesView({ forecast: { horizon: 86_400 }, outcomes: [] }).n).toBe(0);

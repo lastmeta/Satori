@@ -67,7 +67,7 @@ function networkDay(n) {
   const scored = m.better + m.tie + m.worse;
   const when = clock(n.first) === clock(n.last) ? `at ${clock(n.first)}` : `${clock(n.first)} to ${clock(n.last)}`;
   const parts = [`Sent ${plural(n.sent, 'prediction')}, ${when}.`];
-  if (scored) parts.push(`Against no change: ${m.better} better, ${m.tie} the same, ${m.worse} worse.`);
+  if (scored) parts.push(`In tests on past data, against no change: ${m.better} better, ${m.tie} the same, ${m.worse} worse.`);
   return parts.join(' ');
 }
 const RESULT = { right: 'right', wrong: 'wrong' };
