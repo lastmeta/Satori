@@ -383,8 +383,8 @@ test('countsFresh: the card\'s counts are those of the search in the box, not th
   expect(countsFresh({ query: 'temperature' }, '')).toBe(false);
 });
 
-test('what an invite link earns: one sentence, said by Share and by the Referral card', () => {
-  expect(INVITE_EARNS).toBe('Whoever opens it and stakes with their own app becomes your referral: you earn 5% of what the Satori contract pays them, and it costs them nothing.');
+test('what an invite link earns and shows, said by Share and by the Referral card', () => {
+  expect(INVITE_EARNS).toBe('Whoever opens it and stakes with their own app becomes your referral: you earn 5% of what the Satori contract pays them, and it costs them nothing. The link shows your wallet’s address, so anyone who gets it can see what that wallet holds.');
 });
 
 test('invitedNote: who invited, the address short, and what it costs', () => {

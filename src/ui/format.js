@@ -292,8 +292,8 @@ export function delegationText(v) {
 /** The referral cut: `REFERRAL_BPS = 500` in SatoriRewards.sol (internal, so it cannot be read). */
 export const REFERRAL_PCT = 5;
 
-/** What an invite link earns whoever shares it: said after Share copies it, and on the Referral card. */
-export const INVITE_EARNS = `Whoever opens it and stakes with their own app becomes your referral: you earn ${REFERRAL_PCT}% of what the Satori contract pays them, and it costs them nothing.`;
+/** What an invite link earns whoever shares it, and what it shows them: said after Share copies it, and on the Referral card. */
+export const INVITE_EARNS = `Whoever opens it and stakes with their own app becomes your referral: you earn ${REFERRAL_PCT}% of what the Satori contract pays them, and it costs them nothing. The link shows your wallet’s address, so anyone who gets it can see what that wallet holds.`;
 
 /** Who invited this wallet: registered on the contract, held until Stake, or no one. */
 export function referralText(b) {

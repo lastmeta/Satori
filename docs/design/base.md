@@ -204,7 +204,8 @@ registers it, as part of Stake.
   sheet, or copies it where there is none (a computer without one): the button
   then reads "Invite link copied", in three small lines in its own 44 px so the
   header never moves, and for 6 s a line under the header says what the link
-  earns (`share-said`; the Referral card's own sentence, `INVITE_EARNS`). The
+  earns and that it shows the wallet's address (`share-said`; the Referral
+  card's own words, `INVITE_EARNS`). The
   Game's screen shrinks by the line's height, so its buttons stay in reach.
 - **Said before it happens.** While one is held, the Wallet tab's Staking card
   says what Stake does with it (`base-referral-note`), and the Satori Contract
