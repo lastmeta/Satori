@@ -273,7 +273,8 @@ test('idle: was asleep two days, catches up, and shows it until the next normal 
   await expect(page.locator('[data-test=health-title]')).toHaveText(/^Predict(ed|ing)$/); // caught up
   await expect(page.locator('[data-test=chip][data-channel=network]')).toHaveAttribute('data-state', 'ok');
   h = await health(page);
-  expect(h.feed).toContainEqual(expect.objectContaining({ level: 'ok', text: 'Caught up: sent 8 predictions' }));
+  expect(h.feed).toContainEqual(expect.objectContaining({ level: 'ok', text: 'Caught up after being closed: sent 8 predictions' }));
+  expect(h.feed.map((f) => f.text)).not.toContain('Satori was closed'); // the catch-up's row says it
   expect(h.days.at(-1).code).toBe('full');
   await shots(page, 'idle');
 

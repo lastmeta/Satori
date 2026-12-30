@@ -6,7 +6,7 @@
 // say it changed): ArrowJS 1.0.6 makes nested objects reactive in place, and shared ones break its expressions.
 import { html } from '@arrow-js/core';
 import { state } from './state.js';
-import { summaryOf, engineStatus, sortModels, filterModels } from '../neuron/models.js';
+import { summaryOf, engineStatus, sortModels, filterModels, findModels } from '../neuron/models.js';
 import { rowView, statusView, drillView, chartOf, numText, retrainView } from './drill.js';
 import { fmtWhen } from './format.js';
 import { menuKey } from './prefs.js';
@@ -36,7 +36,7 @@ function row(a, v) {
 /** The list's view, read again when the models, the sort or the filter change. */
 const listed = () => {
   void state.modelsRev;
-  return sortModels(filterModels(box.list, state.modelTo), state.modelSort).map(rowView);
+  return sortModels(findModels(filterModels(box.list, state.modelTo), state.modelQuery), state.modelSort).map(rowView);
 };
 const summary = () => {
   void state.modelsRev;
@@ -115,6 +115,9 @@ function sortMenu(a) {
 
 function controls(a) {
   return html`
+  <div class="search mfind" hidden="${() => { void state.modelsRev; return !box.list.length; }}">
+    <input type="search" data-test="models-find" aria-label="Find a model" placeholder="Find a model: bitcoin, weather, …" autocomplete="off" @input="${(e) => { state.modelQuery = e.target.value; }}">
+  </div>
   <div class="mcontrols">
     <div class="segmented" role="group" aria-label="Show the models whose predictions go to">${FILTERS.map(([k, word]) => html`<button class="small-btn" data-test="${`models-filter-${k}`}" aria-pressed="${() => String(state.modelTo.includes(k))}" @click="${() => a.setModelView({ to: k })}">${word}</button>`)}</div>
     ${sortMenu(a)}
@@ -126,7 +129,7 @@ function list(a) {
   <section class="tile mlist" data-test="models">
     <div class="mrow head" aria-hidden="true"><span>Quality in tests</span><span>Predicts</span><span>Model</span><span>Inputs</span><span class="r">Now · forecast</span><span class="r">Goes to</span></div>
     <div>${() => listed().map((v) => row(a, v).key(`${v.id}|${v.markText}|${v.kind}|${v.chips}|${v.latest}|${v.forecast}|${v.dests}`))}</div>
-    <p class="muted small" data-test="models-empty" hidden="${() => listed().length > 0}">${() => (box.list.length ? 'No model sends its predictions there yet.' : 'No models yet: the first poll builds one for each stream the Satori Service serves.')}</p>
+    <p class="muted small" data-test="models-empty" hidden="${() => listed().length > 0}">${() => (!box.list.length ? 'No models yet: the first poll builds one for each stream the Satori Service serves.' : state.modelQuery.trim() ? `No model in this list is named like “${state.modelQuery.trim()}”.` : 'No model sends its predictions there yet.')}</p>
   </section>`;
 }
 

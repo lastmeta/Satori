@@ -63,7 +63,7 @@ describe('ok: predicting', () => {
     // caught up after being asleep, with nothing to send
     const slept = [open(NOW - 3 * D, NOW - 3 * D + 2 * H), good(NOW - 3 * D + H), open(NOW - 10 * M, NOW, { gap: 3 * D, missed: true })];
     const caught = health({ rows: [...slept, good(NOW - 5 * M, 0, { caughtUp: 3 * D })] });
-    expect(caught.feed[0].text).toBe('Caught up: up to date');
+    expect(caught.feed[0].text).toBe('Caught up after being closed: up to date');
     expect(caught.channels.network.text).toBe('Up to date');
     for (const x of [h, polling, caught]) expect(JSON.stringify(x)).not.toMatch(/\b0 (sent|predictions)|sent 0|nothing new/);
   });
@@ -744,13 +744,15 @@ test('the feed: newest first, 20 rows; sessions shown only when they missed work
     ['ok', 'Staked with this app'],
     ['ok', 'Published 3 forecasts to the Satori Network'],
     ['warn', 'Satori contract batch skipped: gas above the ceiling (×3)'],
-    ['ok', 'Caught up: sent 83 predictions'],
+    ['ok', 'Caught up after being closed: sent 83 predictions'],
     ['ok', 'History loaded for 83 streams'],
-    ['idle', 'Satori was closed'],
     ['ok', 'Satori contract batch for round 20739: 2 games'],
     ['ok', 'Sent 83 predictions to the Satori Service'],
   ]);
   expect(feed[0]).toEqual({ at: NOW - 10 * M, level: 'bad', text: 'A relay forecast failed: IO Error' });
+  // not caught up yet, or caught up by no cycle since: the session says it was closed
+  expect(health({ rows: rows.slice(0, 5) }).feed.map((f) => f.text)).toEqual(['History loaded for 83 streams', 'Satori was closed',
+    'Satori contract batch for round 20739: 2 games', 'Sent 83 predictions to the Satori Service']);
   const busy = Array.from({ length: 30 }, (_, i) => good(NOW - (30 - i) * H));
   expect(health({ rows: busy }).feed).toHaveLength(20);
 });

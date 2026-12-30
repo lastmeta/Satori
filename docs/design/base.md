@@ -822,6 +822,9 @@ people can vote for a game without leaving this app, as the dapp's Vote panel do
   Claimable ([rewards, from the Satori Service, airdrop](#claims)), with Claim
   when above 0; then **Details** (`base-details`, closed until tapped), holding
   only the chain, the round and the RPC in plain words (the URLs on hover).
+  Under the Claimable card, a link to BaseScan's list of the wallet's SATORI
+  transfers (`base().transfers`, null on a local fork): what it has been paid
+  over time, the rewards among them.
 - **Satori Contract** has the alias's gas in daily batches (`base-alias`, red
   once staked and under 7), the last batch (`base-last-batch`: round, time,
   each game's direction, what was left out, the tx), the last check and the

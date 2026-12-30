@@ -511,6 +511,8 @@ export function createBase({ db, alias, walletAddress, wallet, central, defaultR
       rpc: made?.rpc ?? [], config: made ? (made.fromCentral ? 'central' : 'bundled') : null,
       localFork: !!made?.local, // a path on this site: the dev server's /rpc, a local fork
       explorer: made && !made.local ? made.config.explorerUrl : null, // links tx hashes (not for a local fork)
+      // the explorer's list of the wallet's SATORI transfers: every reward paid to it is among them
+      transfers: made && !made.local && walletAddress ? `${made.config.explorerUrl}/token/${made.config.token}?a=${walletAddress}` : null,
       error: statusError, errors: s?.errors ?? [],
       round: s?.round ?? null, chainTime: s?.chainTime ?? null,
       alias: {

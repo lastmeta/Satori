@@ -1188,6 +1188,7 @@ the page's JS context:
   alias: { address, eth, power, predictionPower, own, fee, allowedStaker, batchesLeft, lowEth, noGas, preload },
   wallet: { address, eth, satori, stakedWith, referral, staked: 'alias' | 'none' | 'other', inSync, shortfall,
   lowEth }, claimable: { rewards, drop, airdrop, total },
+  transfers (BaseScan's list of the wallet's SATORI transfers, the rewards paid to it among them; null on a fork),
   pendingReferrer, inviteLink,
   lastBatch: { round, at, hash, games: [{ streamId, gameId, named, direction, rule, model, latest, forecast, horizon, step, score?, persist? }],
   dropped: [{ …, error }] } | null, pendingBatch, lastCheck, nextCheck, checking }`

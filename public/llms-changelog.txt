@@ -4,6 +4,15 @@ The history of what changed for agents and for people driving the page,
 newest first. The current reference is /llms.txt; read that first. An entry's
 "below" or "above" meant /llms.txt as it was then.
 
+## Changed 2026-12-30 (a long user's Models, days and log)
+
+- Models has a **Find a model** box (`models-find`): display only, `models()` lists them all.
+- A day opened on Home counts every prediction sent: "24 h later, against no change: 15 better, 44 the same, 29 worse,
+  100 not scored yet." (before: "In tests on past data", which these are not).
+- `health().feed`: the catch-up cycle's row reads "Caught up after being closed: sent 88 predictions" (or "… up to
+  date"), and the "Satori was closed" row before it is gone; it is there only until the app has caught up.
+- `base().transfers`: the wallet's SATORI transfers on BaseScan, linked under Wallet's Claimable.
+
 ## Changed 2026-12-29 (a first day's lines say what went out)
 
 - `days-summary` counts the days predicted, part of a day too: "1 day predicted", "12 of 14 days predicted" (before:

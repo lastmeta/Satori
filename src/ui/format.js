@@ -445,3 +445,14 @@ export const timeOfDay = (minute) => new Date(2000, 0, 1, Math.floor(minute / 60
 
 /** Whether the Network Streams card's counts (`{ query, … }`) are of the search now in the box: until the next read lands they are the last one's. */
 export const countsFresh = (k, query) => !!k && String(k.query ?? '').trim() === String(query ?? '').trim();
+
+/**
+ * How a day's predictions turned out against no change 24 h later (src/neuron/day.js): every one sent is in one of the
+ * counts, so they add up to it; '' until one is scored.
+ */
+export function scoredText({ better, tie, worse, waiting, none }) {
+  if (!(better + tie + worse)) return '';
+  const counts = [`${better} better`, `${tie} the same`, `${worse} worse`,
+    waiting ? `${waiting} not scored yet` : '', none ? `${none} with no value to score against` : ''];
+  return `24 h later, against no change: ${counts.filter(Boolean).join(', ')}.`;
+}

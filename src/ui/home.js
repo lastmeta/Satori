@@ -5,7 +5,7 @@
 import { html } from '@arrow-js/core';
 import { state } from './state.js';
 import { mark, preloadNow, sparkPath, unlockPrompt } from './parts.js';
-import { fmtNum, figure, modelText, amountText, daysText, claimParts, claimableText, openingText } from './format.js';
+import { fmtNum, figure, modelText, amountText, daysText, claimParts, claimableText, openingText, scoredText } from './format.js';
 import { fmtAgo } from '../neuron/health.js';
 import { chipCard } from './contract.js';
 import { howCard } from './how.js';
@@ -64,10 +64,10 @@ const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 function networkDay(n) {
   if (!n.sent) return 'No predictions sent.';
   const m = n.marks;
-  const scored = m.better + m.tie + m.worse;
   const when = clock(n.first) === clock(n.last) ? `at ${clock(n.first)}` : `${clock(n.first)} to ${clock(n.last)}`;
   const parts = [`Sent ${plural(n.sent, 'prediction')}, ${when}.`];
-  if (scored) parts.push(`In tests on past data, against no change: ${m.better} better, ${m.tie} the same, ${m.worse} worse.`);
+  const scored = scoredText(m);
+  if (scored) parts.push(scored);
   return parts.join(' ');
 }
 const RESULT = { right: 'right', wrong: 'wrong' };

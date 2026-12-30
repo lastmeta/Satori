@@ -484,7 +484,9 @@ A tap turns one off or on again (`aria-pressed`, the selected style), and
 the list shows the models whose predictions go to any one that is on; the
 last one on stays on (a tap on it does nothing), so the filters never empty
 the list. The choice is not kept: each visit to the tab (from another tab,
-or a reload) starts with all three on; back from a drill-in keeps it. On the right a
+or a reload) starts with all three on; back from a drill-in keeps it. Above the
+filters, **Find a model** (a search box, once there is a model) narrows the list
+to the names that hold what is typed, a published name too, any case. On the right a
 borderless **Sort** with a sort icon (three stacked lines) that shows its
 choice subtly ("Sort: Quality"). Tapping it opens a small menu, **Quality**
 and **Name**, with a check on the current choice (quality: the lowest ratio

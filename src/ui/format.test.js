@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import {
   fmtNum, fmtWhen, pickIndexes, registrationText, networkLine, mismatchText, pollText, submitText, modelTitle,
-  fmtCadence, shortKey, catalogTitle, relayText, relaysText, BLOCKED_NOTE, obsText, catalogMatch, predText,
+  fmtCadence, shortKey, catalogTitle, scoredText, relayText, relaysText, BLOCKED_NOTE, obsText, catalogMatch, predText,
   shortHash, amountText, delegationText, claimableText, gasText, batchText, checkText, claimLine, rpcText, rpcTitle, stepText, referralText, referralNote,
   storageText, playNote, modelText, historyText, daysText, lockInText, ethFeeText, engineText, openingText,
   saleText, forSaleText, countsFresh, boughtText, graceText, buyerText, valueText, unitText, shareText, votesText, INVITE_EARNS, invitedNote,
@@ -389,4 +389,12 @@ test('what an invite link earns and shows, said by Share and by the Referral car
 
 test('invitedNote: who invited, the address short, and what it costs', () => {
   expect(invitedNote(`0x${'ab'.repeat(20)}`)).toBe('You were invited by 0xabab…abab. When the Satori contract pays you, they earn a 5% bonus, and it costs you nothing.');
+});
+
+test("scoredText: a day's counts add up to what was sent; nothing until one is scored", () => {
+  expect(scoredText({ better: 15, tie: 44, worse: 29, waiting: 100, none: 0 }))
+    .toBe('24 h later, against no change: 15 better, 44 the same, 29 worse, 100 not scored yet.');
+  expect(scoredText({ better: 1, tie: 0, worse: 0, waiting: 0, none: 2 }))
+    .toBe('24 h later, against no change: 1 better, 0 the same, 0 worse, 2 with no value to score against.');
+  expect(scoredText({ better: 0, tie: 0, worse: 0, waiting: 8, none: 0 })).toBe('');
 });

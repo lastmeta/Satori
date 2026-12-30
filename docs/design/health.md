@@ -663,7 +663,8 @@ day fades out first, then the card shrinks (`src/neuron/day.js`, read by
   (the first to the last). Each is marked [against no change](models.md#quality-against-no-change):
   its 24 h forecast and no change (the stream's last value when it was
   made) against the stream's first value 24 h on, up to a day late. Better,
-  the same (within 5 %), worse; until then, "scored 24 h after".
+  the same (within 5 %), worse. The day says those counts once one is
+  scored, with how many are not scored yet, so they add up to what was sent.
 - **Satori contract:** each batch sent (its time, its games) and each call
   as the engine scores it: a stream updated at most daily, its first two
   values after the call's hour; else the value at that hour against the
@@ -699,14 +700,16 @@ rows for 90 days.
 
 The log, newest first, 20 rows: `{ at, level, text }`. "Sent 83 predictions
 to the Satori Service", "Checked the Satori Service: up to date" (nothing
-to send), "Caught up: sent 83 predictions" ("Caught up: up to date"), "The
+to send), "Caught up after being closed: sent 83 predictions" ("… up to date"), "The
 Satori Service refused the batch: Satori Service 401: Invalid signature",
 "Satori contract batch for round 20742: 1 game", "Satori contract batch
 skipped: gas above the ceiling (×3)", "Published 3 forecasts to the Satori
 Network", "Satori was closed", "Staked with this app",
 "Satori Service address changed to https://central.example", "The Satori
 Service's contract addresses differ from the app's (token): the app's are
-used". A session that missed nothing is not shown.
+used". A session that missed nothing is not shown, and one that missed work
+has no row of its own once the next cycle's says it caught up: "Satori was
+closed" is there only until then.
 
 ## Verify
 

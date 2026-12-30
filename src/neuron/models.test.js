@@ -2,7 +2,7 @@
 // engine's status, sort and filter, and one model's drill-in recomputed from the stored history and spec.
 import { describe, expect, test } from 'vitest';
 import {
-  qualityOf, qualityOfAll, centralModels, nostrModels, baseModels, modelsOf, summaryOf, sortModels, filterModels, toggleDest, DESTS, engineStatus,
+  qualityOf, qualityOfAll, centralModels, nostrModels, baseModels, modelsOf, summaryOf, sortModels, filterModels, findModels, toggleDest, DESTS, engineStatus,
   modelDetail, TIE,
 } from './models.js';
 import { runModels } from '../engine/evolve.js';
@@ -188,6 +188,11 @@ describe('the list: every model, named for the stream it predicts', () => {
     expect(filterModels(list, ['network', 'contract'])).toHaveLength(4);
     expect(filterModels(list, ['relays', 'contract']).map((m) => m.name)).toEqual(['Stream 2']);
     expect(filterModels(list, DESTS)).toEqual(list);
+    // Find a model: by its name, any case; a blank box shows all
+    expect(findModels(list, ' STREAM ').map((m) => m.name)).toEqual(['Stream 2']);
+    expect(findModels(list, 'ol').map((m) => m.name).sort()).toEqual(['gold']);
+    expect(findModels(list, 'nothing like it')).toEqual([]);
+    expect(findModels(list, '  ')).toEqual(list);
   });
 
   test('toggleDest: a tap turns one destination off or on again; the last one on stays on (never an empty list by filters)', () => {

@@ -509,7 +509,7 @@ function feedText(r) {
       if (d.login) return `The Satori Service refused the login: ${d.error}`;
       if (d.error) return `${d.sent > 0 ? 'The Satori Service refused the batch' : 'The poll failed'}: ${d.error}`;
       if (d.sent > 0 && !(d.accepted > 0)) return `The Satori Service took none of ${d.sent} predictions`;
-      if (d.caughtUp != null) return d.accepted > 0 ? `Caught up: sent ${d.accepted} predictions` : 'Caught up: up to date';
+      if (d.caughtUp != null) return `Caught up after being closed: ${d.accepted > 0 ? `sent ${d.accepted} predictions` : 'up to date'}`;
       return d.accepted > 0 ? `Sent ${d.accepted} predictions to the Satori Service` : 'Checked the Satori Service: up to date';
     case 'history': return d.error ? `History not loaded: ${d.error}` : `History loaded for ${d.streams} streams`;
     case 'base':
@@ -530,12 +530,18 @@ function feedText(r) {
   }
 }
 
-/** The log, newest first (by when each happened: a cycle is logged when it ends, at its start), `n` rows. */
+/**
+ * The log, newest first (by when each happened: a cycle is logged when it ends, at its start), `n` rows. A catch-up
+ * cycle's row says the app was closed, so the sessions that missed work before it have none of their own.
+ */
 export function feedOf(rows, n = FEED) {
   const out = [];
   const sorted = rows.map((r, i) => [r, i]).sort(([a, i], [b, j]) => b.at - a.at || j - i).map(([r]) => r);
+  let caughtUp = false; // the next cycle after this row was a catch-up
   for (const r of sorted) {
     if (out.length >= n) break;
+    if (r.kind === 'central') caughtUp = r.data?.caughtUp != null;
+    else if (r.kind === 'open' && caughtUp) continue;
     const text = feedText(r);
     if (text) out.push({ at: r.at, level: r.level, text });
   }

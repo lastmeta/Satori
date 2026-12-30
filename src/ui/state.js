@@ -81,6 +81,7 @@ export const state = reactive({
   modelSort: readPref(SORT_KEY, ['quality', 'name'], 'quality'), // quality | name: this device's choice (src/ui/prefs.js)
   sortOpen: false, // the Sort menu is open
   modelTo: ['network', 'contract', 'relays'], // the filters on (where predictions go); not kept: each visit to the tab starts with all
+  modelQuery: '', // Find a model's box: the list shows those whose names hold it
   modelOpen: '', // the drill-in's model id (#models/<id>), or ''
   modelRev: 0,
   modelOutput: 0, // whose inputs In shows (a model with several outputs)
@@ -173,7 +174,7 @@ export const state = reactive({
   relaysError: '',
   // Base (docs/design/base.md): the status (window.satori.base()'s shape), what runs, the last action's result
   base: {
-    rpc: [], rpcSetting: '', maxFeeSetting: null, maxFeeGwei: null, localFork: false, explorer: null, config: null, error: '', round: null,
+    rpc: [], rpcSetting: '', maxFeeSetting: null, maxFeeGwei: null, localFork: false, explorer: null, transfers: null, config: null, error: '', round: null,
     alias: { address: '', eth: null, power: null, predictionPower: null, own: null, batchesLeft: null, lowEth: false, noGas: false, preload: null },
     wallet: { address: '', eth: null, satori: null, stakedWith: null, referral: null, staked: null, inSync: null, shortfall: null, lowEth: false },
     claimable: { rewards: null, drop: null, airdrop: null, total: null }, pendingReferrer: null, inviteLink: '', lastBatch: null, lastCheck: null, nextCheck: null, checking: false,

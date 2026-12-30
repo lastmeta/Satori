@@ -6,7 +6,8 @@
 //   modelsOf({ streams, subscriptions, lastBatch, baseFits }) → [model]    pure: from what the app already holds (each
 //     model's backtest is kept with it, by the poll, the Nostr intake, the Base batch or the training pass: train.js)
 //   summaryOf(models), engineStatus({ summary, central, work, now })      the tab's top
-//   sortModels(list, 'quality' | 'name'), filterModels(list, ['network', 'contract', 'relays']), toggleDest(selected, to)
+//   sortModels(list, 'quality' | 'name'), filterModels(list, ['network', 'contract', 'relays']), toggleDest(selected, to),
+//     findModels(list, 'bitcoin')
 //   await modelDetail({ db, id, streams, subscriptions, lastBatch, baseHistory })   one model, recomputed on demand, with
 //     `retrain`: whether Retrain is offered ({ available, why: null | 'source' | 'history', last: the last result })
 import { explainModel } from '../engine/evolve.js';
@@ -243,6 +244,12 @@ export const DESTS = ['network', 'contract', 'relays'];
 /** The models whose predictions go to any of `to` (the filters that are on). */
 export const filterModels = (list, to = DESTS) =>
   list.filter((m) => m.outputs.some((o) => o.destinations.some((d) => to.includes(d.to))));
+
+/** The models whose own name, or a published name, holds `query`, any case; all for none. */
+export function findModels(list, query = '') {
+  const q = query.trim().toLowerCase();
+  return q ? list.filter((m) => [m.name, ...m.outputs.flatMap((o) => [o.name, o.as])].some((s) => String(s ?? '').toLowerCase().includes(q))) : list;
+}
 
 /** A filter tapped: off if on, on if off, in DESTS' order; the last one on stays on, so the filters never empty the list. */
 export function toggleDest(selected, to) {
