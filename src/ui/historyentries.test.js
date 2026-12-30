@@ -66,11 +66,13 @@ const on = (url) => [url, url, false]; // that page, nothing over it
 async function load() {
   vi.resetModules();
   site = await import('./historyentries.js');
-  state = reactive({ menuOpen: false, sortOpen: false });
+  state = reactive({ menuOpen: false, sortOpen: false, screen: 'home', step: 'choose', passFrom: 'choose' });
   page = entries[at].url;
   steps = [];
   frames = [];
-  site.keepOverlayEntry(state);
+  site.keepOverlayEntry(state, () => { // actions.stepBack: none while the keys are made
+    if (!state.busy) state.step = site.stepBefore(state.step, state.passFrom);
+  });
   await land();
 }
 
@@ -216,7 +218,7 @@ describe.each([['the Menu', 'menuOpen'], ['the sort list', 'sortOpen']])('%s', (
         await open();
         site.replacePage('#other');
         page = '#other';
-        expect(history.state).toEqual({ overlay: true }); // the mark is kept
+        expect(history.state).toEqual({ overlay: 1 }); // the mark is kept
         await leave();
         expect(seen()).toEqual(on('#other'));
         await back();
@@ -254,7 +256,7 @@ describe('one opened as the other closes, in one tap', () => {
   async function oneEntry(standing) {
     expect(seen()).toEqual(['#models', '#models', true]);
     expect(state[standing]).toBe(true);
-    expect([at, entries[at].state]).toEqual([2, { overlay: true }]); // #home, #models, the one over it
+    expect([at, entries[at].state]).toEqual([2, { overlay: 1 }]); // #home, #models, the one over it
     await back();
     expect(seen()).toEqual(on('#models'));
     await back();
@@ -281,6 +283,63 @@ describe('one opened as the other closes, in one tap', () => {
     state.menuOpen = false;
     await land();
     await oneEntry('sortOpen');
+  });
+});
+
+describe('Setup: one entry over the page for each step back to its first screen', () => {
+  /** A step taken by a tap, as actions.goStep takes it. */
+  const step = async (to) => {
+    if (to === 'passphrase') state.passFrom = state.step;
+    state.step = to;
+    await land();
+  };
+  const at_ = () => [state.step, at];
+  beforeEach(async () => { state.screen = 'setup'; await land(); });
+
+  test('Back goes one step, as the screen\'s own does, and only the first screen\'s Back leaves', async () => {
+    for (const to of ['words', 'confirm', 'passphrase']) await step(to);
+    expect(at_()).toEqual(['passphrase', 3]);
+    for (const [to, n] of [['confirm', 2], ['words', 1], ['choose', 0]]) {
+      await back();
+      expect(at_()).toEqual([to, n]); // at 0 the next Back is not the page's: the site is left, or the web view takes it
+    }
+  });
+
+  test('a step back on the screen takes its entry out', async () => {
+    await step('words');
+    await step('passphrase'); // Later
+    state.step = 'words'; // its Back
+    await land();
+    expect(at_()).toEqual(['words', 1]);
+    state.step = 'choose';
+    await land();
+    expect(at_()).toEqual(['choose', 0]);
+  });
+
+  test('Setup done: no entry of a step is left', async () => {
+    await step('restore');
+    await step('passphrase');
+    state.screen = 'home';
+    await land();
+    expect(at).toBe(0);
+  });
+
+  test('Forward after a Back does not take the step again, and the next Back is the step\'s', async () => {
+    await step('words');
+    await step('passphrase');
+    await back();
+    await forward();
+    expect(at_()).toEqual(['words', 1]);
+    await back();
+    expect(at_()).toEqual(['choose', 0]);
+  });
+
+  test('while the keys are made, Back stays where it is', async () => {
+    await step('words');
+    await step('passphrase');
+    state.busy = 'setup';
+    await back();
+    expect(at_()).toEqual(['passphrase', 2]);
   });
 });
 

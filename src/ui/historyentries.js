@@ -1,19 +1,38 @@
-// The site's history entries, all written here. A page has one. What is open over the page (OVERLAYS) holds one more on
-// top of it, at the page's URL, so a Back (the browser's, or the Satori phone app's, which asks its web view to go back)
-// closes it and leaves the page. Closed any other way, that entry is taken out again, so the next Back is the page's. A
-// tap opens each, so Chrome's Back does not pass over the entry.
+// The site's history entries, all written here. A page has one. What is over the page holds one more on top of it, at the
+// page's URL: what is open over it (OVERLAYS), and each step Setup is past its first screen. So a Back (the browser's, or
+// the Satori phone app's, which asks its web view to go back) closes it, or goes one step as the screen's own Back does,
+// and leaves the page. Closed or stepped any other way, the entry is taken out again, so the next Back is the page's. A
+// tap opens or takes each, so Chrome's Back does not pass over the entry.
 import { watch } from '@arrow-js/core';
 
 /** The state's flags of what opens over the page: the phone's Menu, the Models tab's Sort list. */
 const OVERLAYS = ['menuOpen', 'sortOpen'];
-const onOverlayEntry = () => !!history.state?.overlay;
+
+/** Setup's step before this one (none for its first): where its Back goes (actions.stepBack, and the browser's). */
+export const stepBefore = (step, passFrom) => (step === 'passphrase' ? passFrom
+  : { words: 'choose', confirm: 'words', restore: 'choose', docker: 'choose', connect: 'choose' }[step]);
+
+/** The entries over the page, up to and with this one. */
+const over = () => history.state?.overlay ?? 0;
+const onOverlayEntry = () => over() > 0;
 
 let state = {}; // the app's, once keepOverlayEntry has it
+let stepBack = () => {}; // and Setup's Back
 let leaving = false; // a step back of ours is on its way
 let held = null; // a page asked for meanwhile: Chrome drops a write made before the step lands
 let renamed = null; // the URL the overlay's entry was given: the page's entry takes it when that one is left
 
 const open = () => OVERLAYS.some((k) => state[k]);
+
+/** The entries there should be over the page. */
+function wanted() {
+  let n = open() ? 1 : 0;
+  // passFrom names an earlier step, so this ends; the bound is for one that named itself
+  for (let step = state.screen === 'setup' ? state.step : null, i = 0; stepBefore(step, state.passFrom) && i < 4; i++, n++) {
+    step = stepBefore(step, state.passFrom);
+  }
+  return n;
+}
 
 /** A new page's entry. Over the overlay's it takes that one's place: one Back then returns to the page under it. */
 export function pushPage(url) {
@@ -44,19 +63,25 @@ export function closeThen(fn) {
   addEventListener('popstate', () => setTimeout(fn), { once: true });
 }
 
-/** One entry over the page while something is open over it, none otherwise. */
+/** As many entries over the page as are wanted. */
 function match() {
-  if (leaving || open() === onOverlayEntry()) return;
-  if (open()) return void history.pushState({ overlay: true }, '');
+  if (leaving) return;
+  const n = wanted();
+  while (over() < n) history.pushState({ overlay: over() + 1 }, '');
+  if (over() === n) return;
   leaving = true;
-  history.back();
+  history.go(n - over());
 }
 
-/** Keeps that so as `app`'s flags change; at once too, so a page loaded anew on the overlay's entry leaves it. */
-export function keepOverlayEntry(app) {
+/**
+ * Keeps that so as `app`'s flags and Setup's step change; at once too, so a page loaded anew on an entry over it leaves it.
+ * `back`: Setup's Back, one step.
+ */
+export function keepOverlayEntry(app, back = () => {}) {
   state = app;
+  stepBack = back;
   if (onOverlayEntry()) renamed = location.href;
-  watch(() => OVERLAYS.map((k) => state[k]), match);
+  watch(() => [...OVERLAYS.map((k) => state[k]), state.screen, state.step, state.passFrom], match);
 }
 
 /** A step in the history has landed: the popstate listener calls this before it reads the URL. */
@@ -76,6 +101,9 @@ export function stepLanded() {
     const y = scrollY;
     requestAnimationFrame(() => scrollTo(0, y));
   }
-  if (!ours) for (const k of OVERLAYS) state[k] = false; // the person's own Back or Forward
+  if (!ours) { // the person's own Back or Forward
+    for (const k of OVERLAYS) state[k] = false;
+    for (let n = wanted() - over(); n > 0; n--) stepBack(); // a Back over a Setup step
+  }
   match(); // opened again meanwhile, or Forward onto the entry of what has since closed: past it
 }

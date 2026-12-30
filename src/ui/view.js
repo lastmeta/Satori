@@ -158,14 +158,14 @@ function setup(a) {
         ${dataLost()}.</p>
       <p class="muted">New words each time you start: cross out any earlier list.</p>
       ${wordList(() => state.words)}
-      <div class="actions">
-        <button class="primary" @click="${a.toConfirm}">I wrote them down</button>
-        <button data-test="words-later" @click="${() => a.skipCheck()}">Later</button>
-        <button @click="${() => a.goStep('choose')}">Back</button>
-      </div>
       <p class="muted small" data-test="words-later-note">No pen now? The wallet is still empty, so Later is fine: the words
         stay in ${here('Settings › Backup', 'Menu › Settings › Backup, here in the Satori tab')}. Write them down before it
         holds SATORI or ETH.</p>
+      <div class="actions">
+        <button class="primary" @click="${a.toConfirm}">I wrote them down</button>
+        <button data-test="words-later" @click="${() => a.skipCheck()}">Later</button>
+        <button @click="${a.stepBack}">Back</button>
+      </div>
     </div>
 
     <form data-secret data-test="confirm-form" hidden="${showStep('confirm')}" @submit="${(e) => a.confirmWords(form(e))}">
@@ -179,7 +179,7 @@ function setup(a) {
       ${errorLine(a)}
       <div class="actions">
         <button class="primary" type="submit">Continue</button>
-        <button type="button" @click="${() => a.goStep('words')}">Show the words again</button>
+        <button type="button" @click="${a.stepBack}">Show the words again</button>
         <button type="button" data-test="skip-check" @click="${(e) => a.skipCheck(e.target.form)}">Skip for now</button>
       </div>
     </form>
@@ -192,7 +192,7 @@ function setup(a) {
       ${errorLine(a)}
       <div class="actions">
         <button class="${lead}" type="submit" disabled="${() => !!state.busy}">${() => (state.busy === 'wallets' ? 'Checking…' : 'Continue')}</button>
-        <button type="button" @click="${() => a.goStep('choose')}">Back</button>
+        <button type="button" @click="${a.stepBack}">Back</button>
       </div>
     </form>
 
@@ -211,7 +211,7 @@ function setup(a) {
       <div class="actions">${() => (state.connectFound ?? []).map((w) => html`<button class="${lead}" data-test="connect-to" data-rdns="${w.rdns}" disabled="${() => !!state.connecting}" @click="${() => a.connect(w.rdns)}">${`Connect ${w.name}`}</button>`.key(w.rdns))}</div>
       <p class="muted small" hidden="${() => !state.connecting}">${() => `Waiting for ${state.connecting}: approve the account, then one signature, which links it to this app.`}</p>
       ${errorLine(a)}
-      <div class="actions"><button type="button" @click="${() => a.goStep('choose')}">Back</button></div>
+      <div class="actions"><button type="button" @click="${a.stepBack}">Back</button></div>
     </div>
 
     <form hidden="${showStep('docker')}" @submit="${(e) => { e.preventDefault(); a.importDocker(e.target); }}">
@@ -224,7 +224,7 @@ function setup(a) {
       ${errorLine(a)}
       <div class="actions">
         <button class="${lead}" type="submit" disabled="${() => !!state.busy}">${() => (state.busy ? 'Importing…' : 'Import')}</button>
-        <button type="button" @click="${() => a.goStep('choose')}">Back</button>
+        <button type="button" @click="${a.stepBack}">Back</button>
       </div>
     </form>
 
@@ -233,13 +233,15 @@ function setup(a) {
       <p class="muted" data-test="pass-note" hidden="${() => !state.passNote}">${() => state.passNote}</p>
       <p class="muted">It encrypts the wallet ${here('in this browser', 'on this phone')}. At least ${MIN_PASSPHRASE} characters, in any
         language or script; a longer phrase is stronger.</p>
-      <p data-test="no-reset">Nobody can reset it for you: forget it, and the wallet's words or private key are the way back. ${here('Settings › Backup', 'Menu › Settings › Backup, here in the Satori tab,')} shows them.</p>
+      <p data-test="no-reset">${() => (state.wordsSkipped
+        ? 'Nobody can reset it for you, and your words are not backed up yet: until you have them written down, this passphrase is your only way in.'
+        : "Nobody can reset it for you: forget it, and the wallet's words or private key are the way back.")} ${here('Settings › Backup', 'Menu › Settings › Backup, here in the Satori tab,')} shows them.</p>
       <label>Passphrase <input name="pass1" type="password" autocomplete="new-password" required></label>
       <label>Repeat passphrase <input name="pass2" type="password" autocomplete="new-password" required></label>
       ${errorLine(a)}
       <div class="actions">
         <button class="primary" type="submit" disabled="${() => !!state.busy}" hidden="${() => !!state.already}">${() => (state.busy ? 'Encrypting…' : state.passFrom === 'restore' || state.passFrom === 'docker' ? 'Import' : 'Create')}</button>
-        <button type="button" data-test="pass-back" disabled="${() => !!state.busy}" @click="${() => a.goStep(state.passFrom)}">Back</button>
+        <button type="button" data-test="pass-back" disabled="${() => !!state.busy}" @click="${a.stepBack}">Back</button>
       </div>
     </form>
     <p class="small setup-wait" role="status" data-test="setup-wait" hidden="${() => !state.setupWaiting}"><progress max="${() => (state.engine?.step === 'download' && state.engine.total) || false}" value="${() => (state.engine?.step === 'download' && state.engine.total ? state.engine.loaded : false)}"></progress><span>${() => `Finishing setup… ${state.engine?.step === 'ready' ? 'saving your keys…' : engineText(state.engine) || 'downloading the engine…'}`}</span></p>
@@ -350,7 +352,7 @@ export function render(root, a) {
     </div>
   </main>
   <nav class="tabbar" aria-label="Sections" hidden="${running}">${BAR.map((t) => barLink(a, t))}${tabMenu(a)}${appBar() ? appButton() : ''}</nav>`(root);
-  keepOverlayEntry(state); // Back closes the menu, or the sort list
+  keepOverlayEntry(state, a.stepBack); // Back closes the menu, or the sort list, or goes one Setup step
   // the menu closes on a tap outside it, or Escape
   addEventListener('click', (e) => { if (state.menuOpen && !e.target.closest?.('.tabmenu')) state.menuOpen = false; });
   addEventListener('keydown', (e) => { if (e.key === 'Escape') state.menuOpen = false; });

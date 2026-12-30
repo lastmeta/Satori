@@ -81,10 +81,24 @@ for (const [way, presses] of [['word check skipped', ['I wrote them down', 'Skip
   await page.getByRole('button', { name: 'Create a wallet' }).click();
   const words = await visible(page.locator('ol.words li')).allTextContents();
   for (const name of presses) await page.getByRole('button', { name, exact: true }).click();
+  // nothing written yet, or not checked: the passphrase screen says the passphrase is the only way in
+  await expect(page.locator('[data-test=no-reset]')).toContainText('your words are not backed up yet');
+  // the browser's Back (a phone's gesture) goes one step, as the screen's own, and the words are the same
+  await page.goBack();
+  if (presses.length > 1) await page.getByRole('button', { name: 'Show the words again' }).click(); // back on the check
+  await expect(visible(page.locator('ol.words li'))).toHaveText(words);
+  await page.goBack();
+  await expect(page.getByRole('button', { name: 'Create a wallet' })).toBeVisible();
+  expect(await page.evaluate(() => navigation.canGoBack)).toBe(false); // on the first screen Back is the browser's
+  await page.getByRole('button', { name: 'Create a wallet' }).click();
+  const again = await visible(page.locator('ol.words li')).allTextContents();
+  words.splice(0, words.length, ...again);
+  for (const name of presses) await page.getByRole('button', { name, exact: true }).click();
   await visible(page.getByLabel('Passphrase', { exact: true })).fill(PASS);
   await page.getByLabel('Repeat passphrase').fill(PASS);
   await page.getByRole('button', { name: 'Create', exact: true }).click();
   await expect.poll(() => screen(page), { timeout: LOAD_TIMEOUT }).toBe('home');
+  await expect.poll(() => page.evaluate(() => navigation.canGoBack)).toBe(false); // no step of Setup is left behind Home
   const action = page.locator('[data-test=action]');
   await expect(action).toHaveAttribute('data-action', 'backup');
   await expect(action).toContainText('Your wallet’s 24 words are not backed up yet.');

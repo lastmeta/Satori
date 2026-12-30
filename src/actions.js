@@ -3,7 +3,7 @@
 //   const actions = createActions({ exclusive, go, …, get db() { return db; }, … })
 import { state } from './ui/view.js';
 import { here } from './ui/phone.js';
-import { replacePage } from './ui/historyentries.js';
+import { replacePage, stepBefore } from './ui/historyentries.js';
 import {
   cleanKeyText, generateSecret, keyFromText, readerError, publicKey, evmAddress, wordsOf, newKeys, readDockerFiles, passphraseOk, MIN_PASSPHRASE,
   IMPORT_MAX,
@@ -41,11 +41,10 @@ export function createActions(app) {
   } = app;
 
   let scanRun = 0; // the Scan running; Cancel, or a new Scan, ends the one before
-  let checkSkipped = false; // Create's words left for Later, or their check skipped: no backup confirmed, Home asks (docs/design/health.md)
   function wipePending() {
     app.pending?.wallet?.fill(0);
     app.pending = null;
-    checkSkipped = false;
+    state.wordsSkipped = false;
     state.words = [];
     state.passNote = '';
     document.querySelector('[data-test=confirm-form]')?.reset(); // the three words typed: kept till here, so Back still shows them
@@ -106,6 +105,11 @@ export function createActions(app) {
 
   const actions = {
     goStep,
+    /** Setup's Back, the screen's and the browser's: one step toward its first screen; none while the keys are made. */
+    stepBack() {
+      const to = stepBefore(state.step, state.passFrom);
+      if (to && !(state.step === 'passphrase' && state.busy)) goStep(to);
+    },
     setTheme(t) { state.theme = setTheme(t); },
     newWords() {
       wipePending();
@@ -120,13 +124,13 @@ export function createActions(app) {
     confirmWords(f) {
       const ok = state.confirmAt.every((i) => (f[`w${i}`] ?? '').trim().toLowerCase() === state.words[i]);
       if (!ok) return void (state.error = 'Those words do not match. Check your list.');
-      checkSkipped = false;
+      state.wordsSkipped = false;
       goStep('passphrase');
     },
     /** Create's words, left for Later, or their check skipped (el: its form): the wallet is made all the same, and Home's Back up card stays until its words are backed up. */
     skipCheck(el) {
       el?.reset();
-      checkSkipped = true;
+      state.wordsSkipped = true;
       goStep('passphrase');
     },
     /** Import's field, as typed or pasted: only what words or a key can hold. */
@@ -158,7 +162,7 @@ export function createActions(app) {
     }),
     createKeys: setupShown(async (f, el) => {
       if (f.pass1 !== f.pass2) throw new Error('The passphrases differ.');
-      const skipped = checkSkipped;
+      const skipped = state.wordsSkipped;
       const imported = !!app.pending?.imported;
       await setup(async () => {
         const out = await newKeys(app.pending, f.pass1);

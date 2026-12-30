@@ -23,6 +23,7 @@ export const state = reactive({
   confirmAt: [],
   passNote: '', // the passphrase step's note (an import whose password can't be reused)
   passFrom: 'choose', // the step the passphrase step was reached from: its Back
+  wordsSkipped: false, // Create's words left for Later, or their check skipped: no backup confirmed, Home asks (docs/design/health.md)
   already: 0, // Setup refused a wallet already in the app: its id, for the button that opens it, else 0
   alreadyConnected: false, // that one is a connected wallet: the button only switches to it
   // the keys

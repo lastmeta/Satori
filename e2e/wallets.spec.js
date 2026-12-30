@@ -521,7 +521,7 @@ test('every prompt that answers Wrong passphrase goes on with the way back; Sett
   await page.locator('[data-test=alias-offchain-key]').fill('no key');
   await page.locator('[data-test=alias-offchain-pass]').fill(PASS);
   await page.locator('[data-test=alias-offchain-use]').click();
-  await expect(page.locator('[data-test=alias-offchain-error]')).toContainText('Not 24 backup words', ACTION);
+  await expect(page.locator('[data-test=alias-offchain-error]')).toContainText('That is 2 words', ACTION);
   await expect(page.locator('[data-test=alias-offchain] [data-test=forgot]')).toBeHidden();
 
   // the Wallet tab offers it with nothing typed; the form has a word for someone with neither words nor key
