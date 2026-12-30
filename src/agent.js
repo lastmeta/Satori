@@ -128,7 +128,7 @@ export function createAgent(app) {
      * SATORI held on Evrmore under this wallet's keys (docs/design/wallets.md#satori-held-on-evrmore), asked now →
      * { loaded, recorded, failed, none }, or null for a connected wallet. loaded: the keys the Base airdrop holds SATORI
      * for, to claim; recorded: those kept for the year-end load; each { n, kind, index, evrmore, address, inUse, satori }
-     * (n: useSubWallet's row). failed: the check did not finish; none: an imported wallet with neither, till Dec 31.
+     * (n: useSubWallet's row). failed: the check did not finish; none: neither, said till Dec 31 ends, then for an imported wallet.
      */
     async evrmore() {
       ready();

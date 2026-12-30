@@ -23,6 +23,7 @@ import { here, dataLost } from './phone.js';
 import { serviceTab, contractTab } from './pages.js';
 import { EXPLAIN_URL } from './how.js';
 import { SERVICE_STAKE } from '../central/index.js';
+import { evrmoreSay } from '../neuron/evrmore.js';
 import { watchSecrets } from './secretshown.js';
 import { appBar, toWallet, watchBar } from './appbar.js';
 import { closeThen, keepOverlayEntry } from './historyentries.js';
@@ -108,10 +109,9 @@ const tabMenu = (a) => html`<div class="tabmenu">
 const appButton = () => html`<button class="bar-btn" type="button" data-test="tab-app-wallet" @click="${toWallet}">${ICON.wallet()}<span>Wallet</span></button>`;
 
 /**
- * Setup's line for an Evrmore holder, till Dec 31 has ended everywhere (12:00 UTC on 01-01-2027): the last day a key gets in
- * for the airdrop's year-end load (Discord #announcements, 2026-11-02). Its link: the team's video guide (Discord #tutorials).
+ * The link of Setup's line for an Evrmore holder (evrmoreSay): the team's video guide (Discord #tutorials). Dec 31 was
+ * the last day a key gets in for the airdrop's year-end load (Discord #announcements, 2026-11-02).
  */
-const EVRMORE_LAST = Date.UTC(2027, 0, 1, 12);
 const EVRMORE_HOW = 'https://youtu.be/-q1Mh7W6AZY';
 
 const keptKeys = () => `The keys ${here('this browser', 'this app')} could not open are kept.`;
@@ -127,9 +127,13 @@ function setup(a) {
         ${here('your own wallet app (MetaMask or another)', "this phone's wallet")}, connected. The app signs its own
         work with a key it keeps for itself, so it runs on its own.</p>
       <p class="muted" data-test="runs-while-open">${runsText}</p>
-      ${Date.now() < EVRMORE_LAST ? html`<p data-test="evrmore-note">Held SATORI on Evrmore? Import that wallet by Dec 31,
+      ${evrmoreSay() === 'open' ? html`<p data-test="evrmore-note">Held SATORI on Evrmore? Import that wallet by Dec 31,
         your time, to claim it on Base. After Dec 31, SATORI on a wallet not imported can never be claimed on Base. Once your
         wallet is imported, there is no deadline to claim. That is what the video means by “no deadline”.
+        <a href="${EVRMORE_HOW}" target="_blank" rel="noopener">Watch how</a></p>` : ''}
+      ${evrmoreSay() === 'closed' ? html`<p data-test="evrmore-note">Held SATORI on Evrmore? Dec 31 was the last day to
+        get a key in. Import that wallet anyway: if its key was known by then (imported, connected, or seen in a send on
+        Evrmore), its SATORI can be claimed, with no deadline. If it was not, there is nothing to claim.
         <a href="${EVRMORE_HOW}" target="_blank" rel="noopener">Watch how</a></p>` : ''}
       ${askLine()}
       <div class="actions">

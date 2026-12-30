@@ -620,16 +620,21 @@ test("this browser's own key gone: the card's Unlock makes the alias and the Nos
   expect(JSON.parse(rows[0].value).sealed).not.toEqual(sealed.sealed);
 });
 
-test("setup: an Evrmore holder's line, its link the video guide, till Dec 31 has ended everywhere (01-01-2027 12:00 UTC); none after", async ({ context, page }) => {
+test("setup: an Evrmore holder's line, its link the video guide: till their own Dec 31 ends, then that it closed, none from February", async ({ context, page }) => {
   await stubCentral(context);
-  await page.clock.setFixedTime(new Date('2027-01-01T11:59:59Z'));
+  await page.clock.setFixedTime(new Date(2027, 0, 1).getTime() - 1000);
   await openApp(page);
   const note = page.locator('.setup [data-test=evrmore-note]');
   await expect(note).toHaveText('Held SATORI on Evrmore? Import that wallet by Dec 31, your time, to claim it on Base. '
     + 'After Dec 31, SATORI on a wallet not imported can never be claimed on Base. Once your wallet is imported, there is no '
     + 'deadline to claim. That is what the video means by “no deadline”. Watch how');
   await expect(note.getByRole('link', { name: 'Watch how' })).toHaveAttribute('href', 'https://youtu.be/-q1Mh7W6AZY');
-  await page.clock.setFixedTime(new Date('2027-01-01T12:00:00Z'));
+  await page.clock.setFixedTime(new Date(2027, 0, 1));
+  await reloadApp(page);
+  await expect(note).toHaveText('Held SATORI on Evrmore? Dec 31 was the last day to get a key in. Import that wallet anyway: '
+    + 'if its key was known by then (imported, connected, or seen in a send on Evrmore), its SATORI can be claimed, with no '
+    + 'deadline. If it was not, there is nothing to claim. Watch how');
+  await page.clock.setFixedTime(new Date('2027-02-01T00:00:00Z'));
   await reloadApp(page);
   await expect(page.getByRole('button', { name: 'Import', exact: true })).toBeVisible();
   await expect(note).toHaveCount(0);

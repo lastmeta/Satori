@@ -367,9 +367,13 @@ Satori GO) were never seen. So the app, once a page (`src/neuron/evrmore.js`):
 - **Always** it reads `claimableAirdrop` for each key's Base address.
 - **Home's card** (`src/ui/evrmore.js`) names each key noted for the load, and
   each the airdrop holds SATORI for that is not in use (Show it in Wallet lists
-  it under Sub-wallets; the one in use shows in Claimable). An imported wallet
-  (words, or imported on this page) is also told till Dec 31 that none was
-  found, or that the check did not finish (Try again).
+  it under Sub-wallets; the one in use shows in Claimable). It also says that
+  none was found, or that the check did not finish (Try again).
+- **What a person is told** turns at their own midnight ending Dec 31
+  (`evrmoreSay`). Till then every wallet with keys is told to import what is
+  missing. After it, till February, only an imported one is told there is
+  nothing to claim, and why; Setup's line says the last day has passed and what
+  an import still shows.
 - **For agents**: `evrmore()`.
 
 ## A connected wallet

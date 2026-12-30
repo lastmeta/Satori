@@ -8,6 +8,12 @@ import { evmAddress } from '../keys/keys.js';
 
 /** The last day a key gets in (Discord #announcements, 2026-11-02): till Dec 31 has ended everywhere. */
 export const EVRMORE_LAST = Date.UTC(2027, 0, 1, 12);
+/**
+ * What a person is told of it: 'open' till their own midnight ends Dec 31 (the rule is "by Dec 31, your time"),
+ * then 'closed' till February, then nothing.
+ */
+export const evrmoreSay = (now = Date.now()) => (now < new Date(2027, 0, 1).getTime() ? 'open'
+  : now < Date.UTC(2027, 1, 1) ? 'closed' : null);
 /** Receive and change keys looked under, whatever the Sub-wallets card lists. */
 export const LOOK = 100;
 const AT_ONCE = 256; // the Satori Service's most in one request

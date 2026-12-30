@@ -1,6 +1,7 @@
 // Home's card for SATORI held on Evrmore under this wallet's keys (docs/design/wallets.md#satori-held-on-evrmore):
 // each key the year-end load has noted, each the airdrop holds SATORI for that is not the one in use (that one's shows
-// in Claimable), and, for an imported wallet till Dec 31, that none was found or the check did not finish.
+// in Claimable), and that none was found or the check did not finish: till Dec 31 ends for any wallet with keys, then
+// till February for an imported one, with why (evrmoreSay).
 import { html } from '@arrow-js/core';
 import { state } from './state.js';
 import { figure } from './format.js';
@@ -8,10 +9,13 @@ import { shortHash } from '../util.js';
 
 export const NONE = "No unclaimed Evrmore SATORI found for this wallet's keys. If you held some, import those words or that key by Dec 31.";
 export const FAILED = 'Could not check for SATORI held on Evrmore. Try again before Dec 31.';
+export const NONE_CLOSED = "Nothing to claim from Evrmore for this wallet's keys: they held none, it has been claimed, "
+  + 'or the key was not in by Dec 31. SATORI from a key that was in by then shows here once the year-end load is made, in January.';
+export const FAILED_CLOSED = 'Could not check for SATORI held on Evrmore.';
 
 const place = (k) => (k.inUse ? "this wallet's key" : k.kind === 'import' ? 'the key Import made' : `${k.kind === 'receive' ? 'Receive' : 'Change'} ${k.index}`);
 export const recordedText = (k) => `Recorded: ${figure(k.satori)} SATORI from Evrmore on ${place(k)} (${shortHash(k.evrmore)}). `
-  + 'Nothing else to do by Dec 31. It can be claimed from January, with that key.';
+  + 'Nothing else to do. It can be claimed from January, with that key.';
 export const loadedText = (k) => `${figure(k.satori)} SATORI from Evrmore is on ${place(k)} (${shortHash(k.evrmore)}). `
   + 'To claim it, switch to that key in Wallet, under Sub-wallets.';
 
@@ -21,8 +25,8 @@ export function evrmoreLines(e) {
   return [
     ...e.loaded.filter((k) => !k.inUse).map((k) => ({ text: loadedText(k), show: k.n })),
     ...e.recorded.map((k) => ({ text: recordedText(k) })),
-    ...(e.none ? [{ text: NONE }] : []),
-    ...(e.failed ? [{ text: FAILED }] : []),
+    ...(e.none ? [{ text: e.closed ? NONE_CLOSED : NONE }] : []),
+    ...(e.failed ? [{ text: e.closed ? FAILED_CLOSED : FAILED }] : []),
   ];
 }
 

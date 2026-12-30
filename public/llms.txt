@@ -851,11 +851,13 @@ the page's JS context:
   asks again → `{ loaded, recorded, failed, none }`, or null (a connected
   wallet): `loaded`, keys the airdrop holds SATORI for now (claim with that key
   in use: `claim`, or `useSubWallet(n, passphrase)` first, if the person asks);
-  `recorded`, keys noted for the year-end load (nothing else to do by Dec 31;
+  `recorded`, keys noted for the year-end load (nothing else to do;
   claimable from January); each `{ n, kind, index, evrmore, address, inUse,
   satori }`, `n` as `subWallets()`'s; `failed`: a part did not answer, try
-  again before Dec 31; `none`: an imported wallet with neither: SATORI held on
-  Evrmore is under other words or another key, import those by Dec 31.
+  again; `none`: neither was found. Till the person's own midnight ending Dec 31
+  `none` means SATORI held on Evrmore is under other words or another key: import
+  those first. After it (said till February, for an imported wallet) `none` means
+  these keys held none, it was claimed, or the key was not in by Dec 31.
   A wrong passphrase throws 'Wrong passphrase', the row in use throws, and a
   row whose address is another of this app's wallets throws `This wallet is
   already in this app…`. Only on the person's request; export the backup

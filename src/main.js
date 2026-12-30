@@ -16,7 +16,7 @@ import { atLoad } from './ui/state.js';
 import { openOpfsDb, hasDatabase, setAsideOpfsDb, readStoredKeys } from './db/opfs.js';
 import { checkWalletPassphrase, removalKind, connectedBackup, evmAddress, connectedRecord, restoredRecord, linkMessage, sealBackup, withAliasFor, withSubWallet, JOBS, NO_SUB_WALLETS } from './keys/index.js';
 import { subWallets, MORE } from './keys/hd.js';
-import { EVRMORE_LAST, keysOf, evrmoreHeld } from './neuron/evrmore.js';
+import { evrmoreSay, keysOf, evrmoreHeld } from './neuron/evrmore.js';
 import { requestAddress, derivedKeys, signText } from './keys/connect.js';
 import { openRelay, RELAYS } from './keys/relay.js';
 import { DEFAULTS as CHAIN } from './chain/config.js';
@@ -665,6 +665,7 @@ async function saveKeys(r, { backedUp = false, backupSkipped = false, data = nul
     if (backupSkipped) await db.set('backup_skipped_at', nowS());
     if (data) await restoreData(data, r);
     imported = brought;
+    if (brought) await db.set('imported_at', nowS());
     await startNeuron();
   } finally {
     state.setupWaiting = false;
@@ -743,7 +744,8 @@ async function showSubWallet(n) {
 }
 /**
  * SATORI held on Evrmore under this wallet's keys (src/neuron/evrmore.js), for Home's card: asked once a page, and again
- * on its button. Its lines for none found and a failed check are an imported wallet's, till EVRMORE_LAST.
+ * on its button. Its lines for none found and a failed check: every wallet with keys till Dec 31 ends, then an imported
+ * one's (a key of its own, or brought in by Setup) till February.
  */
 async function checkEvrmore() {
   const { record } = session;
@@ -751,9 +753,10 @@ async function checkEvrmore() {
   if (!keys.length) return null;
   state.evrmore = { loaded: [], recorded: [], failed: false, none: false, ...state.evrmore, checking: true };
   const r = await evrmoreHeld({ keys, owed: (a) => base.airdropOwed(a), send: (p) => central.airdropKeys(p) });
-  const open = (!!record.hd || imported) && Date.now() < EVRMORE_LAST;
-  state.evrmore = { loaded: r.loaded, recorded: r.recorded, failed: r.failed && open,
-    none: open && !r.failed && !r.loaded.length && !r.recorded.length, checking: false };
+  const say = evrmoreSay();
+  const told = say === 'open' || (say === 'closed' && (!record.hd || imported || !!(await db.get('imported_at'))));
+  state.evrmore = { loaded: r.loaded, recorded: r.recorded, failed: r.failed && told,
+    none: told && !r.failed && !r.loaded.length && !r.recorded.length, closed: say === 'closed', checking: false };
   return state.evrmore;
 }
 /**

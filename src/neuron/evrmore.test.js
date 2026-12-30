@@ -4,8 +4,8 @@ import { mnemonicToSeedSync } from '@scure/bip39';
 import { bytesToHex } from '@noble/hashes/utils';
 import { evmAddress, secretFromText, publicKey } from '../keys/keys.js';
 import { sealWords } from '../keys/hd.js';
-import { evrmoreLines, NONE, FAILED } from '../ui/evrmore.js';
-import { keysOf, evrmoreHeld, EVRMORE_LAST, LOOK } from './evrmore.js';
+import { evrmoreLines, NONE, FAILED, NONE_CLOSED, FAILED_CLOSED } from '../ui/evrmore.js';
+import { keysOf, evrmoreHeld, evrmoreSay, EVRMORE_LAST, LOOK } from './evrmore.js';
 
 const WORDS = `${'abandon '.repeat(11)}about`;
 const at = (path) => bytesToHex(HDKey.fromMasterSeed(mnemonicToSeedSync(WORDS)).derive(path).publicKey);
@@ -55,7 +55,14 @@ test('the card: the key and what to do; the key in use is Claimable\'s, not the 
   expect(evrmoreLines({ ...base, loaded: [key] })).toEqual([{ show: 8,
     text: expect.stringMatching(/^12\.5 SATORI from Evrmore is on Change 3 \(ESLz.+\)\. To claim it, switch to that key in Wallet, under Sub-wallets\.$/) }]);
   expect(evrmoreLines({ ...base, recorded: [{ ...key, kind: 'receive', index: 0 }] })[0].text)
-    .toMatch(/^Recorded: 12\.5 SATORI from Evrmore on Receive 0 \(ESLz.+\)\. Nothing else to do by Dec 31\. It can be claimed from January, with that key\.$/);
+    .toMatch(/^Recorded: 12\.5 SATORI from Evrmore on Receive 0 \(ESLz.+\)\. Nothing else to do\. It can be claimed from January, with that key\.$/);
   expect(evrmoreLines({ ...base, none: true })).toEqual([{ text: NONE }]);
   expect(evrmoreLines({ ...base, failed: true })).toEqual([{ text: FAILED }]);
+  expect(evrmoreLines({ ...base, none: true, closed: true })).toEqual([{ text: NONE_CLOSED }]);
+  expect(evrmoreLines({ ...base, failed: true, closed: true })).toEqual([{ text: FAILED_CLOSED }]);
+});
+
+test("what a person is told turns at their own midnight ending Dec 31, and ends with January", () => {
+  const midnight = new Date(2027, 0, 1).getTime();
+  expect([midnight - 1, midnight, Date.UTC(2027, 1, 1) - 1, Date.UTC(2027, 1, 1)].map(evrmoreSay)).toEqual(['open', 'closed', 'closed', null]);
 });

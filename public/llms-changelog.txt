@@ -12,6 +12,11 @@ newest first. The current reference is /llms.txt; read that first. An entry's
   contract's once one of its calls has.
 - **Published Network Streams**, empty, says it lists the streams you subscribe to.
 
+## Changed 2026-12-30 (after Dec 31 the Evrmore lines say it closed)
+
+- From the person's own midnight ending Dec 31, Setup's `evrmore-note` says that was the last day to get a key in, and
+  `evrmore-card` tells an imported wallet with nothing to claim why. Both say nothing from February.
+
 ## Changed 2026-12-29 (SATORI held on Evrmore is looked for under every key)
 
 - Opening an in-app wallet now looks under every key it holds for SATORI from Evrmore (before, only the one key Import

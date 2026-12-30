@@ -13,7 +13,7 @@ import { createChain } from '../src/chain/index.js';
 import { DEFAULTS, SATORI_DAILY_URL } from '../src/chain/config.js';
 import { publicKey, evmAddress, signDigest } from '../src/keys/keys.js';
 import { keysFromWallet } from '../src/keys/derive.js';
-import { openApp, LOAD_TIMEOUT } from './load.js';
+import { openApp, reloadApp, LOAD_TIMEOUT } from './load.js';
 import { stubCentral } from './stub.js';
 
 const PASS = 'correct horse battery';
@@ -506,6 +506,19 @@ test('a batch that never mines: past the max fee it says so (Settings); within i
     expect.stringMatching(/^Satori contract batch stuck: sent again with a higher fee \([\d.]+ gwei\)$/),
     expect.stringMatching(/^Satori contract batch stuck: a higher fee \([\d.]+ gwei\) would pass the max fee$/)]));
   expect(central.prod).toEqual([]);
+});
+
+test('SATORI held on Evrmore: after Dec 31 an imported wallet with nothing to claim is told why, after a reload too', async ({ context, page }) => {
+  await setup(context);
+  await page.clock.setFixedTime(new Date(2027, 0, 2));
+  await openApp(page);
+  await page.evaluate(([w, p]) => window.satori.setup({ walletWords: w, passphrase: p }), [`${'abandon '.repeat(11)}about`, PASS]);
+  const line = "Nothing to claim from Evrmore for this wallet's keys: they held none, it has been claimed, or the key was "
+    + 'not in by Dec 31. SATORI from a key that was in by then shows here once the year-end load is made, in January.';
+  const card = page.locator('[data-test=evrmore-card] .evrmore-line');
+  await expect(card).toHaveText(line, { timeout: LOAD_TIMEOUT });
+  await reloadApp(page);
+  await expect(card).toHaveText(line, { timeout: LOAD_TIMEOUT });
 });
 
 // An imported words wallet: Home says which of its keys waits for the year-end load, and which the airdrop holds for.
