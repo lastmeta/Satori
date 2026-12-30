@@ -811,7 +811,9 @@ the page's JS context:
   satori.resetPassphrase({ walletWords, passphrase })` → `{ wallet, unlocked,
   keptAs }`: the wallet in use gets the new `passphrase` (at least 8 characters)
   by its own words or private key, as `setup` takes them (`switchWallet(id)`
-  first for another), and is then unlocked. 12 or 24 words with one no wallet
+  first for another), and is then unlocked. Words given to a wallet that kept
+  none (its private key imported, or its words before 2026-11-12) are kept from
+  then: `subWallets()` lists them and `evrmore()` looks under them. 12 or 24 words with one no wallet
   uses, or that do not go together, throw a message saying which (`setup`,
   `setServiceAlias`, `setContractAlias` and `restoreKeys` too): `Not a word a
   wallet uses: “became”. Check its spelling.`, `These 24 words do not go

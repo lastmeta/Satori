@@ -556,3 +556,23 @@ test('SATORI held on Evrmore: an imported wallet is told what its keys hold', as
   await page.locator('[data-test=evrmore-show]').click();
   await expect(page.locator('[data-test=sub-wallet-row][data-n="82"]')).toBeVisible();
 });
+
+// A wallet that kept no words (its private key imported here: words imported before 2026-11-12 left the same record):
+// Import of its words answers "already in this app", and the form its button opens keeps the words it is given, so
+// Home looks under their keys at once.
+test('SATORI held on Evrmore: a wallet that kept no words is told once its words are given again', async ({ context, page }) => {
+  const { central } = await setup(context);
+  const words = `${'abandon '.repeat(11)}about`;
+  const node = (path) => HDKey.fromMasterSeed(mnemonicToSeedSync(words)).derive(path);
+  const noted = bytesToHex(node("m/44'/175'/0'/0/0").publicKey);
+  central.airdrop = { [noted]: { pubkey: noted, address: 'E', satori: '2.5' } };
+  await openApp(page);
+  await page.evaluate(([w, p]) => window.satori.setup({ walletWords: w, passphrase: p }), [`0x${bytesToHex(node("m/44'/60'/0'/0/0").privateKey)}`, PASS]);
+  await expect.poll(() => central.airdropSent.length, { timeout: LOAD_TIMEOUT }).toBeGreaterThan(0);
+  expect(central.airdropSent.at(-1)).toHaveLength(1); // its one key: nothing of the words' is looked under
+  expect(await page.evaluate(() => window.satori.subWallets())).toBe(null);
+  await page.evaluate(([w, p]) => window.satori.resetPassphrase({ walletWords: w, passphrase: p }), [words, 'another passphrase']);
+  await expect(page.locator('[data-test=evrmore-card]')).toContainText('Recorded: 2.5 SATORI from Evrmore on Receive 0', { timeout: LOAD_TIMEOUT });
+  expect(central.airdropSent.at(-1)).toHaveLength(201);
+  expect((await page.evaluate(() => window.satori.subWallets())).rows).toHaveLength(21);
+});

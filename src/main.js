@@ -871,6 +871,7 @@ const resetPassphrase = (text, passphrase) => exclusive('reset', async () => {
   const { keptAs } = await work.run('keys', () => session.resetPassphrase(text, passphrase));
   showSubWallets(); // none, where the words they come from could not be sealed again
   await unlock(passphrase);
+  checkEvrmore().catch((err) => console.warn('[satori] SATORI held on Evrmore', err)); // words kept from now have more keys to look under
   return { keptAs };
 });
 

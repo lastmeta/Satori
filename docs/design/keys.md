@@ -290,6 +290,12 @@ are the wallet, so they set a new one, in the app, for the wallet in use
   Sub-wallets card; the old passphrase opens nothing in it), and the record as
   stored is kept first, whole, as meta `keys.before-reset-<time>`, sealed as it
   was. 24 imported words are their key's own bytes, so either one makes both.
+- **Words a wallet did not keep**: a wallet with no `hd` (its private key
+  imported, or its words before 2026-11-12, when none were kept) that is given
+  its words keeps them from then, as Import of them would, so its
+  [sub-wallets](wallets.md#sub-wallets) list and Home looks under them for
+  [SATORI held on Evrmore](wallets.md#satori-held-on-evrmore), asked again at
+  once.
 - **A connected wallet** has no passphrase here: not offered, and refused.
 - **Its doors**: every prompt that answers "Wrong passphrase" goes on with the
   way back and a button to the form in Settings › Keys (`passError`,

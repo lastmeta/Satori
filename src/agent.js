@@ -318,6 +318,7 @@ export function createAgent(app) {
     /**
      * A forgotten passphrase (docs/design/keys.md#a-forgotten-passphrase): the wallet in use gets a new one by its own 12 or 24
      * words or private key (`walletWords`, as setup's); any other key throws and nothing changes. Then it is unlocked.
+     * Words given to a wallet that kept none are kept from now: subWallets() lists them, evrmore() looks under them.
      * Only on the person's request. → { wallet, unlocked, keptAs }
      */
     async resetPassphrase({ walletWords, passphrase } = {}) {

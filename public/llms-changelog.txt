@@ -4,6 +4,14 @@ The history of what changed for agents and for people driving the page,
 newest first. The current reference is /llms.txt; read that first. An entry's
 "below" or "above" meant /llms.txt as it was then.
 
+## Changed 2026-12-30 (words a wallet did not keep)
+
+- `resetPassphrase({ walletWords, passphrase })` given **words** for a wallet that kept none (its private key imported,
+  or its words before 2026-11-12) keeps them from then: `subWallets()` lists them and `evrmore()` looks under them, asked
+  again at once. `setup` of such words still throws "This wallet is already in this app: switch to it. If its passphrase
+  is forgotten, its words or private key set a new one there. Words typed there are kept, so the app looks under their
+  other addresses too."
+
 ## Changed 2026-12-30 (a long user's Models, days and log)
 
 - Models has a **Find a model** box (`models-find`): display only, `models()` lists them all.

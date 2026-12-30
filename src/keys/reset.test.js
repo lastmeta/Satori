@@ -33,7 +33,9 @@ describe('a new passphrase from the wallet\'s own words', () => {
       const before = JSON.stringify(made);
       const { record, remade } = await withNewPassphrase(made, given, NEW);
       expect(remade).toBe(true);
-      expect(rest(record)).toEqual(rest(made));
+      // the words, given, are kept from now (the test beneath); the private key keeps none
+      const hd = given === hexOf(secret) ? undefined : { words: 24, xpub: expect.any(String), first: made.wallet.pubkey, at: null, count: 10 };
+      expect(rest(record)).toEqual({ ...rest(made), hd });
       expect(await opens(record, NEW)).toBe(hexOf(secret));
       await expect(unlockWallet(record, OLD)).rejects.toThrow('Wrong passphrase');
       await expect(withPassphrase(record, NEW, (w) => w.evmAddress)).resolves.toBe(evmAddress(made.wallet.pubkey)); // Send's way in
@@ -61,6 +63,16 @@ describe('a new passphrase from the wallet\'s own words', () => {
     expect([remade, rest(record)]).toEqual([true, rest(twelve)]);
     expect(publicKey(await secretAt(record.hd, 2, NEW))).toBe(sub.wallet.pubkey); // its sub-wallets open with it
     await expect(secretAt(record.hd, 2, OLD)).rejects.toThrow('Wrong passphrase');
+  }, 60_000);
+
+  test('a wallet that kept no words (imported before they were kept), given its 12 words: kept from now, its sub-wallets open; its private key keeps none', async () => {
+    const { hd: _, ...before } = twelve; // as an import made it before 2026-11-12
+    const { record, remade } = await withNewPassphrase(before, TWELVE, NEW);
+    expect([remade, rest(record)]).toEqual([true, rest(twelve)]);
+    expect(publicKey(await secretAt(record.hd, 2, NEW))).toBe(sub.wallet.pubkey); // Change 0, from the kept words
+    expect(await opens(record, NEW)).toBe(hexOf(keyFromText(TWELVE).secret));
+    const byKey = await withNewPassphrase(before, hexOf(keyFromText(TWELVE).secret), NEW);
+    expect([byKey.remade, byKey.record.hd]).toEqual([true, undefined]);
   }, 60_000);
 
   test('at a sub-wallet key: the words that made it, proved by the first key and the xpub; the wallet stays that key', async () => {

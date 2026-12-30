@@ -375,7 +375,9 @@ export const NO_PASSPHRASE = 'This wallet is connected: it has no passphrase her
  * else in it as it was. `text`: what Import takes, and only this wallet's own: the words or private key of the key it is
  * now, or the words `hd` keeps (at a sub-wallet's key those alone make it), proved by what the record holds in clear.
  * Those words are sealed anew too; when `text` can't make them again (12 words, given the private key) they go, and
- * `remade` is false: the caller keeps the stored record whole before it stores this one (session.js).
+ * `remade` is false: the caller keeps the stored record whole before it stores this one (session.js). A wallet that
+ * keeps no words (its private key imported, or its words before they were kept) and is given them keeps them from now,
+ * as Import of them would: its sub-wallets list.
  * @returns {Promise<{record: object, remade: boolean}>}
  */
 export async function withNewPassphrase(record, text, passphrase) {
@@ -399,7 +401,8 @@ export async function withNewPassphrase(record, text, passphrase) {
       throw new Error(`That is not this wallet's: only the words or private key of ${shortHash(evmAddress(pubkey))} set its passphrase.`);
     }
     const wallet = { pubkey, ...await sealChecked(secret, passphrase) };
-    const hd = kept && remade && { ...await sealWords(words, passphrase), at: kept.at, count: kept.count };
+    const hd = kept ? remade && { ...await sealWords(words, passphrase), at: kept.at, count: kept.count }
+      : given.words && await sealWords(given.words, passphrase);
     return { record: { ...rest, wallet, ...(hd && { hd }) }, remade };
   } finally {
     [secret, given.secret].forEach((b) => b.fill(0));

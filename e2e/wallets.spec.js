@@ -292,7 +292,7 @@ async function resetWith(page, words, pass = NEW, again = pass) {
 
 const MISREAD = A.words.replace(/\S+$/, 'became'); // "become" misread
 const NAMED = 'Not a word a wallet uses: “became”. Check its spelling.';
-const HERE = 'This wallet is already in this app: switch to it. If its passphrase is forgotten, its words or private key set a new one there.';
+const HERE = 'This wallet is already in this app: switch to it. If its passphrase is forgotten, its words or private key set a new one there. Words typed there are kept, so the app looks under their other addresses too.';
 /** A shot at phone width in each theme. */
 async function shots(page, name) {
   for (const theme of ['light', 'dark']) {

@@ -345,7 +345,10 @@ so without this such a person could not reach the key at, say, change 3.
 - **Still one wallet**: sub-wallets never show in the Wallets list. The
   wallet keeps its entry, its name and its data; the next start writes the
   new key's address on the entry.
-- A wallet imported before this has no list: its words were not kept.
+- A wallet imported before this has no list: its words were not kept. Its words
+  given again are: Import answers that the wallet is already in the app, and
+  the form its button opens ([a forgotten
+  passphrase](keys.md#a-forgotten-passphrase)) keeps the words it is given.
 - **For agents**: `subWallets()` → `{ at, count, rows: [{ n, kind, index,
   path, evrmore, address, inUse }] }` or null, `deriveSubWallets()`,
   `useSubWallet(n, passphrase)` (reloads).
