@@ -152,6 +152,11 @@ describe('readDockerFiles: a Dockerized Neuron\'s wallet file, translated (its a
       .rejects.toThrow(/The wallet file: wrong passphrase/i);
     await expect(readDockerFiles({ walletText: a.walletYaml, password })).rejects.toThrow(/The wallet file: .*not encrypted, so it is the alias file/i);
   });
+  test('another file is told which one to pick', async () => {
+    for (const walletText of ['just a note', 'server: central\nport: 24601\n', '']) {
+      await expect(readDockerFiles({ walletText, password })).rejects.toThrow('Not the wallet file. Pick wallet.yaml (vault.yaml in an older install).');
+    }
+  });
   test('a wallet Docker saved unencrypted (password outside Latin-1) is refused', async () => {
     await expect(readDockerFiles({ walletText: edges.nonLatin1Password.savedYaml, password: 'p€ss' }))
       .rejects.toThrow(/The wallet file: .*not encrypted/i);

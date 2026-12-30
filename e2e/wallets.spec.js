@@ -231,7 +231,7 @@ test("sub-wallets: 12 words list their keys, derive 20 more and switch to one, s
   await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByLabel('Passphrase', { exact: true }).filter({ visible: true }).fill(PASS);
   await page.getByLabel('Repeat passphrase').fill(PASS);
-  await page.getByRole('button', { name: 'Create', exact: true }).click();
+  await page.getByRole('button', { name: 'Import', exact: true }).click();
   await expect(page.locator('body')).toHaveAttribute('data-screen', 'home', { timeout: LOAD_TIMEOUT });
   expect((await status(page)).wallet).toBe(evmAddress(pub("m/44'/60'/0'/0/0")));
   await page.evaluate(() => { location.hash = '#wallet'; });

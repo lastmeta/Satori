@@ -233,7 +233,7 @@ function setup(a) {
       <label>Repeat passphrase <input name="pass2" type="password" autocomplete="new-password" required></label>
       ${errorLine(a)}
       <div class="actions">
-        <button class="primary" type="submit" disabled="${() => !!state.busy}" hidden="${() => !!state.already}">${() => (state.busy ? 'Encrypting…' : 'Create')}</button>
+        <button class="primary" type="submit" disabled="${() => !!state.busy}" hidden="${() => !!state.already}">${() => (state.busy ? 'Encrypting…' : state.passFrom === 'restore' || state.passFrom === 'docker' ? 'Import' : 'Create')}</button>
         <button type="button" data-test="pass-back" disabled="${() => !!state.busy}" @click="${() => a.goStep(state.passFrom)}">Back</button>
       </div>
     </form>

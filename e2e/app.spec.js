@@ -544,7 +544,7 @@ test('import: a Docker wallet password under 8 characters asks for a new passphr
   const NEW = 'новый пароль';
   await visible(page.getByLabel('Passphrase', { exact: true })).fill(NEW);
   await page.getByLabel('Repeat passphrase').fill(NEW);
-  await page.getByRole('button', { name: 'Create', exact: true }).click();
+  await page.getByRole('button', { name: 'Import', exact: true }).click();
   const walletAddress = evmAddress(publicKey(hex(p.expect.wallet)));
   await expect(page.locator('[data-test=wallet]')).toHaveText(walletAddress, { timeout: LOAD_TIMEOUT });
   await expect(page.locator('[data-test=alias]')).toHaveText(evmAddress(publicKey(keysFromWallet(hex(p.expect.wallet)).alias))); // derived
@@ -570,7 +570,7 @@ test('import: the wallet by its private key; its alias and Nostr key derived fro
   await page.getByRole('button', { name: 'Continue' }).click();
   await visible(page.getByLabel('Passphrase', { exact: true })).fill(PASS);
   await page.getByLabel('Repeat passphrase').fill(PASS);
-  await page.getByRole('button', { name: 'Create', exact: true }).click();
+  await page.getByRole('button', { name: 'Import', exact: true }).click();
   await expect(page.locator('[data-test=wallet]')).toHaveText(v.ethAddress, { timeout: LOAD_TIMEOUT });
   await expect(page.locator('[data-test=alias]')).toHaveText(evmAddress(publicKey(d.alias)));
   await expect(page.locator('[data-test=nostr-pubkey]')).toHaveText(nostrPubkey(d.nostr));
@@ -683,7 +683,7 @@ test("import: a standard wallet's 12 words open the address MetaMask shows; Back
   await page.getByRole('button', { name: 'Continue' }).click();
   await visible(page.getByLabel('Passphrase', { exact: true })).fill(PASS);
   await page.getByLabel('Repeat passphrase').fill(PASS);
-  await page.getByRole('button', { name: 'Create', exact: true }).click();
+  await page.getByRole('button', { name: 'Import', exact: true }).click();
   await expect(page.locator('[data-test=wallet]')).toHaveText('0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266', { timeout: LOAD_TIMEOUT });
   await expect(page.locator('body')).toHaveAttribute('data-screen', 'home', { timeout: LOAD_TIMEOUT });
   const { words } = await page.evaluate((x) => window.satori.backup('wallet', x), PASS);

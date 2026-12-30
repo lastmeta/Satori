@@ -55,6 +55,9 @@ describe('Import: the 24 words or the private key', () => {
     const v = fx.vectors[0];
     for (const t of [v.words, `0x${v.entropyHex}`, ` ${v.entropyHex.toUpperCase()} \n`]) expect(secretFromText(t)).toEqual(hex(v.entropyHex));
   });
+  test('an address is named as one', () => {
+    for (const t of ['0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266', ` E${'b'.repeat(33)}\n`]) expect(() => keyFromText(t)).toThrow(/That is a wallet address, the public one/);
+  });
   test('refuses what is neither, and a key out of range', () => {
     expect(() => secretFromText(`0x${'ab'.repeat(31)}`)).toThrow();
     expect(() => secretFromText('not words')).toThrow();
@@ -76,11 +79,11 @@ describe('12 or 24 words the reader can say more about than that they are not', 
     }
     return 'taken';
   };
-  test('words no wallet uses are named, each once, in the order typed; any other count keeps its own answer', () => {
+  test('words no wallet uses are named, each once, in the order typed; any other count of words is said', () => {
     expect(said([...w.slice(0, 23), 'Became.'])).toBe('Not a word a wallet uses: “became”. Check its spelling.');
     expect(said(['wrold', ...w.slice(1, 22), 'became', 'wrold'])).toBe('Not words a wallet uses: “wrold”, “became”. Check their spelling.');
     expect(said([...w.slice(0, 11), 'became'])).toBe('Not a word a wallet uses: “became”. Check its spelling.');
-    for (const n of [11, 13, 23]) expect(said([...w.slice(0, n - 1), 'became'])).toBe('today\'s');
+    for (const n of [11, 13, 23]) expect(said([...w.slice(0, n - 1), 'became'])).toBe(`That is ${n} words. It takes 12 or 24 words, or a private key.`);
     expect(said(['became'])).toBe('today\'s');
   });
   test('real words that do not go together: one of them is likely another word', () => {

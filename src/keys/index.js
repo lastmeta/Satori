@@ -199,7 +199,9 @@ export async function readDockerFiles({ walletText, password }) {
   // UTF-8 never has fewer bytes than UTF-16 units: a long text is refused before it is encoded
   if (t.length > IMPORT_MAX || new TextEncoder().encode(t).length > IMPORT_MAX) throw new Error('The wallet file: over 64 KB, so not a Docker file.');
   let w;
-  try { w = secrecy(t); } catch (err) { throw new Error(`The wallet file: ${err.message}`); }
+  const other = 'Not the wallet file. Pick wallet.yaml (vault.yaml in an older install).';
+  try { w = secrecy(t); } catch (err) { throw new Error(err.message === 'not a key file' ? other : `The wallet file: ${err.message}`); }
+  if (!w) throw new Error(other);
   if (w === 'plain' || w === 'mixed') {
     throw new Error('The wallet file: this file is not encrypted, so it is the alias file. Choose the encrypted wallet file.');
   }

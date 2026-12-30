@@ -58,10 +58,16 @@ export class WordsError extends Error {}
 /** What a caller of the reader says when it throws: the reader's own sentence about the words, else the caller's. */
 export const readerError = (err, otherwise) => (err instanceof WordsError ? err : new Error(otherwise));
 
-/** Throws a WordsError for 12 or 24 words with one no wallet uses, or that do not go together (their checksum). */
+/** An address as a wallet shows it, Base's (0x) or Evrmore's (E): public, so never what opens the wallet. */
+const ADDRESS = /^(0x[0-9a-fA-F]{40}|E[1-9A-HJ-NP-Za-km-z]{33})$/;
+
+/** Throws a WordsError for a count of words that is not 12 or 24, or for 12 or 24 words with one no wallet uses, or that do not go together (their checksum). */
 function checkWords(words) {
   const list = words.split(' ');
-  if (list.length !== 12 && list.length !== 24) return;
+  if (list.length !== 12 && list.length !== 24) {
+    if (list.length > 1) throw new WordsError(`That is ${list.length} words. It takes 12 or 24 words, or a private key.`);
+    return;
+  }
   const unknown = [...new Set(list.filter((w) => !wordlist.includes(w)))];
   if (unknown.length) {
     const [one, its] = unknown.length === 1 ? ['Not a word', 'its'] : ['Not words', 'their'];
@@ -79,6 +85,7 @@ export function keyFromText(text) {
   const h = /^(0x)?([0-9a-fA-F]{64})$/.exec(t);
   if (h) return { secret: checkKey(Uint8Array.from(h[2].match(/../g), (b) => parseInt(b, 16))), words: null };
   if (WIF.test(t)) return { secret: secretFromWif(t), words: null };
+  if (ADDRESS.test(t)) throw new WordsError('That is a wallet address, the public one. It takes the wallet’s 12 or 24 words or its private key.');
   const words = t.toLowerCase().split(/\s+/).join(' ');
   checkWords(words);
   return { secret: words.split(' ').length === 12 ? secretFrom12(words) : secretFromWords(words), words };
