@@ -493,7 +493,7 @@ test('an iPhone: Setup and Settings say how Satori runs; the hero says Keep Sato
   const page = await context.newPage();
   const { central } = await setup(context);
   centralAt(central, nowS() - 60);
-  const RUNS = "Satori works while it's open. Leave it open, or install it, and it predicts on its own.";
+  const RUNS = "Satori predicts when you open it. Once a day is enough: it needn't stay open.";
   const ADD = 'Add it to your Home Screen (Share › Add to Home Screen): it opens on its own screen and keeps your keys. '
     + 'The added app starts empty: set it up there, or restore it from your 24 words.';
   await openApp(page);
@@ -515,7 +515,7 @@ test('an iPhone: Setup and Settings say how Satori runs; the hero says Keep Sato
   await page.locator('[data-test=action-dismiss]').click();
   // then Add to Home Screen as advice (the words given are the backup: no Back up card before it); Got it puts it away, for good
   await expect(page.locator('[data-test=action]')).toHaveAttribute('data-action', 'install');
-  await expect(page.locator('[data-test=action-text]')).toHaveText(`Satori works while it's open. ${ADD}`);
+  await expect(page.locator('[data-test=action-text]')).toHaveText(ADD);
   await expect(hero(page)).toHaveAttribute('data-s', 'ok'); // advice: the hero stays green
   await page.locator('[data-test=action-button]').click(); // Got it
   await expect(page.locator('[data-test=action]')).toBeHidden();

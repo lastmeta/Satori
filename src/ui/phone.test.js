@@ -14,8 +14,8 @@ vi.mock('./view.js', async () => ({ state: (await import('./state.js')).state })
 // each sentence: what says it, in a browser, in the app
 const SENTENCES = {
   "Settings' how Satori runs": [() => runsText(),
-    "Satori works while it's open. Leave it open, or install it, and it predicts on its own.",
-    "Satori works while it's open. Leave it open and it predicts on its own."],
+    "Satori predicts when you open it. Once a day is enough: it needn't stay open.",
+    "Satori predicts when you open it. Once a day is enough: it needn't stay open."],
   'the camera refused': [() => cameraText({ name: 'NotAllowedError' }),
     "The camera is blocked for this app: allow it in the browser's settings, or type the address.",
     "The camera is blocked for this app: allow it in your phone's settings, or type the address."],
@@ -60,7 +60,7 @@ describe.each(Object.entries(WALLETS))('%s', (_, [connected, keysFrom, keeps]) =
   });
 });
 
-// The job (src/neuron/daily.js) predicts with the app closed: "works while it's open" is not the whole truth there.
+// The job (src/neuron/daily.js) predicts with the app closed: "predicts when you open it" is not the whole truth there.
 // Switched off, it is again; unread yet (Setup), it is on, as from the start.
 test("Settings' and Setup's how Satori runs, where the phone app runs the daily job", () => {
   vi.stubGlobal('window', { satoriGoPort: {}, satoriGoDaily: true });
@@ -70,7 +70,7 @@ test("Settings' and Setup's how Satori runs, where the phone app runs the daily 
   state.daily = { on: true };
   expect(runsText()).toBe(RUNS);
   state.daily = { on: false };
-  expect(runsText()).toBe("Satori works while it's open. Leave it open and it predicts on its own.");
+  expect(runsText()).toBe("Satori predicts when you open it. Once a day is enough: it needn't stay open.");
   state.daily = null;
 });
 

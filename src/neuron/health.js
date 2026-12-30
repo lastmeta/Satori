@@ -346,10 +346,9 @@ function nextStepReason({ base, days, dismissed, now }) {
 const STARTS_EMPTY = 'The added app starts empty: set it up there, or restore it from your 24 words.';
 export const ADD_TO = {
   ios: `Add it to your Home Screen (Share › Add to Home Screen): it opens on its own screen and keeps your keys. ${STARTS_EMPTY}`,
-  mac: `Add it to the Dock (File › Add to Dock): it stays open in its own window and keeps your keys. ${STARTS_EMPTY}`,
+  mac: `Add it to the Dock (File › Add to Dock): it opens in its own window and keeps your keys. ${STARTS_EMPTY}`,
   android: "Add it to your Home screen (the browser's menu › Add app to Home screen): it opens in its own window.",
 };
-const WORKS_WHILE_OPEN = "Satori works while it's open.";
 
 /**
  * Install, as advice, once (docs/design/pwa.md#install): wherever this browser can add Satori (its prompt, or the
@@ -359,10 +358,10 @@ const WORKS_WHILE_OPEN = "Satori works while it's open.";
 function installReason({ app, installDismissed }) {
   if (!app || app.installed || installDismissed) return [];
   if (app.canInstall) {
-    return [reason('install', null, { text: `${WORKS_WHILE_OPEN} Install it: it stays open in its own window, and keeps your keys.`,
+    return [reason('install', null, { text: 'Install it: it opens in its own window, and keeps your keys.',
       button: 'Install', act: { do: 'install' }, dismiss: 'Not now' })];
   }
-  if (ADD_TO[app.addTo]) return [reason('install', null, { text: `${WORKS_WHILE_OPEN} ${ADD_TO[app.addTo]}`, button: 'Got it', act: { do: 'dismiss' } })];
+  if (ADD_TO[app.addTo]) return [reason('install', null, { text: ADD_TO[app.addTo], button: 'Got it', act: { do: 'dismiss' } })];
   return [];
 }
 

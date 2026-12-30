@@ -186,9 +186,7 @@ for (const [who, port] of [['a browser', false], ["today's phone app", true]]) {
     await page.evaluate(() => { location.hash = '#settings'; });
     await expect(page.locator('[data-test=reminder]')).toBeVisible();
     await expect(page.locator('[data-test=daily]')).toHaveCount(0);
-    await expect(page.locator('#settings-device [data-test=runs-while-open]')).toHaveText(port
-      ? "Satori works while it's open. Leave it open and it predicts on its own."
-      : "Satori works while it's open. Leave it open, or install it, and it predicts on its own.");
+    await expect(page.locator('#settings-device [data-test=runs-while-open]')).toHaveText("Satori predicts when you open it. Once a day is enough: it needn't stay open.");
     expect(errors).toEqual([]);
   });
 }
@@ -247,7 +245,7 @@ test("Settings' row, where the app runs the job: the time the first prediction s
   registered();
   await expect(text).toHaveText("Off: Satori predicts only while it's open.");
   await expect(wallet(1).first()).toHaveText(/^Satori Service: not sent: (?!.*will try again)/);
-  await expect(open).toHaveText("Satori works while it's open. Leave it open and it predicts on its own.");
+  await expect(open).toHaveText("Satori predicts when you open it. Once a day is enough: it needn't stay open.");
   expect((await record(page)).on).toBe(false);
   expect(await call(page, 'runDaily')).toEqual({ ran: false, why: 'off' });
   await row.locator('[data-test=daily-on]').click();
@@ -265,7 +263,7 @@ test("Settings' row, where the app runs the job: the time the first prediction s
   await expect(row.locator('[data-test=daily-off]')).toHaveAttribute('aria-pressed', 'true');
   expect(await reloading(page, () => call(page, 'addWallet'))).toBe('setup');
   await expect(page.locator('[data-test=runs-while-open]').filter({ visible: true }))
-    .toHaveText("Satori works while it's open. Leave it open and it predicts on its own.");
+    .toHaveText("Satori predicts when you open it. Once a day is enough: it needn't stay open.");
   expect(errors).toEqual([]);
 });
 

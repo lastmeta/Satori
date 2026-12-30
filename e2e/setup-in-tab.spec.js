@@ -24,7 +24,7 @@ const NOTE = (kept, set) => `Nothing was deleted: your keys and data stay in ${k
 const WORDS = {
   browser: {
     holds: 'Your wallet holds your funds: here, encrypted with your passphrase, or in your own wallet app (MetaMask or another), connected. The app signs its own work with a key it keeps for itself, so it runs on its own.',
-    runs: "Satori works while it's open. Leave it open, or install it, and it predicts on its own.",
+    runs: "Satori predicts when you open it. Once a day is enough: it needn't stay open.",
     looking: 'Looking for wallets in this browser…',
     only: 'Write them down in order and keep them safe. They are the only way to recover your wallet if this browser loses its data.',
     encrypts: 'It encrypts the wallet in this browser. At least 8 characters, in any language or script; a longer phrase is stronger.',
@@ -48,7 +48,7 @@ const WORDS = {
   },
   app: {
     holds: "Your wallet holds your funds: here, encrypted with your passphrase, or in this phone's wallet, connected. The app signs its own work with a key it keeps for itself, so it runs on its own.",
-    runs: "Satori works while it's open. Leave it open and it predicts on its own.",
+    runs: "Satori predicts when you open it. Once a day is enough: it needn't stay open.",
     looking: "Looking for this phone's wallet…",
     only: 'Write them down in order and keep them safe. They are the only way to recover your wallet if you uninstall the Satori app, clear its storage or lose this phone.',
     encrypts: 'It encrypts the wallet on this phone. At least 8 characters, in any language or script; a longer phrase is stronger.',

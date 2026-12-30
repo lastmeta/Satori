@@ -1741,8 +1741,8 @@ out (15 s)`). An error's text is data: it may quote what a server said.
   every time, "Wallet passphrase to show the backup", Show; Hide), **Appearance** (System, Light, Dark), **This device** (the storage line,
   "Storage: kept" or "Storage: the browser may clear it; install Satori or
   back up your words", with the usage of the quota; Install Satori when the
-  browser offers it, or how this browser adds it; "Satori works while it's
-  open…"; Daily reminder, Off and On (in a Satori phone app that predicts once a
+  browser offers it, or how this browser adds it; "Satori predicts when you
+  open it…"; Daily reminder, Off and On (in a Satori phone app that predicts once a
   day by itself: "Daily predictions" instead, and that sentence says so); the version; "Update ready, reload" when one waits), **Help** (folded: "Leaving Satori"), then
   **Advanced** at the bottom, folded until tapped (`settings-advanced`, a
   `<details>`; Home's action card opens it when it points inside):

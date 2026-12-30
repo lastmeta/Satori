@@ -132,10 +132,12 @@ it.
 
 ## Install
 
-**How it runs, said plainly** (2026-10-19): Setup and Settings › This
-device say "Satori works while it's open. Leave it open, or install it, and
-it predicts on its own." In the Satori phone app's tab, without "or install
-it" ([wallets.md](wallets.md#derived-keys)).
+**How it runs, said plainly** (2026-12-30): Setup and Settings › This
+device say "Satori predicts when you open it. Once a day is enough: it
+needn't stay open.", in a browser and in the Satori phone app's tab alike;
+where that app runs the daily job ([wallets.md](wallets.md#derived-keys)),
+"Satori predicts on its own while it's open, and once a day with the app
+closed."
 
 - **Chromium** (Chrome, Edge, Samsung Internet; computers and Android): the
   page keeps `beforeinstallprompt` and shows **Install Satori** with "Keeps

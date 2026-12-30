@@ -280,9 +280,9 @@ const GO = { rdns: SATORI_GO, name: 'Satori GO' };
 const neverKept = (context) => context.addInitScript(() => { navigator.storage.persist = navigator.storage.persisted = async () => false; });
 // Settings › This device: the storage line, how Satori runs, why there is no reminder (src/ui/phone.js)
 const IN_THE_APP = ['Storage: the phone may clear it; your alias and Nostr keys come back with your wallet',
-  "Satori works while it's open. Leave it open and it predicts on its own.", "This app can't wake Satori with a notification."];
+  "Satori predicts when you open it. Once a day is enough: it needn't stay open.", "This app can't wake Satori with a notification."];
 const IN_A_BROWSER = ['Storage: the browser may clear it; install Satori or back up your words',
-  "Satori works while it's open. Leave it open, or install it, and it predicts on its own.", "This browser can't wake Satori with a notification."];
+  "Satori predicts when you open it. Once a day is enough: it needn't stay open.", "This browser can't wake Satori with a notification."];
 async function deviceSays(page, [storage, runs, reminder]) {
   const card = page.locator('#settings-device');
   await expect(card.locator('[data-test=storage]')).toContainText(storage);

@@ -12,6 +12,12 @@ newest first. The current reference is /llms.txt; read that first. An entry's
   contract's once one of its calls has.
 - **Published Network Streams**, empty, says it lists the streams you subscribe to.
 
+## Changed 2026-12-30 (once a day is enough)
+
+- Setup's and Settings › This device's `runs-while-open` reads "Satori predicts when you open it. Once a day is enough:
+  it needn't stay open." (the phone app's daily job keeps its own sentence). Home's `install` card says only how to
+  add the app.
+
 ## Changed 2026-12-30 (Leave pool asks first)
 
 - Service › Worker's **Leave pool** asks before it leaves: the pool's owner has to add you again, and a reward address

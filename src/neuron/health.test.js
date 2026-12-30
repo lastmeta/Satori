@@ -30,7 +30,7 @@ const running = () => [open(NOW - 3 * H, NOW - 2 * M), good(NOW - 2 * H)];
 const health = (o = {}) => healthOf({ now: NOW, rows: running(), central: central(), base: base(), nostr: nostr(),
   storage: { persisted: true }, app: { installed: false, canInstall: false }, backedUp: true, ...o });
 const ids = (h) => h.reasons.map((r) => r.id);
-const INSTALL_TEXT = "Satori works while it's open. Install it: it stays open in its own window, and keeps your keys.";
+const INSTALL_TEXT = 'Install it: it opens in its own window, and keeps your keys.';
 
 describe('ok: predicting', () => {
   test('central took predictions within the window; Base not staked with no SATORI; nothing subscribed', () => {
@@ -463,11 +463,11 @@ describe('Install, as advice on Home, once (docs/design/pwa.md#install): whereve
     expect(h.action).toEqual({ id: 'install', text: INSTALL_TEXT, button: 'Install', do: 'install', dismiss: 'Not now' });
   });
   test.each([
-    ['ios', "Satori works while it's open. Add it to your Home Screen (Share › Add to Home Screen): it opens on its own screen and keeps "
+    ['ios', "Add it to your Home Screen (Share › Add to Home Screen): it opens on its own screen and keeps "
       + 'your keys. The added app starts empty: set it up there, or restore it from your 24 words.'],
-    ['mac', "Satori works while it's open. Add it to the Dock (File › Add to Dock): it stays open in its own window and keeps your keys. "
+    ['mac', "Add it to the Dock (File › Add to Dock): it opens in its own window and keeps your keys. "
       + 'The added app starts empty: set it up there, or restore it from your 24 words.'],
-    ['android', "Satori works while it's open. Add it to your Home screen (the browser's menu › Add app to Home screen): it opens in "
+    ['android', "Add it to your Home screen (the browser's menu › Add app to Home screen): it opens in "
       + 'its own window.'],
   ])('no prompt (%s): how to add it, and Got it', (addTo, text) => {
     const h = health({ app: app({ addTo }) });

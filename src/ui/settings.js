@@ -20,10 +20,10 @@ const walletName = () => state.wallets.wallets.find((w) => w.active)?.name ?? ''
 export const RESET_ROUTE = '#settings/reset';
 
 /** How Satori runs (say it plainly), on Setup and in Settings › This device. */
-const RUNS_WHILE_OPEN = "Satori works while it's open. Leave it open, or install it, and it predicts on its own.";
+const RUNS = "Satori predicts when you open it. Once a day is enough: it needn't stay open.";
 export const runsText = () => (runsDaily() && state.daily?.on !== false
   ? "Satori predicts on its own while it's open, and once a day with the app closed." // the phone app's daily run
-  : here(RUNS_WHILE_OPEN, "Satori works while it's open. Leave it open and it predicts on its own."));
+  : RUNS);
 
 /**
  * Install Satori (Chromium's prompt), or this browser's way to add it (iOS, Safari on a Mac, Firefox on Android:
