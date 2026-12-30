@@ -73,15 +73,14 @@ test('a first visit: Setup at once while the engine downloads; the keys wait for
   expect(await page.evaluate(async () => (await window.satori.status()).wallet)).toMatch(/^0x[0-9a-fA-F]{40}$/);
 });
 
-test('Create\'s word check skipped: Home\'s Back up card, storage kept or not, until the wallet\'s words are shown in Backup', async ({ context, page }) => {
+for (const [way, presses] of [['word check skipped', ['I wrote them down', 'Skip for now']], ['words left for Later', ['Later']]]) test(`Create's ${way}: Home's Back up card, storage kept or not, until the wallet's words are shown in Backup`, async ({ context, page }) => {
   await stubCentral(context);
   await page.addInitScript(() => { StorageManager.prototype.persisted = async () => true; StorageManager.prototype.persist = async () => true; });
   await page.goto('/');
   await expect.poll(() => screen(page), { timeout: LOAD_TIMEOUT }).toBe('setup');
   await page.getByRole('button', { name: 'Create a wallet' }).click();
   const words = await visible(page.locator('ol.words li')).allTextContents();
-  await page.getByRole('button', { name: 'I wrote them down' }).click();
-  await page.getByRole('button', { name: 'Skip for now' }).click();
+  for (const name of presses) await page.getByRole('button', { name, exact: true }).click();
   await visible(page.getByLabel('Passphrase', { exact: true })).fill(PASS);
   await page.getByLabel('Repeat passphrase').fill(PASS);
   await page.getByRole('button', { name: 'Create', exact: true }).click();

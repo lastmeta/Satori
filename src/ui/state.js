@@ -62,7 +62,7 @@ export const state = reactive({
   backupKey: '', // alias, wallet: the private key (0x hex); nostr: the nsec
   backupHex: '', // nostr: the secret (hex)
   backupAt: null, // when the wallet's backup was confirmed (meta.backup_at), or null
-  backupSkipped: false, // Create's word check was skipped (meta.backup_skipped_at): Home asks for the backup until it is confirmed
+  backupSkipped: false, // Create's words left for Later or their check skipped (meta.backup_skipped_at): Home asks for the backup until it is confirmed
   copied: '',
   invitedBy: null, // the ?ref= this page was opened with (main.js): Set up's card says who invited
   shareSaid: false, // Share copied the invite link: the line saying what it earns (view.js)

@@ -561,7 +561,7 @@ export const noticesOf = (rows, now) => rows.filter((r) => r.kind === 'setting' 
  * @param {boolean} [o.installDismissed] the Install card was put away on this device (Not now, Got it)
  * @param {number|null} [o.nextStepDismissed] when the next step's card was put away (Not now), s
  * @param {boolean} o.backedUp the wallet's words confirmed (meta.backup_at)
- * @param {boolean} [o.backupSkipped] Create's word check was skipped (meta.backup_skipped_at): the card shows, storage kept or not
+ * @param {boolean} [o.backupSkipped] Create's words left for Later or their check skipped (meta.backup_skipped_at): the card shows, storage kept or not
  * @param {number|null} o.since when the neuron began, if earlier than the rows show: the keys' creation, the log's first session
  * @param {{central, base, network}} [o.traffic] each traffic channel's last traffic, ms (src/traffic.js): channels[x].lastTraffic
  * @param {Object<string, object>} [o.work] the work in progress, { [task]: entry } (src/neuron/work.js): the tones, `work`

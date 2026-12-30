@@ -12,6 +12,11 @@ newest first. The current reference is /llms.txt; read that first. An entry's
   contract's once one of its calls has.
 - **Published Network Streams**, empty, says it lists the streams you subscribe to.
 
+## Changed 2026-12-30 (the words can wait)
+
+- Setup's words screen has **Later** (`words-later`) under "I wrote them down": straight to the passphrase, with no word
+  check. No backup is confirmed, so Home asks for it until the words are shown in Settings › Backup.
+
 ## Changed 2026-12-30 (the Evrmore card can import another wallet)
 
 - Till Dec 31 ends, `evrmore-card` with no SATORI found has **Import another wallet** (`evrmore-import`): a new wallet

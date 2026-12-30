@@ -653,8 +653,8 @@ const storeKeys = (next) => work.run('keys', async (step) => {
 });
 
 /**
- * The keys, then the neuron; backedUp: the wallet's words were confirmed, given or brought; backupSkipped: Create's word
- * check was skipped, so Home asks for the backup (docs/design/health.md). On a first visit the database may still be
+ * The keys, then the neuron; backedUp: the wallet's words were confirmed, given or brought; backupSkipped: Create's words
+ * were left for Later or their check skipped, so Home asks for the backup (docs/design/health.md). On a first visit the database may still be
  * loading: Setup says "Finishing setup… downloading the engine, 3.2 of 7.6 MB".
  */
 async function saveKeys(r, { backedUp = false, backupSkipped = false, data = null, imported: brought = false } = {}) {
@@ -1125,7 +1125,7 @@ const connectTo = (rdns) => setup(async () => {
 /**
  * Setup, from the UI or an agent: one at a time, and only on the Setup screen. `makeRecord` → the keys, or null (not
  * yet). backedUp: the wallet's words were confirmed (Create), given (Restore) or brought (a Dockerized Neuron's files);
- * backupSkipped: Create's word check was skipped.
+ * backupSkipped: Create's words were left for Later, or their check skipped.
  */
 const setup = (makeRecord, { backedUp = false, backupSkipped = false, data = null, imported = false } = {}) => exclusive('setup', async () => {
   if (state.screen !== 'setup') throw new Error(`Already set up (screen: ${state.screen}).`);

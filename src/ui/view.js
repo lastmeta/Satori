@@ -160,8 +160,12 @@ function setup(a) {
       ${wordList(() => state.words)}
       <div class="actions">
         <button class="primary" @click="${a.toConfirm}">I wrote them down</button>
+        <button data-test="words-later" @click="${() => a.skipCheck()}">Later</button>
         <button @click="${() => a.goStep('choose')}">Back</button>
       </div>
+      <p class="muted small" data-test="words-later-note">No pen now? The wallet is still empty, so Later is fine: the words
+        stay in ${here('Settings › Backup', 'Menu › Settings › Backup, here in the Satori tab')}. Write them down before it
+        holds SATORI or ETH.</p>
     </div>
 
     <form data-secret data-test="confirm-form" hidden="${showStep('confirm')}" @submit="${(e) => a.confirmWords(form(e))}">

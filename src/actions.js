@@ -41,7 +41,7 @@ export function createActions(app) {
   } = app;
 
   let scanRun = 0; // the Scan running; Cancel, or a new Scan, ends the one before
-  let checkSkipped = false; // Create's word check skipped: no backup confirmed, and Home asks for it (docs/design/health.md)
+  let checkSkipped = false; // Create's words left for Later, or their check skipped: no backup confirmed, Home asks (docs/design/health.md)
   function wipePending() {
     app.pending?.wallet?.fill(0);
     app.pending = null;
@@ -123,9 +123,9 @@ export function createActions(app) {
       checkSkipped = false;
       goStep('passphrase');
     },
-    /** Create's word check, skipped: the wallet is made all the same, and Home's Back up card stays until its words are backed up. */
+    /** Create's words, left for Later, or their check skipped (el: its form): the wallet is made all the same, and Home's Back up card stays until its words are backed up. */
     skipCheck(el) {
-      el.reset();
+      el?.reset();
       checkSkipped = true;
       goStep('passphrase');
     },
