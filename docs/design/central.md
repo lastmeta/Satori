@@ -217,6 +217,11 @@ rewards with it. The app does the same in **Service › Pool**:
   **Unstake**: `DELETE /api/v1/lender/lend`. Central's refusals are shown as
   it words them (`Pool not found`, `Pool is not accepting new lenders`, a
   pool or a worker can't also stake with a pool).
+- **Worker**: a pool lists a worker without asking
+  (`GET /api/v1/pool/membership`, signed in by the alias), and Leave pool
+  (`DELETE`) undoes it. It asks first: the pool's owner has to add the app
+  again, and the Satori Service clears a reward address that pays that pool,
+  so the app reads it again. Agent: `leaveWorkerPool()`.
 - No wallet, no gas, nothing on chain: it is the Satori Service's record, as
   Lite's is. Agents: `pool()`, `openPools()`, `stakeWithPool(address)`,
   `unstakeFromPool()`.

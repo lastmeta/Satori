@@ -558,7 +558,7 @@ async function setCentral(raw) {
     await db.resetCentral();
     reward.reset(); // that one's reward address is not known yet, and the last one's words go with it
     pool.reset();
-    Object.assign(state, { rewardDone: '', rewardError: '', poolDone: '', poolError: '', workerPoolError: '' });
+    Object.assign(state, { rewardDone: '', rewardError: '', poolDone: '', poolError: '', workerPoolError: '', workerPoolAsk: false });
   }
   await db.set('central_url', url);
   if (moved) await activity.setting('central', url, url ? undefined : DEFAULT_CENTRAL); // Home notes it for 24 h
@@ -606,6 +606,8 @@ const setPool = (address) => exclusive(address == null || !String(address).trim(
 /** Leave the pool that lists this app as its worker (a pool does that without asking), from Service › Worker or an agent. → its status */
 const leaveWorkerPool = () => exclusive('leave', async () => {
   const st = await pool.leave();
+  state.workerPoolAsk = false;
+  await readRewardNow(); // the Satori Service clears a reward address that paid the pool left
   if (st.error) throw new Error(st.error);
   return st;
 }, 'poolBusy');

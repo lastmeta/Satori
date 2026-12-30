@@ -905,7 +905,9 @@ export function createActions(app) {
       if (input) input.value = address;
     },
     readPool: () => void readPoolNow(),
-    /** Service › Worker: Leave pool. */
+    /** Service › Worker: Leave pool asks first (`false`: stop asking). */
+    askLeaveWorkerPool(on) { Object.assign(state, { workerPoolAsk: on, workerPoolError: '' }); },
+    /** Its yes. */
     leaveWorkerPool: shownAt('workerPoolError', () => leaveWorkerPool()),
     readReward: () => void (app.reward && readRewardNow()),
     /** The Wallets card (docs/design/wallets.md#several-wallets): Add, Switch, and Remove after it asks. */

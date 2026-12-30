@@ -233,7 +233,11 @@ export function workerPoolCard(a) {
     <p class="muted small">A pool can list this app as one of its workers without asking. If that pool isn't yours, leave it.</p>
     <div class="id"><span class="label">Pool</span><span data-test="worker-pool-now">${() => (p().reading && !p().at ? 'Reading…'
       : p().worker ? `${p().worker.name ? `${p().worker.name} · ` : ''}${shortHash(p().worker.address)}` : p().workerError ? 'Unknown' : 'None')}</span>
-      <button class="small-btn" type="button" data-test="worker-pool-leave" hidden="${() => !p().worker}" disabled="${() => !!state.poolBusy}" @click="${a.leaveWorkerPool}">${() => (state.poolBusy === 'leave' ? 'Leaving…' : 'Leave pool')}</button></div>
+      <button class="small-btn" type="button" data-test="worker-pool-leave" hidden="${() => !p().worker || state.workerPoolAsk}" @click="${() => a.askLeaveWorkerPool(true)}">Leave pool</button></div>
+    <div class="confirm" data-test="worker-pool-confirm" hidden="${() => !p().worker || !state.workerPoolAsk}">
+      <p class="small">${() => `Leave ${p().worker?.name || shortHash(p().worker?.address ?? '')}? Its owner has to add you again. A reward address that pays it is cleared.`}</p>
+      <div class="actions"><button type="button" data-test="worker-pool-yes" disabled="${() => !!state.poolBusy}" @click="${a.leaveWorkerPool}">${() => (state.poolBusy === 'leave' ? 'Leaving…' : 'Leave pool')}</button><button type="button" @click="${() => a.askLeaveWorkerPool(false)}">Cancel</button></div>
+    </div>
     <p class="error small" role="alert" data-test="worker-pool-error" hidden="${() => !state.workerPoolError}">${() => state.workerPoolError}</p>
   </section>`;
 }

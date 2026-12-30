@@ -122,6 +122,7 @@ export const state = reactive({
   poolDone: '',
   poolError: '',
   workerPoolError: '',
+  workerPoolAsk: false, // the Worker card asking before it leaves
   rewardBusy: '',
   rewardLine: '',
   rewardDone: '',

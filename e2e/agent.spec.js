@@ -240,9 +240,19 @@ test('a pool by call and on Settings: the open pools, stake with one, unstake (d
 
   // a pool lists this app as its worker without asking: the Worker card shows it, and Leave pool takes it off
   stub.workerOf = { address: big, pool_name: 'big pool' };
+  stub.reward = big;
+  await call(page, 'rewardAddress');
+  await expect(page.locator('[data-test=reward-address]')).toBeVisible();
   expect(await call(page, 'pool')).toMatchObject({ workerOf: { address: big, name: 'big pool' } });
   await expect(page.locator('[data-test=worker-pool-now]')).toContainText('big pool');
+  await page.click('[data-test=worker-pool-leave]'); // asks first
+  await expect(page.locator('[data-test=worker-pool-confirm]')).toContainText('Leave big pool? Its owner has to add you again.');
+  await page.locator('[data-test=worker-pool-confirm] button', { hasText: 'Cancel' }).click();
+  await expect(page.locator('[data-test=worker-pool-confirm]')).toBeHidden();
+  expect(stub.workerOf).not.toBe(null);
   await page.click('[data-test=worker-pool-leave]');
+  await page.click('[data-test=worker-pool-yes]');
+  await expect(page.locator('[data-test=reward-address]')).toBeHidden(); // cleared by the Service, and read again
   await expect(page.locator('[data-test=worker-pool-now]')).toHaveText('None');
   await expect(page.locator('[data-test=worker-pool-leave]')).toBeHidden();
   expect(stub.workerOf).toBe(null);

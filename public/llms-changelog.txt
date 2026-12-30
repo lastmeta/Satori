@@ -12,6 +12,11 @@ newest first. The current reference is /llms.txt; read that first. An entry's
   contract's once one of its calls has.
 - **Published Network Streams**, empty, says it lists the streams you subscribe to.
 
+## Changed 2026-12-30 (Leave pool asks first)
+
+- Service › Worker's **Leave pool** asks before it leaves: the pool's owner has to add you again, and a reward address
+  that pays the pool is cleared. `leaveWorkerPool()` does as before, then reads the reward address again.
+
 ## Changed 2026-12-30 (after Dec 31 the Evrmore lines say it closed)
 
 - From the person's own midnight ending Dec 31, Setup's `evrmore-note` says that was the last day to get a key in, and

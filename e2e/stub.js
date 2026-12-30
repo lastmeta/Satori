@@ -138,8 +138,11 @@ export async function stubCentral(context, { url = CENTRAL, relays = [], rpc = n
       if (!signedIn(h)) return reply(route, 401, { detail: 'bad token' });
       if (req.method() === 'GET') return reply(route, 200, { pool_address: stub.workerOf?.address ?? null, pool_name: stub.workerOf?.pool_name ?? null });
       if (!stub.workerOf) return reply(route, 404, { detail: 'Not in a pool' });
+      // central: a reward address that pays the pool left is cleared with it
+      const cleared = !!stub.reward && stub.reward.toLowerCase() === stub.workerOf.address.toLowerCase();
+      if (cleared) stub.reward = null;
       stub.workerOf = null;
-      return reply(route, 200, { message: 'Left the pool' });
+      return reply(route, 200, { message: 'Left the pool', reward_address_cleared: cleared });
     }
     if (pathname === '/api/v1/lender/lend' && ['POST', 'DELETE'].includes(req.method())) {
       const body = req.postData();

@@ -1009,8 +1009,10 @@ the page's JS context:
   "Pool is not accepting new lenders"). Service › Pool.
 - `await satori.leaveWorkerPool()` → `pool()`'s answer (only on the person's
   request): takes this app off the pool that lists it as its worker. Free: the
-  alias signs it. Throws "No pool lists this app as its worker." or the Satori
-  Service's refusal in its words. Service › Worker.
+  alias signs it. The Satori Service clears a reward address that pays that pool,
+  and the app reads it again. Throws "No pool lists this app as its worker." or
+  the Satori Service's refusal in its words. Service › Worker, whose Leave pool
+  asks first; this call does not.
 - `await satori.setAside()` → status, only on the `damaged` screen and only
   on the person's request: the database file that won't open is set aside as
   `satori-mvp.duckdb.corrupt-<time>` (never deleted; their keys are in it),
