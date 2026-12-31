@@ -6,7 +6,7 @@ import { POLL_EVERY_S } from './index.js';
 import { leading, workText, HERO } from './work.js';
 import { nextStep } from './play.js';
 import { SERVICE_STAKE } from '../central/index.js';
-import { here, dataLost } from '../ui/phone.js';
+import { here, dataLost, runsDaily } from '../ui/phone.js';
 
 export const CADENCE_S = POLL_EVERY_S; // 11 h, Lite's
 export const GRACE_S = 3600;
@@ -17,6 +17,7 @@ export const SLEEP_S = 900; // a heartbeat this late: the page did not run (clos
 export const KEEP_S = 90 * 86400;
 export const RELAY_GRACE_S = 600; // a relay reconnecting counts as up this long (its backoff reaches 5 min)
 export const DAYS = 30;
+export const PHONE_DAYS = 14; // of them, what a phone's strip shows (src/ui/home.js) and the reminder's offer looks at
 export const FEED = 20;
 export const NOTICE_S = 86400; // an address change is noted on Home this long
 
@@ -33,7 +34,7 @@ export const LEVEL = {
   'central-failed': 'warn', 'wallet-mismatch': 'warn', 'not-registered': 'warn', 'gas-low': 'warn', 'base-skipped': 'warn',
   'base-stuck': 'warn', 'base-unreachable': 'warn',
   'central-paused': 'idle', asleep: 'idle', starting: 'idle',
-  backup: 'advice', 'next-step': 'advice', stake: 'advice', 'staked-elsewhere': 'advice', install: 'advice', 'relay-down': 'advice',
+  backup: 'advice', reminder: 'advice', 'next-step': 'advice', stake: 'advice', 'staked-elsewhere': 'advice', install: 'advice', 'relay-down': 'advice',
   'base-unused-unreachable': 'note',
 };
 export const PRIORITY = Object.keys(LEVEL);
@@ -365,6 +366,21 @@ function installReason({ app, installDismissed }) {
   return [];
 }
 
+/** What the daily reminder does, however the app plays and whatever is staked (src/pwa/wake.js): Settings' words and the Home card's. */
+export const REMINDS = "Satori sends today's predictions if it can, or reminds you to open it.";
+
+/**
+ * The daily reminder, as advice, for someone who missed a day (docs/design/push.md): a day of the last PHONE_DAYS (what
+ * every strip shows, a phone's too) the app never ran ('closed' and not `ran`: a closed day that ran had nothing due), a
+ * browser that can take the reminder, the reminder off, and no phone app running the day itself. Till it is turned on, or
+ * put away on this device (Not now).
+ */
+function reminderReason({ days, reminder, reminderDismissed }) {
+  if (!reminder?.supported || reminder.on || reminderDismissed || runsDaily() || !days.slice(-PHONE_DAYS).some((d) => d.code === 'closed' && !d.ran)) return [];
+  return [reason('reminder', null, { text: `Missed a day? Each day at this time, ${REMINDS}`,
+    button: 'Turn on reminder', act: { do: 'remind' }, dismiss: 'Not now' })];
+}
+
 // ── the tone: the colour Home shows (docs/design/health.md#the-tone) ──
 
 /**
@@ -566,6 +582,8 @@ export const noticesOf = (rows, now) => rows.filter((r) => r.kind === 'setting' 
  * @param {{installed: boolean, canInstall: boolean, addTo?: string|null}} o.app
  * @param {boolean} [o.installDismissed] the Install card was put away on this device (Not now, Got it)
  * @param {number|null} [o.nextStepDismissed] when the next step's card was put away (Not now), s
+ * @param {{supported: boolean, on: boolean}} [o.reminder] the daily reminder, as src/pwa/push.js reads it (state.reminder)
+ * @param {boolean} [o.reminderDismissed] its Home card was put away on this device (Not now)
  * @param {boolean} o.backedUp the wallet's words confirmed (meta.backup_at)
  * @param {boolean} [o.backupSkipped] Create's words left for Later or their check skipped (meta.backup_skipped_at): the card shows, storage kept or not
  * @param {number|null} o.since when the neuron began, if earlier than the rows show: the keys' creation, the log's first session
@@ -574,12 +592,12 @@ export const noticesOf = (rows, now) => rows.filter((r) => r.kind === 'setting' 
  * @returns {{status, tone, title, line, action, days, channels, feed, reasons, work, notices}}
  */
 export function healthOf({ now, rows = [], central, base, nostr, storage, app, backedUp, backupSkipped = false, installDismissed = false, nextStepDismissed = null,
-  since = null, traffic, work = {} }) {
+  reminder, reminderDismissed = false, since = null, traffic, work = {} }) {
   const sessions = sessionsOf(rows, now);
   const days = daysOf(rows, now, since, DAYS, base?.lastPlay?.at ?? null);
   const c = centralReasons({ now, rows, sessions, central, work });
   const reasons = [...c.out, ...baseReasons({ rows, base }), ...networkReasons({ nostr, now }), ...installReason({ app, installDismissed }),
-    ...nextStepReason({ base, days, dismissed: nextStepDismissed, now })];
+    ...nextStepReason({ base, days, dismissed: nextStepDismissed, now }), ...reminderReason({ days, reminder, reminderDismissed })];
   if (!backedUp && (backupSkipped || storage?.persisted === false)) {
     reasons.push(reason('backup', null, { button: 'Back up', act: { do: 'backup' }, text: backupSkipped
       ? `Your wallet’s 24 words are not backed up yet. They are the only way to recover your wallet if ${dataLost()}.`

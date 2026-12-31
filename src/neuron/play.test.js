@@ -7,8 +7,9 @@ const base = (o = {}) => ({ config: 'bundled', round: 20, play: 'auto', lastBatc
 
 test('the player: the alias when staked with it, else the wallet; the reminder watches whoever sends today', () => {
   expect([playerOf('alias'), playerOf('none'), playerOf('other'), playerOf(null)]).toEqual(['alias', 'wallet', 'wallet', 'wallet']);
-  expect([sendsToday({ play: 'auto', staked: 'none' }), sendsToday({ play: 'manual', staked: 'none' }), sendsToday({ play: 'manual', staked: 'alias' })])
+  expect([sendsToday({ play: 'auto', staked: null }), sendsToday({ play: 'manual', staked: 'none' }), sendsToday({ play: 'manual', staked: 'alias' })])
     .toEqual(['alias', 'wallet', 'alias']);
+  expect(sendsToday({ play: 'manual', staked: null })).toBe(null); // the chain has not said whose stake it is: not known
 });
 
 test('nextStep: the first thing missing for the app to predict on the contract by itself (Home\'s nudge)', () => {

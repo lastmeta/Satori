@@ -405,6 +405,15 @@ test('starting: a new neuron polls at once, calm while it gets its first predict
   await expect.poll(() => central.polls).toEqual([1]); // after the register
   expect(h.days.at(-1)).toMatchObject({ code: 'closed', ran: true, today: true });
   expect(h.days.slice(0, -1).every((d) => d.code === 'before' && !d.ran)).toBe(true);
+  // a phone draws the last 14 of the 30, today last, under their name; a computer all 30
+  const computer = page.viewportSize();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.locator('[data-test=day]:visible')).toHaveCount(14);
+  await expect(page.locator('[data-test=day]').nth(15)).toBeHidden();
+  await expect(page.locator('[data-test=day]').nth(16)).toBeVisible();
+  await expect(page.locator('.days-tile .tile-h b:visible')).toHaveText('Last 14 days');
+  await page.setViewportSize(computer);
+  await expect(page.locator('[data-test=day]:visible')).toHaveCount(30);
   const before = page.locator('[data-test=day][data-code=before]');
   await expect(before).toHaveCount(29);
   await expect(before.first()).toHaveAttribute('title', /^\w+ \d+: Before this device$/);

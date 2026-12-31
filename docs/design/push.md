@@ -35,12 +35,24 @@ the proposal at once.
 (`src/ui/settings.js`, `src/pwa/push.js`). In a Satori phone app that runs the
 daily job, the daily run's row is in its place ([daily.md](daily.md)).
 
+Home offers it too, to someone who missed one of the last 14 days and has it off
+([health.md](health.md#reasons-in-priority-order), `reminder`): **Turn on
+reminder** there is On, as here; **Not now** puts the offer away on this device
+(`localStorage` `satori-reminder-advice`).
+
+<img src="../screenshots/home-reminder-phone-light.png" alt="Home after two missed days: the offer of the daily reminder, Turn on reminder and Not now" width="240"> <img src="../screenshots/home-reminder-phone-dark.png" alt="The same, dark" width="240">
+
 - **On**: asks for notification permission, subscribes
   (`pushManager.subscribe`, `userVisibleOnly`, the server's VAPID key from
   `GET /push/key`) and sends the subscription with the **player** and the
   device's time zone. The player is whom the chain is asked about: the alias
   (it sends the batch, and plays the Game when staked with it), or the wallet
-  when it plays the Game by hand itself (`reminderPlayer`, `src/main.js`).
+  when it plays the Game by hand itself (`sendsToday`, `src/neuron/play.js`).
+  It is asked as the server is told, not at the press: the chain may answer
+  while the permission prompt is open. By hand, while the chain has not said
+  whose stake it is, the player is not known, and a guess never replaces the
+  player the server has: only an On with none told yet tells the wallet, and
+  the alias follows once the chain says so.
 - **Off**: the server is told, the subscription dropped.
 - The browser's subscription is the switch's truth. The server is told only
   what changes (not at each start): the player, when it

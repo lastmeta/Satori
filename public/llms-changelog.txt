@@ -4,6 +4,15 @@ The history of what changed for agents and for people driving the page,
 newest first. The current reference is /llms.txt; read that first. An entry's
 "below" or "above" meant /llms.txt as it was then.
 
+## Changed 2027-01-01 (Home offers the daily reminder after a missed day)
+
+- `health()` has a new advice reason, `reminder`: one of the last 14 of `days` is `closed` and not `ran`, this browser can take the
+  daily reminder, it is off (and no phone app runs the day itself). Its `action` has `do: 'remind'`
+  (`setReminder(true)`, only on the person's request), `button` "Turn on reminder" and `dismiss` "Not now". It ranks
+  under `backup`, above `next-step`, `stake`, `staked-elsewhere` and `install`.
+- `satori.dismiss('reminder')` puts it away on this device.
+- Home: `action-reminder-error` says why the press did not turn it on (notifications blocked, the server's answer).
+
 ## Changed 2027-01-01 (a nonce already used)
 
 - A transaction Base refuses because its nonce is already used (this wallet sent from another tab or device, or the

@@ -33,7 +33,7 @@ export function createAgent(app) {
     DEFAULTS, VERSION, actions, addWallet, adminAction, backupOf, baseAction, centralStatus, centralUuid, connectTo,
     dayDetail, detailOf, devFeeAction, exclusive, finishUpdate, go, listModels, lock, marketAction, nameWallet, orderWallets,
     backupFile, exportModels, importModels, nowS, playCalls, pollNow, setServicePaused, readAdmin, readDevFee, readPoolNow, readRewardNow, readRoles, readSafe, refreshBase, refreshNostr,
-    relinkWallet, reminderPlayer, removeWallet, restoreKeys, retrainOf, roleAction, safeAction, session, setAsideDb, importAgain,
+    relinkWallet, removeWallet, restoreKeys, retrainOf, roleAction, safeAction, session, setAsideDb, importAgain,
     setBaseSettings, setCentral, setAliasFor, setPool, setReward, setSubscribed, setup, since, switchWallet, theSafe, unlock, walletOps,
     work, leaveWorkerPool, deriveSubWallets, useSubWallet, resetPassphrase, checkEvrmore,
     runDaily, setDaily, dailyStatus,
@@ -189,7 +189,8 @@ export function createAgent(app) {
       return healthOf({ now: nowS(), rows: app.activity.rows(), central: await centralStatus(), base: await app.base.status(),
         nostr: await nostrStatus(), storage: await storage(), app: { ...state.app }, backedUp: !!state.backupAt,
         backupSkipped: state.backupSkipped, since: since(),
-        installDismissed: state.installDismissed, nextStepDismissed: state.nextStepDismissed, traffic: lastTraffic(), work: work.all() });
+        installDismissed: state.installDismissed, nextStepDismissed: state.nextStepDismissed, reminder: state.reminder,
+        reminderDismissed: state.reminderDismissed, traffic: lastTraffic(), work: work.all() });
     },
     /**
      * Show a tab: 'home' | 'models' | 'streams' | 'wallet' | 'settings' (also #home … #settings in the URL), or a model's
@@ -475,12 +476,12 @@ export function createAgent(app) {
     /** One day of Home's strip ('2026-10-24', local): when the app predicted, on the Satori Service and the contract, and how those did. */
     async day(date) { ready(); return dayDetail(String(date)); },
     /**
-     * Put away Home's advice card ('install': Install, kept on this device; 'next-step': the next step, for 3 days) or the
-     * recovered-database notice ('notice').
+     * Put away Home's advice card ('install': Install, and 'reminder': the offer of the daily reminder, both kept on this
+     * device; 'next-step': the next step, for 3 days) or the recovered-database notice ('notice').
      */
     dismiss(what) {
       if (what === 'notice') return void actions.dismissNotice();
-      if (what !== 'install' && what !== 'next-step') throw new Error("dismiss: 'install', 'next-step' or 'notice'.");
+      if (!['install', 'reminder', 'next-step'].includes(what)) throw new Error("dismiss: 'install', 'reminder', 'next-step' or 'notice'.");
       actions.dismissAdvice(what);
     },
     /** Nostr: the key, the relays and their state, the subscribed streams with the latest observation and our `_pred`. */
@@ -695,12 +696,12 @@ export function createAgent(app) {
     async setPlay(mode) { ready(); const v = await app.base.setPlay(mode); state.base = v; return v; },
     /**
      * The daily reminder (docs/design/push.md): on, this browser asks for notification permission and subscribes; once a
-     * day, if today's predictions aren't in, the app sends them in the background, or a notification reminds the person.
+     * day the app sends today's predictions in the background if it can, or a notification reminds the person to open it.
      * → reminder() */
     async setReminder(on) {
       ready();
       if (typeof on !== 'boolean') throw new Error('setReminder(true) or setReminder(false).');
-      await turnReminder(on, reminderPlayer());
+      await turnReminder(on);
       return this.reminder();
     },
     /**

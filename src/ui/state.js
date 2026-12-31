@@ -1,7 +1,7 @@
 // The UI's one reactive state (ArrowJS). main.js and src/pwa/ write it; the screens read it.
 import { reactive } from '@arrow-js/core';
 import { themeOf } from './theme.js';
-import { readPref, readTime, SORT_KEY, INSTALL_KEY, NEXT_STEP_KEY } from './prefs.js';
+import { readPref, SORT_KEY } from './prefs.js';
 
 export const state = reactive({
   screen: 'loading', // loading | elsewhere | fatal | damaged (the database file won't open) | setup | finish (an earlier version's wallet: Unlock once) | home
@@ -192,12 +192,11 @@ export const state = reactive({
   // the installed app (docs/design/pwa.md): status().app (addTo: how this browser adds Satori without a prompt, or
   // null), status().storage; the Install card put away on this device (Not now, Got it)
   app: { installed: false, canInstall: false, update: false, addTo: null },
-  installDismissed: readPref(INSTALL_KEY, ['dismissed'], '') === 'dismissed',
-  nextStepDismissed: readTime(NEXT_STEP_KEY), // Home's next-step card put away (Not now), s
+  installDismissed: false, nextStepDismissed: null, reminderDismissed: false, // Home's cards put away (next step: when, s): read by main.js boot
   phone: false, // a phone (a coarse pointer, or a small screen): Home's hero says "Keep Satori open · " while it works
   storage: null, // { persisted, usage, quota }
   daily: null, // the phone app's daily run (src/neuron/daily.js status()), read where that app runs it: Settings' row
-  reminder: { supported: false, on: false, minute: null, note: '', busy: false, error: '', once: null }, // the daily reminder (src/pwa/push.js); once: the Game's Remind me (unix s)
+  reminder: { supported: false, on: false, minute: null, note: '', busy: false, error: '', once: null, read: false }, // the daily reminder (src/pwa/push.js); once: the Game's Remind me (unix s); read: the switch's state is read
   version: '', // browser-<package version>+<git short sha> (main.js; Settings › This device)
   theme: themeOf(), // Settings → Appearance: 'system' | 'light' | 'dark', this device's (src/ui/theme.js)
   systemDark: globalThis.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false, // what 'system' shows (main.js keeps it)

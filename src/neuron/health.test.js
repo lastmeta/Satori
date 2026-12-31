@@ -1,7 +1,7 @@
 // The health rules (docs/design/health.md) on fabricated logs: every status,
 // every reason and the action priority, open time and missed work, the day
 // strip, the chips and the feed.
-import { describe, expect, test } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import {
   healthOf, toneOf, missedBy, openTime, sessionsOf, isGood, daysOf, feedOf, PRIORITY, LEVEL, WINDOW_S, FIRST_S, CADENCE_S, DAYS, RELAY_GRACE_S,
   fmtAgo, fmtIn, fmtDur,
@@ -31,6 +31,7 @@ const health = (o = {}) => healthOf({ now: NOW, rows: running(), central: centra
   storage: { persisted: true }, app: { installed: false, canInstall: false }, backedUp: true, ...o });
 const ids = (h) => h.reasons.map((r) => r.id);
 const INSTALL_TEXT = 'Install it: it opens in its own window, and keeps your keys.';
+const REMIND_TEXT = "Missed a day? Each day at this time, Satori sends today's predictions if it can, or reminds you to open it.";
 
 describe('ok: predicting', () => {
   test('central took predictions within the window; Base not staked with no SATORI; nothing subscribed', () => {
@@ -429,7 +430,7 @@ test('each reason\'s level (docs/design/health.md): bad, warn, idle (a calm stat
     'central-failed': 'warn', 'wallet-mismatch': 'warn', 'not-registered': 'warn', 'gas-low': 'warn', 'base-skipped': 'warn',
     'base-stuck': 'warn', 'base-unreachable': 'warn',
     'central-paused': 'idle', asleep: 'idle', starting: 'idle',
-    backup: 'advice', 'next-step': 'advice', stake: 'advice', 'staked-elsewhere': 'advice', install: 'advice', 'relay-down': 'advice',
+    backup: 'advice', reminder: 'advice', 'next-step': 'advice', stake: 'advice', 'staked-elsewhere': 'advice', install: 'advice', 'relay-down': 'advice',
     'base-unused-unreachable': 'note',
   });
   expect(PRIORITY).toEqual(Object.keys(LEVEL)); // highest first: every advice after every warn and bad
@@ -482,6 +483,66 @@ describe('Install, as advice on Home, once (docs/design/pwa.md#install): whereve
   test('below the backup and Stake: one card at a time', () => {
     const h = health({ app: app({ canInstall: true }), storage: { persisted: false }, backedUp: false });
     expect([ids(h), h.action.id]).toEqual([['backup', 'install'], 'backup']);
+  });
+});
+
+describe('the daily reminder, as advice on Home, for someone who missed a day (docs/design/push.md)', () => {
+  const can = { supported: true, on: false };
+  /** Open three days ago, then not again till today: the two days between never ran the app. */
+  const away = () => [open(NOW - 3 * D - H, NOW - 3 * D), ...running()];
+  const offer = (o = {}) => health({ rows: away(), reminder: can, ...o });
+  afterEach(() => vi.unstubAllGlobals());
+
+  test('a day the app never ran, a browser that can take it, the reminder off: the card, with Turn on reminder and Not now', () => {
+    const h = offer();
+    expect(h.days.slice(-4).map((d) => [d.code, d.ran])).toEqual([['closed', true], ['closed', false], ['closed', false], ['full', true]]);
+    expect(h.reasons).toEqual([{ id: 'reminder', status: 'advice', channel: null, text: REMIND_TEXT }]);
+    expect(h.action).toEqual({ id: 'reminder', text: REMIND_TEXT, button: 'Turn on reminder', do: 'remind', dismiss: 'Not now' });
+    expect(h).toMatchObject({ status: 'ok', tone: 'idle', title: 'Predicted', line: 'Sent 83 predictions 2 h ago · next in 9 h' }); // advice
+  });
+
+  test('none missed: a closed day the app ran had nothing due, and the days before this device are not missed', () => {
+    const ran = health({ rows: [open(NOW - 2 * D, NOW - 2 * D), open(NOW - D, NOW - D), ...running()], reminder: can });
+    expect(ran.days.slice(-3).map((d) => [d.code, d.ran])).toEqual([['closed', true], ['closed', true], ['full', true]]);
+    expect(ids(ran)).toEqual([]);
+    const fresh = health({ reminder: can });
+    expect(fresh.days.slice(-3).map((d) => d.code)).toEqual(['before', 'before', 'full']);
+    expect(ids(fresh)).toEqual([]);
+  });
+
+  test('only the days a phone shows are looked at, the last 14: a day missed before them is not offered over a strip with no gap', () => {
+    /** Open every day for three weeks, but for the one `ago` days back. */
+    const missed = (ago) => health({ reminder: can,
+      rows: [...Array.from({ length: 20 }, (_, i) => 20 - i).filter((n) => n !== ago).map((n) => open(NOW - n * D, NOW - n * D)), ...running()] });
+    const oldestShown = missed(13);
+    expect(oldestShown.days.at(-14)).toMatchObject({ code: 'closed', ran: false });
+    expect(ids(oldestShown)).toEqual(['reminder']);
+    const justBefore = missed(14);
+    expect(justBefore.days.at(-15)).toMatchObject({ code: 'closed', ran: false });
+    expect(ids(justBefore)).toEqual([]);
+  });
+
+  test('none when it is on, when this browser cannot take it, before the app knows, or put away on this device', () => {
+    expect(ids(offer({ reminder: { supported: true, on: true } }))).toEqual([]);
+    expect(ids(offer({ reminder: { supported: false, on: false } }))).toEqual([]);
+    expect(ids(offer({ reminder: undefined }))).toEqual([]);
+    expect(ids(offer({ reminderDismissed: true }))).toEqual([]);
+  });
+
+  test('none where the phone app runs the day itself', () => {
+    vi.stubGlobal('window', { satoriGoDaily: true });
+    expect(ids(offer())).toEqual([]);
+  });
+
+  test('below the backup, above the other advice; a warn keeps the card', () => {
+    const all = offer({ storage: { persisted: false }, backedUp: false, app: { installed: false, canInstall: true },
+      base: base({ play: 'auto', wallet: { satori: '0', eth: '0', staked: 'none' } }),
+      nostr: nostr({ subscriptions: [sub], relays: [{ url: 'wss://a', state: 'open' }, { url: 'wss://b', state: 'closed', downSince: 0 }] }) });
+    expect(ids(all)).toEqual(['backup', 'reminder', 'next-step', 'install', 'relay-down']);
+    expect(ids(offer({ base: base({ wallet: { satori: '100', eth: '0.1', staked: 'none' } }) }))).toEqual(['reminder', 'stake']);
+    expect(ids(offer({ base: base({ wallet: { satori: '100', eth: '0.1', staked: 'other' } }) }))).toEqual(['reminder', 'staked-elsewhere']);
+    const low = offer({ base: staked({ alias: { power: '5', lowEth: true, batchesLeft: 2, eth: '0' } }) });
+    expect([ids(low), low.action.id]).toEqual([['gas-low', 'reminder'], 'gas-low']);
   });
 });
 
@@ -556,6 +617,8 @@ describe("the title: is my neuron predicting, on the channels that pay (central,
     asleep: (i) => i,
     starting: (i) => i,
     backup: (i) => ({ ...i, storage: { persisted: false }, backedUp: false }),
+    // away two days, then back: a browser that can take the reminder, off
+    reminder: (i) => ({ ...i, rows: [open(NOW - 3 * D, NOW - 3 * D), ...i.rows], reminder: { supported: true, on: false } }),
     'next-step': (i) => ({ ...i, rows: [open(NOW - 2 * D - 4 * H, NOW - 2 * D - 4 * H), open(NOW - D - 4 * H, NOW - D - 4 * H), ...i.rows],
       base: staked({ play: 'manual' }) }), // opened on 3 days, staked, by hand: Turn on Automatic
     stake: (i) => ({ ...i, base: base({ wallet: { satori: '100', staked: 'none' } }) }),
@@ -592,6 +655,7 @@ describe("the title: is my neuron predicting, on the channels that pay (central,
     asleep:             [X,                       'A idle –',              'P idle –',              X,                       X,                       X],
     starting:           ['S idle –',              X,                       X,                       X,                       X,                       X],
     backup:             ['S idle backup',         'A idle backup',         'P idle backup',         'P ok backup',           'P warn central-failed', 'N bad central-failing'],
+    reminder:           ['S idle reminder',       'A idle reminder',       'P idle reminder',       'P ok reminder',         'P warn central-failed', 'N bad central-failing'],
     'next-step':        ['S idle next-step',      'A idle next-step',      'P idle next-step',      'P ok next-step',        'P warn central-failed', 'N bad central-failing'],
     stake:              ['S idle stake',          'A idle stake',          'P idle stake',          'P ok stake',            'P warn central-failed', 'N bad central-failing'],
     'staked-elsewhere': ['S idle staked-elsewhere', 'A idle staked-elsewhere', 'P idle staked-elsewhere', 'P ok staked-elsewhere', 'P warn central-failed', 'N bad central-failing'],

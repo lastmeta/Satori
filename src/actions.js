@@ -23,7 +23,7 @@ import { CATALOG_SHOWN } from './ui/streams.js';
 import { listingOf } from './neuron/market.js';
 import { formatEther, getAddress, isAddress, parseEther } from 'viem';
 import { setTheme } from './ui/theme.js';
-import { writePref, readFavorites, writeFavorites, SORT_KEY, INSTALL_KEY, NEXT_STEP_KEY } from './ui/prefs.js';
+import { writePref, readFavorites, writeFavorites, SORT_KEY, INSTALL_KEY, NEXT_STEP_KEY, REMINDER_ADVICE_KEY } from './ui/prefs.js';
 import { pickIndexes, shortHash, claimLine, stepText, fmtNum } from './ui/format.js';
 import { applyUpdate, install } from './pwa/index.js';
 import { addressFromQr, cameraText, scanFor, SCAN_TEXT } from './ui/scan.js';
@@ -34,7 +34,7 @@ export function createActions(app) {
     ADMIN_DONE, DEFAULTS, DEV_FEE_DONE, addWallet, adminAction, autoLock, backupOf, baseAction, connectTo, dayDetail,
     devFeeAction, exclusive, finishUpdate, go, keyring, lock, marketAction, nameWallet, nowS, orderWallets, playCalls, pollNow, setServicePaused,
     readPoolNow, readRewardNow, reconnect, recordOf, refreshAdmin, refreshBase, refreshDevFee, refreshNostr, refreshRoles,
-    refreshSafe, relinkWallet, reminderPlayer, removeNeeds, removeWallet, restoreKeys, retiredText, roleAction, safeAction, setAliasFor, setDailyOn,
+    refreshSafe, relinkWallet, removeNeeds, removeWallet, restoreKeys, retiredText, roleAction, safeAction, setAliasFor, setDailyOn,
     session, setAsideDb, importAgain, setBaseSettings, setCentral, setPool, setReward, setSubscribed, setup, switchWallet, theSafe, unlock,
     walletOps, withWallet, leaveWorkerPool, deriveSubWallets, useSubWallet, resetPassphrase, checkNewWallet, checkEvrmore, showSubWallet,
     openWalletHere,
@@ -345,6 +345,7 @@ export function createActions(app) {
       else if (a.do === 'receive') { go('wallet', 'receive'); state.contractQr = state.wallet; } // the address, with its QR code
       else if (a.do === 'preload') { go('wallet', 'preload'); requestAnimationFrame(actions.preloadForm); }
       else if (a.do === 'auto') actions.setPlay('auto');
+      else if (a.do === 'remind') actions.setReminder(true); // Settings' On (docs/design/push.md)
       else if (a.do === 'relink') withWallet('card', actions.baseRelink);
       else if (a.do === 'backup') {
         go('settings', 'backup');
@@ -401,8 +402,8 @@ export function createActions(app) {
     pollNow: () => pollNow().catch((err) => console.error('[satori] poll', err)),
     install: () => install().catch((err) => console.warn('[satori] install', err)),
     /**
-     * Home's Install card put away (Not now, Got it): once, on this device (docs/design/pwa.md#install). The next step's
-     * (Not now): for 3 days.
+     * Home's Install card put away (Not now, Got it) and its offer of the daily reminder (Not now): once, on this device
+     * (docs/design/pwa.md#install, push.md). The next step's (Not now): for 3 days.
      */
     dismissAdvice(id) {
       if (id === 'next-step') {
@@ -410,9 +411,10 @@ export function createActions(app) {
         writePref(NEXT_STEP_KEY, String(state.nextStepDismissed));
         return;
       }
-      if (id !== 'install') return;
-      state.installDismissed = true;
-      writePref(INSTALL_KEY, 'dismissed');
+      const [flag, key] = { install: ['installDismissed', INSTALL_KEY], reminder: ['reminderDismissed', REMINDER_ADVICE_KEY] }[id] ?? [];
+      if (!key) return;
+      state[flag] = true;
+      writePref(key, 'dismissed');
     },
     update: applyUpdate,
     dismissNotice() { state.noticeDismissed = true; },
@@ -868,7 +870,7 @@ export function createActions(app) {
     async setReminder(on) {
       state.reminder = { ...state.reminder, busy: true, error: '' };
       try {
-        await turnReminder(on, reminderPlayer());
+        await turnReminder(on);
       } catch (err) {
         state.reminder = { ...state.reminder, error: errorText(err) };
       } finally {

@@ -382,7 +382,7 @@ details.card > summary { color: var(--text); font-weight: 600; }
 .evrmore-line { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
 .evrmore-line > p { margin: 0; font-size: 0.9rem; flex: 1 1 180px; overflow-wrap: anywhere; }
 
-.strip { display: grid; grid-template-columns: repeat(14, minmax(0, 1fr)); gap: 8px; } /* room for the outlines: today's and the opened day's never touch */
+.strip { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; } /* room for the outlines: today's and the opened day's never touch */
 /* a day: two halves, the Satori Service on top (off-chain), the Satori contract below (on-chain), each its own colour */
 .cell { aspect-ratio: 1 / 2.4; min-width: 0; min-height: 0; display: grid; grid-template-rows: 1fr 1fr; gap: 2px; border-radius: 4px; }
 .cell .half { display: block; border-radius: 3px; background: var(--cell-off); }
@@ -392,7 +392,7 @@ details.card > summary { color: var(--text); font-weight: 600; }
 [data-half="error"] { background: var(--bad) !important; }
 .cell[data-code="before"] { border: 1px dashed var(--muted); opacity: 0.5; } /* before this app: an empty slot */
 .cell[data-code="before"] .half { background: none; }
-.strip .cell:nth-child(-n+16) { display: none; } /* the phone shows the last 14 of 30 */
+.strip .cell.older { display: none; } /* the phone shows the last PHONE_DAYS (src/neuron/health.js) */
 button.cell { padding: 0; border: 0; background: none; cursor: pointer; }
 button.cell:disabled { cursor: default; }
 .cell[aria-pressed="true"] { outline: 2px solid var(--accent); outline-offset: 1px; }
@@ -951,8 +951,7 @@ a.mrow:hover { background: color-mix(in srgb, var(--accent-soft) 55%, transparen
   .dash > .how-tile { order: 7; }
   .dash > .feed-tile { order: 8; }
   .engine { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 1.5fr); align-items: start; }
-  .strip { grid-template-columns: repeat(30, minmax(0, 1fr)); }
-  .strip .cell:nth-child(-n+16) { display: grid; }
+  .strip .cell.older { display: grid; }
 }
 a.chan { color: var(--text); text-decoration: none; }
 a.chan:hover { border-color: var(--muted); }

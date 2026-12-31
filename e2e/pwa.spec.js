@@ -8,6 +8,7 @@ import { expect, test, chromium } from '@playwright/test';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { loaded, reloadApp, polled, LOAD_TIMEOUT } from './load.js';
 import { stubCentral } from './stub.js';
+import { fakeSatori, E18 } from '../test/fake-satori.js';
 import { CSP } from '../csp.js';
 
 const APP = 'http://localhost:5181/';
@@ -18,13 +19,13 @@ const BATCH = [{
   stream: { id: 1, uuid: 'u-btc', name: 'bitcoin', author: null, secondary: null, target: null, meta: null, description: null },
 }];
 
-/** Chrome with a profile of its own; `args` added. → { context, stub } */
-async function launch(args = []) {
-  const context = await chromium.launchPersistentContext(test.info().outputPath(`profile-${Date.now()}`), {
+/** Chrome with a profile of its own (or the one in `dir`); `args` added; `rpc`: a fake chain at /rpc. → { context, stub } */
+async function launch(args = [], dir = test.info().outputPath(`profile-${Date.now()}`), rpc = null) {
+  const context = await chromium.launchPersistentContext(dir, {
     channel: 'chrome', headless: true,
     args: ['--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE localhost', '--bypass-app-banner-engagement-checks', ...args],
   });
-  const stub = await stubCentral(context, { url: PROD });
+  const stub = await stubCentral(context, { url: PROD, rpc });
   stub.batch = BATCH;
   await context.addInitScript(() => {
     window.violations = [];
@@ -218,6 +219,270 @@ test('an app window (the window an installed app opens in) and a tab: one neuron
     expect(await loaded(tab)).toBe('elsewhere');
     await app.close();
     await expect(tab.locator('body')).toHaveAttribute('data-screen', 'home', { timeout: 60_000 }); // the app window gone, the tab runs it: no reload
+  } finally {
+    await context.close();
+  }
+});
+
+// ── Home's offer of the daily reminder to someone who missed a day (docs/design/push.md): only a build can take it ──
+
+const WORDS = JSON.parse(readFileSync(new URL('../test/fixtures/alias-parity.json', import.meta.url))).vectors[2].words;
+const REMIND_TEXT = "Missed a day? Each day at this time, Satori sends today's predictions if it can, or reminds you to open it.";
+const ENDPOINT = 'https://fcm.googleapis.com/fcm/send/e2e';
+
+/**
+ * The browser's push service and permission prompt, stood in at the page's edge (no host but this one resolves, and
+ * headless Chrome has no prompt to answer): the subscription is kept on this origin, `e2e-permission` there is the
+ * person's answer ('wait': the prompt stays open till window.allow()), `e2e-slow` a read of the subscription that takes
+ * that many ms, window.asked counts the prompts, window.cards each card Home's action box held while on screen ('none': no card). The push server
+ * (/push/) answers as push/ does. → what was posted to it
+ */
+async function pushStubs(context) {
+  const posted = [];
+  await context.route(`${APP}push/**`, (route) => {
+    const req = route.request();
+    const path = new URL(req.url()).pathname;
+    if (req.method() === 'POST') posted.push({ path, body: req.postDataJSON() });
+    return route.fulfill({ json: path === '/push/key' ? { key: 'key' } : { minute: 581 } });
+  });
+  await context.addInitScript((endpoint) => {
+    const sub = () => ({ endpoint, toJSON: () => ({ endpoint }) });
+    PushManager.prototype.getSubscription = async () => {
+      await new Promise((r) => setTimeout(r, Number(localStorage.getItem('e2e-slow') ?? 0)));
+      return localStorage.getItem('e2e-push') ? sub() : null;
+    };
+    PushManager.prototype.subscribe = async () => (localStorage.setItem('e2e-push', '1'), sub());
+    window.asked = 0;
+    Notification.requestPermission = async () => {
+      window.asked++;
+      if (localStorage.getItem('e2e-permission') === 'wait') return new Promise((r) => { window.allow = () => r('granted'); });
+      return localStorage.getItem('e2e-permission') ?? 'granted';
+    };
+    window.cards = [];
+    new MutationObserver(() => {
+      const box = document.querySelector('[data-test=action]');
+      if (!box?.closest('[data-test=home]').offsetParent) return; // Home not on screen yet
+      const card = box.hidden ? 'none' : box.dataset.action;
+      if (window.cards.at(-1) !== card) window.cards.push(card);
+    }).observe(document, { subtree: true, childList: true, attributes: true });
+  }, ENDPOINT);
+  return posted;
+}
+
+/** The fake chain, its reads left unanswered from `hold()` till the function it returns is called (as stub.hold). */
+function holdableChain() {
+  const chain = fakeSatori({ round: 20741, hour: 9 });
+  const { http } = chain.rpc;
+  let answer = Promise.resolve();
+  chain.rpc.http = async (body) => { await answer; return http(body); };
+  chain.hold = () => {
+    let release;
+    answer = new Promise((r) => { release = r; });
+    return release;
+  };
+  return chain;
+}
+
+/**
+ * Someone back after three days: the app set up with its words (backed up, so no card for that) on a clock three days
+ * behind, closed, and opened again today. `chain`: a fake one, the wallet's SATORI staked with its alias there; `play`: how it
+ * plays; `today`: the day it is opened again, if not the real one. → { context, page, posted, alias, wallet }
+ */
+async function comeBack({ chain = null, play = null, today = null } = {}) {
+  const dir = test.info().outputPath('profile');
+  const first = await launch([], dir, chain?.rpc);
+  const then = first.context.pages()[0];
+  await then.clock.setSystemTime((today ?? Date.now()) - 3 * 86400_000);
+  await then.goto(APP);
+  expect(await loaded(then)).toBe('setup');
+  await then.evaluate((w) => window.satori.setup({ passphrase: 'pass phrase', walletWords: w }), WORDS);
+  await polled(then);
+  const { wallet, alias } = await status(then);
+  if (chain) {
+    chain.s.delegateOf[wallet.toLowerCase()] = alias.toLowerCase();
+    Object.assign(chain.rpc.eth, { [alias.toLowerCase()]: E18, [wallet.toLowerCase()]: E18 }); // gas: no warning takes the card
+    chain.s.balance[wallet.toLowerCase()] = 100n * E18; // SATORI behind the stake
+    await then.evaluate(() => window.satori.setBaseRpc('/rpc'));
+    await expect.poll(async () => (await then.evaluate(() => window.satori.base())).wallet.staked).toBe('alias');
+  }
+  if (play) await then.evaluate((m) => window.satori.setPlay(m), play);
+  await first.context.close();
+
+  const { context } = await launch([], dir, chain?.rpc);
+  const posted = await pushStubs(context);
+  const page = context.pages()[0];
+  if (today) await page.clock.setSystemTime(today);
+  await page.goto(APP);
+  expect(await loaded(page)).toBe('home');
+  return { context, page, posted, alias, wallet };
+}
+
+const actionCard = (page) => page.locator('[data-test=action]');
+const reasons = (page) => page.evaluate(async () => (await window.satori.health()).reasons.map((r) => r.id));
+
+test("Home offers the daily reminder after days away, and one press turns it on, as Settings' On does", async () => {
+  // in February, with a chain that answers: the offer is the one card in the pictures (the Evrmore one is gone by then)
+  const { context, page, posted, alias } = await comeBack({ chain: holdableChain(), today: Date.parse('2027-02-15T17:00:00Z') });
+  try {
+    await expect(actionCard(page)).toHaveAttribute('data-action', 'reminder');
+    await expect(page.locator('[data-test=action-text]')).toHaveText(REMIND_TEXT);
+    await expect(page.locator('[data-test=action-button]')).toHaveText('Turn on reminder');
+    await expect(page.locator('[data-test=action-dismiss]')).toHaveText('Not now');
+    const { days } = await page.evaluate(() => window.satori.health());
+    expect(days.slice(-3, -1).map((d) => [d.code, d.ran])).toEqual([['closed', false], ['closed', false]]); // the calendar's two
+    expect(await reasons(page)).toContain('reminder');
+    // the pictures agree with themselves: "Staked" on the wallet's card is of SATORI, and the Contract chip says no otherwise
+    await expect(page.locator('[data-test=home-satori]')).toHaveText('100');
+    await expect(page.locator('[data-channel=contract] [data-test=chip-text]')).not.toHaveText('No SATORI staked');
+    await expect(page.locator('[data-test=health-title]')).toHaveText('Predicted'); // at rest, the same in both
+    await page.setViewportSize({ width: 390, height: 844 });
+    for (const scheme of ['light', 'dark']) {
+      await page.emulateMedia({ colorScheme: scheme });
+      await page.waitForTimeout(300);
+      await page.screenshot({ path: `${process.env.SHOTS ? 'docs/screenshots' : test.info().outputPath()}/home-reminder-phone-${scheme}.png` });
+    }
+
+    // the next visit: the last visit's card, then the live one, and the box never empties or shows another between them
+    await reloadApp(page);
+    await expect(actionCard(page)).toHaveAttribute('data-held', 'false');
+    await page.waitForTimeout(500);
+    expect(await page.evaluate(() => window.cards)).toEqual(['reminder']);
+
+    // refused: said on the card as Settings says it, and nothing is on
+    await page.evaluate(() => localStorage.setItem('e2e-permission', 'denied'));
+    await page.locator('[data-test=action-button]').click();
+    await expect(page.locator('[data-test=action-reminder-error]')).toBeVisible();
+    await expect(page.locator('[data-test=action-reminder-error]')).toHaveText(/^Notifications are blocked for this site: /);
+    await expect(actionCard(page)).toHaveAttribute('data-action', 'reminder');
+    expect(await page.evaluate(() => window.asked)).toBe(1);
+    expect(posted).toEqual([]);
+
+    // allowed: asked again, this browser subscribed, the server told the alias and this time of day, Settings reads On
+    await page.evaluate(() => localStorage.removeItem('e2e-permission'));
+    await page.locator('[data-test=action-button]').click();
+    await expect(actionCard(page)).not.toHaveAttribute('data-action', 'reminder');
+    expect(await page.evaluate(() => window.asked)).toBe(2);
+    expect(posted).toEqual([{ path: '/push/subscribe',
+      body: { subscription: { endpoint: ENDPOINT }, player: alias, tz: expect.any(String), minute: expect.any(Number) } }]);
+    expect(await page.evaluate(() => window.satori.reminder())).toMatchObject({ supported: true, on: true, minute: 581 });
+    await page.evaluate(() => window.satori.go('settings'));
+    await expect(page.locator('[data-test=reminder-on]')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('[data-test=reminder-text]')).toHaveText(/^Each day at .*, Satori sends today's predictions if it can, or reminds you to open it\.$/);
+    await reloadApp(page);
+    await page.evaluate(() => window.satori.go('home'));
+    await page.waitForTimeout(500);
+    expect(await reasons(page)).not.toContain('reminder');
+    expect(await page.evaluate(() => window.violations)).toEqual([]);
+  } finally {
+    await context.close();
+  }
+});
+
+test("Home's offer of the daily reminder, put away, stays away after a reload, by the person or an agent", async () => {
+  const { context, page, posted } = await comeBack();
+  try {
+    await expect(actionCard(page)).toHaveAttribute('data-action', 'reminder');
+    for (const putAway of [() => page.locator('[data-test=action-dismiss]').click(), () => page.evaluate(() => window.satori.dismiss('reminder'))]) {
+      await putAway();
+      await expect(actionCard(page)).not.toHaveAttribute('data-action', 'reminder');
+      await reloadApp(page);
+      await page.waitForTimeout(500);
+      await expect(actionCard(page)).not.toHaveAttribute('data-action', 'reminder');
+      expect(await reasons(page)).not.toContain('reminder');
+      expect(await page.evaluate(() => window.satori.reminder())).toMatchObject({ supported: true, on: false });
+      // forgotten, as on another device: offered again, for the agent's turn
+      await page.evaluate(() => localStorage.removeItem('satori-reminder-advice'));
+      await reloadApp(page);
+      await expect(actionCard(page)).toHaveAttribute('data-action', 'reminder');
+    }
+    expect(posted).toEqual([]);
+  } finally {
+    await context.close();
+  }
+});
+
+test('put away in one tab, the offer stays away in the tab that was waiting and takes over', async () => {
+  const { context, page } = await comeBack();
+  try {
+    await expect(actionCard(page)).toHaveAttribute('data-action', 'reminder');
+    const waiting = await context.newPage();
+    await waiting.goto(APP);
+    expect(await loaded(waiting)).toBe('elsewhere');
+    await page.locator('[data-test=action-dismiss]').click();
+    await page.close();
+    await expect.poll(() => waiting.evaluate(() => document.body.dataset.screen), { timeout: LOAD_TIMEOUT }).toBe('home');
+    await expect(actionCard(waiting)).toHaveAttribute('data-held', 'false');
+    await waiting.waitForTimeout(500);
+    expect(await reasons(waiting)).not.toContain('reminder');
+  } finally {
+    await context.close();
+  }
+});
+
+test("by hand and staked, the server ends up told the alias, however late the chain answers: during the permission prompt too", async () => {
+  const chain = holdableChain();
+  const { context, page, posted, alias, wallet } = await comeBack({ chain, play: 'manual' });
+  try {
+    // back on the Game (where a by-hand player was), then Home: no last visit's card holds the button
+    await page.evaluate(() => localStorage.setItem('e2e-permission', 'wait'));
+    await page.goto(`${APP}#game`);
+    const answer = chain.hold();
+    await reloadApp(page);
+    await page.evaluate(() => window.satori.go('home'));
+    await page.locator('[data-test=action-button]').click(); // the chain unanswered
+    await expect.poll(() => page.evaluate(() => window.asked)).toBe(1);
+    answer();
+    await expect(page.locator('[data-test=home-staked]')).toBeVisible(); // the screen's own copy of the answer, not only the chain's
+    await page.evaluate(() => window.allow());
+    await expect.poll(() => posted.at(-1)?.body.player).toBe(alias);
+    expect(posted.map((p) => p.body.player)).toEqual([alias]);
+    // unstaked: the next read of the chain tells the server the wallet, which plays now
+    delete chain.s.delegateOf[wallet.toLowerCase()];
+    await page.evaluate(() => window.satori.base());
+    await expect.poll(() => posted.map((p) => p.body.player)).toEqual([alias, wallet]);
+  } finally {
+    await context.close();
+  }
+});
+
+test('by hand and staked, a chain that does not answer never puts the wallet where the server watched the alias', async () => {
+  const chain = holdableChain();
+  const { context, page, posted, alias } = await comeBack({ chain, play: 'manual' });
+  try {
+    // the chain stops answering while the server is being told
+    await context.route(`${APP}push/subscribe`, async (route) => {
+      chain.rpc.state.down = true;
+      await page.evaluate(() => window.satori.base()); // read again, unanswered
+      await route.fallback();
+    });
+    await page.locator('[data-test=action-button]').click();
+    await expect.poll(() => posted.length).toBe(1);
+    expect(posted[0].body.player).toBe(alias);
+    await page.waitForTimeout(1500);
+    await reloadApp(page);
+    await expect.poll(async () => (await page.evaluate(() => window.satori.base())).error).not.toBe('');
+    await page.evaluate(() => window.satori.setReminder(true)); // On again, the chain still unanswered
+    await page.waitForTimeout(1500);
+    expect(posted.map((p) => p.body.player)).toEqual([alias, alias]);
+  } finally {
+    await context.close();
+  }
+});
+
+test("the last visit's offer stays through a slow read of the switch: no other card between", async () => {
+  const chain = holdableChain(); // never held here: it answers at once
+  const { context, page } = await comeBack({ chain });
+  try {
+    await expect(actionCard(page)).toHaveAttribute('data-action', 'reminder');
+    await reloadApp(page); // the offer is now the last visit's card
+    await expect(actionCard(page)).toHaveAttribute('data-action', 'reminder');
+    await page.evaluate(() => localStorage.setItem('e2e-slow', '4000'));
+    await reloadApp(page);
+    await page.waitForTimeout(6000);
+    expect(await page.evaluate(() => window.cards)).toEqual(['reminder']);
+    // turned on elsewhere (an agent's call): the card goes at once
+    await page.evaluate(() => window.satori.setReminder(true));
+    await expect(actionCard(page)).not.toHaveAttribute('data-action', 'reminder');
   } finally {
     await context.close();
   }

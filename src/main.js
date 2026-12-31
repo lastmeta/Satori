@@ -38,7 +38,6 @@ import { createBase, checkSend } from './neuron/base.js';
 import { dataOf, modelsFile, putData, putModels } from './neuron/transfer.js';
 import { referrerOf } from './neuron/referral.js';
 import { played } from './ui/gameflow.js';
-import { sendsToday } from './neuron/play.js';
 import { formatEther, getAddress, isAddress, zeroAddress } from 'viem';
 import { ROLE_IDS, roleOf, doneText } from './neuron/roles.js';
 import { payeeName } from './neuron/devfee.js';
@@ -51,7 +50,7 @@ import { createHold } from './ui/hold.js';
 import { subscribe } from './traffic.js';
 import { createGlow } from './ui/glow.js';
 import { applyTheme } from './ui/theme.js';
-import { readPref, writePref, GAME_KEY, snapshotOf, readSnapshot, writeSnapshot, dropSnapshot, readFavorites, writeFavorites } from './ui/prefs.js';
+import { readPref, writePref, GAME_KEY, snapshotOf, readSnapshot, writeSnapshot, dropSnapshot, readDismissed, readFavorites, writeFavorites } from './ui/prefs.js';
 import { readWallets, writeWallets, setAsideWalletFile, activeOf, pathOf, withAdded, withAddress, withActive, withName, withOrder, withoutWallet, walletsView, appGet, appPut, ALREADY_CONNECTED } from './wallets.js';
 import { deviceKey } from './keys/atrest.js';
 import { createSession } from './session.js';
@@ -212,7 +211,7 @@ const refreshBase = coalesce('base status', async () => {
   void refreshRoles();
   void refreshSafe();
   // staked or unstaked, by hand or not: the reminder server's player follows (only when it changed)
-  if (state.reminder.on) followPlayer(reminderPlayer()).catch((err) => console.warn('[satori] reminder', err));
+  if (state.reminder.on) followPlayer().catch((err) => console.warn('[satori] reminder', err));
 });
 
 /**
@@ -284,9 +283,6 @@ function roleAction(role, action, typed) {
     void refreshBase();
   });
 }
-
-/** Whom the daily reminder watches on the chain (neuron/play.js sendsToday): its address. */
-const reminderPlayer = () => (sendsToday({ play: state.base.play, staked: state.base.wallet?.staked }) === 'alias' ? state.contractAlias : state.wallet);
 
 
 // ── the Models tab (docs/design/models.md) ──
@@ -1293,7 +1289,7 @@ const actions = createActions({
   ADMIN_DONE, DEFAULTS, DEV_FEE_DONE, addWallet, adminAction, autoLock, backupOf, baseAction, connectTo, dayDetail,
   devFeeAction, exclusive, finishUpdate, go, keyring, lock, marketAction, nameWallet, nowS, orderWallets, playCalls, pollNow, setServicePaused,
   readPoolNow, readRewardNow, reconnect, recordOf, refreshAdmin, refreshBase, refreshDevFee, refreshNostr, refreshRoles,
-  refreshSafe, relinkWallet, reminderPlayer, removeNeeds, removeWallet, restoreKeys, retiredText, roleAction, safeAction, session,
+  refreshSafe, relinkWallet, removeNeeds, removeWallet, restoreKeys, retiredText, roleAction, safeAction, session,
   setAsideDb, importAgain, setBaseSettings, setCentral, setAliasFor, setPool, setReward, setSubscribed, setup, switchWallet, theSafe,
   unlock, walletOps, withWallet, leaveWorkerPool, deriveSubWallets, useSubWallet, resetPassphrase, checkNewWallet, openWalletHere, checkEvrmore, showSubWallet,
   setDailyOn: daily.setOn, // Settings' switch: at once, not the door's wait for the neuron (this page shows it, so it runs it)
@@ -1322,7 +1318,7 @@ watch(() => {
   state.health = healthOf({ now: state.now, rows: activity.rows(), central: state.central, base: state.base, nostr: state.nostr,
     storage: state.storage, app: state.app, backedUp: !!state.backupAt, backupSkipped: state.backupSkipped, since: since(),
     installDismissed: state.installDismissed,
-    nextStepDismissed: state.nextStepDismissed, work: state.work });
+    nextStepDismissed: state.nextStepDismissed, reminder: state.reminder, reminderDismissed: state.reminderDismissed, work: state.work });
 });
 
 /**
@@ -1537,6 +1533,7 @@ async function boot() {
   // one tab runs the neuron; another waits, says so, and takes over when that one closes (no reload)
   releaseTab = await claimTab(undefined, undefined, { onWait: () => { state.screen = 'elsewhere'; heldElsewhere(); } });
   if (state.screen === 'elsewhere') state.screen = 'loading';
+  Object.assign(state, readDismissed()); // only now: what a tab this one waited for put away stays away
   wallets = await readWallets().catch(() => null); // IndexedDB can't say: the first wallet, as before any list
   dbPath = pathOf(activeOf(wallets));
   state.wallets = walletsView(wallets);
@@ -1591,7 +1588,7 @@ window.satori = createAgent({
   DEFAULTS, VERSION, actions, addWallet, adminAction, backupOf, baseAction, centralStatus, centralUuid, connectTo,
   dayDetail, detailOf, devFeeAction, exclusive, finishUpdate, go, listModels, lock, marketAction, nameWallet, orderWallets,
   backupFile, exportModels, importModels, nowS, playCalls, pollNow, setServicePaused, readAdmin, readDevFee, readPoolNow, readRewardNow, readRoles, readSafe, refreshBase, refreshNostr,
-  relinkWallet, reminderPlayer, removeWallet, restoreKeys, retrainOf, roleAction, safeAction, session, setAsideDb, importAgain,
+  relinkWallet, removeWallet, restoreKeys, retrainOf, roleAction, safeAction, session, setAsideDb, importAgain,
   setBaseSettings, setCentral, setAliasFor, setPool, setReward, setSubscribed, setup, since, switchWallet, theSafe, unlock, walletOps,
   work, leaveWorkerPool, deriveSubWallets, useSubWallet, resetPassphrase, checkEvrmore,
   runDaily, setDaily, dailyStatus: daily.status,

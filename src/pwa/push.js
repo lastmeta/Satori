@@ -9,6 +9,7 @@ import { state } from '../ui/view.js';
 import { here } from '../ui/phone.js';
 import { visitPage } from '../ui/historyentries.js';
 import { appGet, appPut } from '../wallets.js';
+import { sendsToday } from '../neuron/play.js';
 import { REMINDER } from './handoff.js';
 
 const ONCE = 'push-once'; // the Game's Remind me: the time it was set for (unix seconds)
@@ -27,12 +28,29 @@ async function post(path, body) {
   return r.json();
 }
 
-/** The switch's state at start, from the browser's subscription and what the server was told: no request. */
+/**
+ * The switch's state at start, from the browser's subscription and what the server was told: no request. `read` once it
+ * is known, or could not be: the last visit's offer of it waits till then (src/ui/home.js).
+ */
 export async function startReminder() {
+  try {
+    await readSwitch();
+  } finally {
+    setReminder({ read: true });
+  }
+}
+
+async function readSwitch() {
   if (!supported()) return setReminder({ supported: false, on: false, note: state.app.addTo === 'ios' && !state.app.installed ? IOS_FIRST : here(NO_PUSH, "This app can't wake Satori with a notification.") });
   const [sub, told, once] = await Promise.all([registration().then((reg) => reg.pushManager.getSubscription()), appGet(REMINDER), appGet(ONCE)]);
   const on = !!sub && !!told;
   setReminder({ supported: true, note: '', on, minute: on ? told.minute ?? null : null, once: sub ? once : null });
+}
+
+/** The address the server is to watch on the chain (neuron/play.js sendsToday); null while that is not known. */
+function watched() {
+  const who = sendsToday({ play: state.base.play, staked: state.base.wallet?.staked });
+  return who && (who === 'alias' ? state.contractAlias : state.wallet);
 }
 
 /**
@@ -40,11 +58,12 @@ export async function startReminder() {
  * One at a time: refreshes that overlap tell it once.
  */
 let following = Promise.resolve();
-export function followPlayer(player) {
-  following = following.catch(() => {}).then(() => tellPlayer(player));
+export function followPlayer() {
+  following = following.catch(() => {}).then(tellPlayer);
   return following;
 }
-async function tellPlayer(player) {
+async function tellPlayer() {
+  const player = watched();
   if (!supported() || !player) return;
   const told = await appGet(REMINDER);
   if (!told || told.player === player) return;
@@ -84,14 +103,18 @@ export async function remindOnce(at) {
   return at;
 }
 
-/** On: permission, the subscription, the server told this time of day. Off: the server told, the subscription dropped. */
-export async function turnReminder(on, player) {
+/**
+ * On: permission, the subscription, the server told whom to watch and this time of day. Off: the server told, the
+ * subscription dropped. Whom to watch is read as the server is told, not at the press: the chain may answer while the
+ * permission prompt is open. While that is not known, a guess (the wallet) never replaces the player the server has.
+ */
+export async function turnReminder(on) {
   if (!supported()) throw new Error(state.reminder?.note || NO_PUSH);
   const reg = await registration();
   if (on) {
     const { sub, had } = await subscription(reg);
     const now = new Date();
-    const told = { player, tz: Intl.DateTimeFormat().resolvedOptions().timeZone, minute: now.getHours() * 60 + now.getMinutes() };
+    const told = { player: watched() ?? (await appGet(REMINDER))?.player ?? state.wallet, tz: Intl.DateTimeFormat().resolvedOptions().timeZone, minute: now.getHours() * 60 + now.getMinutes() };
     let minute;
     try {
       ({ minute } = await post('subscribe', { subscription: sub.toJSON(), ...told })); // this time of day, each day from tomorrow
@@ -101,6 +124,7 @@ export async function turnReminder(on, player) {
     }
     await appPut(REMINDER, { ...told, minute });
     setReminder({ on, minute });
+    await followPlayer().catch((err) => console.warn('[satori] reminder', err)); // it changed while being told
   } else {
     const sub = await reg.pushManager.getSubscription();
     if (sub) {

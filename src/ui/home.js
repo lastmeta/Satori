@@ -6,7 +6,7 @@ import { html } from '@arrow-js/core';
 import { state } from './state.js';
 import { mark, preloadNow, sparkPath, unlockPrompt } from './parts.js';
 import { fmtNum, figure, modelText, amountText, daysText, claimParts, claimableText, openingText, scoredText } from './format.js';
-import { fmtAgo } from '../neuron/health.js';
+import { fmtAgo, PHONE_DAYS } from '../neuron/health.js';
 import { chipCard } from './contract.js';
 import { howCard } from './how.js';
 import { evrmoreCard } from './evrmore.js';
@@ -55,7 +55,7 @@ function dayTitle(d) {
 // Plain values only, no live ones: the strip is drawn again when they change (its key). A live value in a cell can be
 // queued just as the strip redraws (the last visit's Home giving way to the live one) and run for a cell gone, which
 // throws inside ArrowJS 1.0.6 and stops every update queued with it: Home froze.
-const cell = (a, d) => html`<button class="${d.today ? 'cell today' : 'cell'}" data-test="day" data-date="${d.date}" data-code="${d.code}" title="${dayTitle(d)}" aria-label="${dayTitle(d)}" aria-pressed="${String(state.dayOpen === d.date)}" disabled="${d.code === 'before' || cachedNow()}" @click="${() => a.openDay(d.date)}"><i class="half" data-half="${d.network ?? 'none'}"></i><i class="half" data-half="${d.contract ?? 'none'}"></i></button>`;
+const cell = (a, d, older) => html`<button class="${`cell${d.today ? ' today' : ''}${older ? ' older' : ''}`}" data-test="day" data-date="${d.date}" data-code="${d.code}" title="${dayTitle(d)}" aria-label="${dayTitle(d)}" aria-pressed="${String(state.dayOpen === d.date)}" disabled="${d.code === 'before' || cachedNow()}" @click="${() => a.openDay(d.date)}"><i class="half" data-half="${d.network ?? 'none'}"></i><i class="half" data-half="${d.contract ?? 'none'}"></i></button>`;
 
 // ── a day opened (src/neuron/day.js) ──
 // the contract's lines are one text (pre-line): a list of templates of one text showed the first day's lines on every day
@@ -129,12 +129,14 @@ const feedRow = (f) => html`<div class="feed-row" data-test="feed-item" data-lev
 const liveLevel = () => h().reasons.find((r) => r.id === h().action?.id)?.status;
 /** Base has answered: the balance is read, or its read failed (the card under 1 SATORI needs the balance). */
 const baseAnswered = () => state.base.round != null || !!state.base.error;
+/** What the last visit's card waits for: Base's answers, and, for its offer of the daily reminder, the switch read too. */
+const answered = () => baseAnswered() && (state.lastCard?.id !== 'reminder' || state.reminder.read);
 /**
  * The card is the last visit's (docs/design/health.md#the-last-visit), its buttons waiting: on the last visit's Home, and
  * on the live one till Base has answers for its own, unless that one is a warning. So its space is there from the first
  * paint and Home does not jump under a thumb seconds in (a tap aimed at Network once hit the card).
  */
-const held = () => state.lastCard !== undefined && (cachedNow() || !(baseAnswered() || ['bad', 'warn'].includes(liveLevel())));
+const held = () => state.lastCard !== undefined && (cachedNow() || !(answered() || ['bad', 'warn'].includes(liveLevel())));
 const card = () => (held() ? state.lastCard : h().action);
 /** The action card's tone: its own reason's level (warn, bad; advice, nothing wrong: sky). */
 const actionTone = () => {
@@ -158,16 +160,20 @@ export function home(a) {
 
     <div class="action" data-test="action" data-action="${() => card()?.id ?? false}" data-tone="${actionTone}" data-held="${() => String(held())}" hidden="${() => !card()}">
       <p data-test="action-text">${() => card()?.text ?? ''}</p>
-      <button class="primary" data-test="action-button" hidden="${() => !card()?.button}" disabled="${() => !!state.baseBusy || held()}" @click="${() => a.act(card())}">${() => (card()?.do === 'stake' && state.baseBusy === 'stake' ? 'Staking…' : card()?.do === 'relink' && state.baseBusy === 'link' ? 'Linking…' : card()?.button ?? '')}</button>
+      <button class="primary" data-test="action-button" hidden="${() => !card()?.button}" disabled="${() => !!state.baseBusy || held() || (card()?.do === 'remind' && state.reminder.busy)}" @click="${() => a.act(card())}">${() => (card()?.do === 'stake' && state.baseBusy === 'stake' ? 'Staking…' : card()?.do === 'relink' && state.baseBusy === 'link' ? 'Linking…' : card()?.button ?? '')}</button>
       <button data-test="action-dismiss" hidden="${() => !card()?.dismiss}" disabled="${held}" @click="${() => a.dismissAdvice(card()?.id)}">${() => card()?.dismiss ?? ''}</button>
       ${unlockPrompt(a, 'card', () => (card()?.do === 'relink' ? 'link' : 'stake'))}
       <p class="error small" role="alert" hidden="${() => !(['stake', 'link'].includes(state.baseDid) && state.baseError)}">${() => state.baseError}</p>
+      <p class="error small" data-test="action-reminder-error" hidden="${() => !(card()?.do === 'remind' && state.reminder.error)}">${() => state.reminder.error}</p>
       ${preloadNow(a)}
     </div>
 
     <section class="tile days-tile">
-      <div class="tile-h"><b class="phone-only">Last 14 days</b><b class="desk-only">Last 30 days</b><span class="phone-only" data-test="days-summary">${() => fullDays(14)}</span><span class="desk-only">${() => fullDays(30)}</span></div>
-      <div class="strip" data-test="days">${() => h().days.map((d) => cell(a, d).key(`${d.date}:${d.code}:${d.network}:${d.contract}:${d.ran}:${d.today}:${state.dayOpen === d.date}:${cachedNow()}`))}</div>
+      <div class="tile-h"><b class="phone-only">${`Last ${PHONE_DAYS} days`}</b><b class="desk-only">Last 30 days</b><span class="phone-only" data-test="days-summary">${() => fullDays(PHONE_DAYS)}</span><span class="desk-only">${() => fullDays(30)}</span></div>
+      <div class="strip" data-test="days">${() => h().days.map((d, i, all) => {
+        const older = i < all.length - PHONE_DAYS; // a computer's only
+        return cell(a, d, older).key(`${d.date}:${d.code}:${d.network}:${d.contract}:${d.ran}:${d.today}:${older}:${state.dayOpen === d.date}:${cachedNow()}`);
+      })}</div>
       <div class="day-panel" data-test="day-detail" data-open="${() => String(!!state.dayOpen && !!state.day)}"><div class="day-inner">${() => (state.day ? dayBody(state.day).key(`${state.day.date}:${JSON.stringify(state.day).length}`) : '')}</div></div>
       <div class="legend desk-only"><span><i data-half="ok"></i>Predicted</span><span><i data-half="error"></i>Errors only</span><span><i data-half="none"></i>Nothing</span><span hidden="${() => !h().days.some((d) => d.code === 'before')}"><i data-code="before"></i>${DAY_WORDS.before}</span></div>
     </section>

@@ -10,7 +10,7 @@ import { dailySentence, dailyWhen, dailyRows } from './dailyrow.js';
 import { backupPanel, form, idRow, passError, servicePause } from './parts.js';
 import { MIN_PASSPHRASE } from '../keys/index.js';
 import { storageText, relayText, BLOCKED_NOTE, shortHash, timeOfDay } from './format.js';
-import { ADD_TO } from '../neuron/health.js';
+import { ADD_TO, REMINDS } from '../neuron/health.js';
 import { offered } from '../neuron/pool.js';
 
 /** The wallet in use's name (docs/design/wallets.md#names), shown under its address. */
@@ -397,8 +397,7 @@ function reminder(a) {
     <div class="side-row"><p><b>Daily reminder</b></p>
       <div class="segmented" role="group" aria-label="Daily reminder">${[[false, 'Off'], [true, 'On']].map(([on, word]) => html`<button class="small-btn" data-test="${`reminder-${word.toLowerCase()}`}" aria-pressed="${() => String(r().on === on)}" disabled="${() => !r().supported || r().busy}" @click="${() => a.setReminder(on)}">${word}</button>`)}</div></div>
     <p class="muted small" data-test="reminder-text">${() => r().note || (r().on && r().minute != null
-      ? `Each day at ${timeOfDay(r().minute)}, if today's predictions aren't in, Satori sends them in the background and tells you, or reminds you to open it.`
-      : "Once a day, at the time you turn this on, if today's predictions aren't in, Satori sends them in the background and tells you, or reminds you to open it.")}</p>
+      ? `Each day at ${timeOfDay(r().minute)}, ${REMINDS}` : `Once a day, at the time you turn this on, ${REMINDS}`)}</p>
     <p class="error small" data-test="reminder-error" hidden="${() => !r().error}">${() => r().error}</p>
   </div>`;
 }

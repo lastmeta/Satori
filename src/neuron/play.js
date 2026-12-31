@@ -4,9 +4,9 @@
 export const playerOf = (staked) => (staked === 'alias' ? 'alias' : 'wallet');
 /**
  * Whom the daily reminder watches on the chain (docs/design/push.md): whoever sends today's predictions. Automatic: the
- * alias (the daily batch); by hand: the player.
+ * alias (the daily batch); by hand: the player, null while the chain has not said whose stake it is.
  */
-export const sendsToday = ({ play, staked }) => (play === 'manual' ? playerOf(staked) : 'alias');
+export const sendsToday = ({ play, staked }) => (play !== 'manual' ? 'alias' : staked ? playerOf(staked) : null);
 
 /**
  * The next step to earning more on the contract (Home's nudge): the first thing missing for the
