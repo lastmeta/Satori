@@ -10,7 +10,7 @@ import { fakeSatori, E18, POOL } from '../../test/fake-satori.js';
 import { fakeWallet } from '../../test/fake-wallet.js';
 import { connectedWallet } from '../keys/connect.js';
 
-import { createChain, payload, revertName, errorText, panicOf, satoriPrice, UP, DOWN, HOOK_GAS, NO_FUNDS, VOTE_TEXT } from './index.js';
+import { createChain, payload, revertName, errorText, panicOf, satoriPrice, usedNonce, UP, DOWN, HOOK_GAS, NO_FUNDS, USED_NONCE, VOTE_TEXT } from './index.js';
 
 const signerOf = (hex) => {
   const secret = Uint8Array.from(hex.match(/../g), (b) => parseInt(b, 16));
@@ -431,6 +431,55 @@ describe('claims and sends (the wallet)', () => {
     expect((await chain.sendFee(V, { asset: 'ETH', to, wei: 10n ** 15n })).value).toBe(10n ** 15n);
     await chain.sendEth(wallet, to, q.value); // the amount the review showed, exactly
     expect(rpc.eth[to]).toBe(q.value);
+  });
+});
+
+describe("a key's next nonce: the node's count of its sends, or one past our own last, whichever is higher (satorilib's EvmClient.send)", () => {
+  const to = '0x' + '45'.repeat(20);
+  // this wallet in another tab or on another device: the same key, and nothing known of what was sent here
+  const elsewhere = () => createChain({ config: DEFAULTS, transport: rpc.transport, pollingInterval: 1, settle: { tries: 5, ms: 1 } });
+  const sends = () => rpc.sent.map((t) => [t.functionName ?? 'transfer', t.nonce, t.status]);
+  beforeEach(() => { s.rewards[V] = 3n * E18; s.airdrop[V] = 7n * E18; });
+
+  test('back to back, the node still counting from before the first: each goes at the next nonce, none refused', async () => {
+    rpc.state.behind = 1;
+    await chain.claimRewards(wallet);
+    await chain.sendEth(wallet, to, 1n);
+    await chain.claimAirdrop(wallet);
+    expect(sends()).toEqual([['claim', 0, true], ['transfer', 1, true], ['claimAirdrop', 2, true]]);
+  });
+  test('the node wins when it is ahead: the key sent from elsewhere meanwhile', async () => {
+    await chain.claimRewards(wallet);
+    await elsewhere().sendEth(wallet, to, 1n);
+    await elsewhere().sendEth(wallet, to, 1n);
+    await chain.claimAirdrop(wallet);
+    expect(sends()).toEqual([['claim', 0, true], ['transfer', 1, true], ['transfer', 2, true], ['claimAirdrop', 3, true]]);
+  });
+  test('refused for its nonce (sent from elsewhere, the count read from before it): said in a line, nothing sent; the next send starts past it', async () => {
+    await elsewhere().sendEth(wallet, to, 1n);
+    rpc.state.behind = 1;
+    for (const send of [() => chain.claimAirdrop(wallet), () => elsewhere().sendEth(wallet, to, 1n)]) {
+      const no = await send().catch((e) => e);
+      expect([no.message, errorText(no), usedNonce(no)]).toEqual([USED_NONCE, USED_NONCE, true]);
+      // thrown once the count read shows the refused nonce used: here it never does, so after settle's 5 reads
+      expect(rpc.log.slice(rpc.log.lastIndexOf('eth_sendRawTransaction') + 1)).toEqual(Array(5).fill('eth_getTransactionCount'));
+    }
+    expect(sends()).toEqual([['transfer', 0, true]]);
+    expect(usedNonce(new Error('boom'))).toBe(false);
+    await chain.claimAirdrop(wallet); // the count still from before it
+    expect(sends()).toEqual([['transfer', 0, true], ['claimAirdrop', 1, true]]);
+  });
+  test('a connected wallet keeps its own nonce: its wallet app is given none of ours', async () => {
+    const app = fakeWallet({ key: `0x${'33'.repeat(32)}`, transport: rpc.transport });
+    rpc.eth[app.address.toLowerCase()] = 10n ** 16n;
+    s.airdrop[app.address.toLowerCase()] = 7n * E18;
+    const asked = [];
+    const provider = { ...app.provider, request: (q) => { if (q.method === 'eth_sendTransaction') asked.push(q.params[0]); return app.provider.request(q); } };
+    const key = connectedWallet({ address: app.address, name: 'TestWallet', provider });
+    await chain.sendEth(key, to, 1n);
+    await chain.claimAirdrop(key);
+    expect(asked.map((tx) => tx.nonce)).toEqual([undefined, undefined]);
+    expect(sends()).toEqual([['transfer', 0, true], ['claimAirdrop', 1, true]]);
   });
 });
 

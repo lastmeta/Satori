@@ -14,7 +14,7 @@ import { playerOf } from './play.js';
 import {
   fallback, formatEther, formatGwei, getAddress, http, isAddress, parseEther, parseGwei, zeroAddress, WaitForTransactionReceiptTimeoutError,
 } from 'viem';
-import { createChain, errorText, panicOf, same, DEFAULT_GAME, DOWN, UP, ROUND_S, VOTE_TEXT } from '../chain/index.js';
+import { createChain, errorText, panicOf, same, usedNonce, DEFAULT_GAME, DOWN, UP, ROUND_S, VOTE_TEXT } from '../chain/index.js';
 import { checkRpcSetting, loadConfig, rpcUrls } from '../chain/config.js';
 import { createChannels } from '../chain/channels.js';
 import { displayFor, rememberOrientation } from '../chain/streamOrientation.js';
@@ -260,8 +260,9 @@ async function unstick({ chain, alias, db, pending, maxFeeWei, now, at, round, r
  * @returns {Promise<object>} { at, round, sent: {round, at, hash, games, dropped} } | { at, round?, skipped, dropped?,
  *   pendingAt?, stuck? } | { at, error }
  */
-export async function runBatch({ chain, alias, db, forecast = engineForecast, maxFeeWei = parseGwei(String(MAX_FEE_GWEI)), manual = false,
-  pendingWaitMs = PENDING_WAIT_MS, sendWaitMs, stuckS = STUCK_S, now = () => Date.now() / 1000, report = () => {} }) {
+export async function runBatch(o) {
+  const { chain, alias, db, forecast = engineForecast, maxFeeWei = parseGwei(String(MAX_FEE_GWEI)), manual = false,
+    pendingWaitMs = PENDING_WAIT_MS, sendWaitMs, stuckS = STUCK_S, now = () => Date.now() / 1000, report = () => {}, again = true } = o;
   let at = null;
   try {
     // A batch sent before the tab closed (or a check ended) has its hash kept: wait for it, never send twice; one that
@@ -347,6 +348,9 @@ export async function runBatch({ chain, alias, db, forecast = engineForecast, ma
         report('confirm');
       } });
     } catch (err) {
+      // Refused for its nonce: nothing went out, and the alias has sent from elsewhere since its count was read (this
+      // wallet's app on another device, or this one before the node asked had seen it). The check once more, as it stands now.
+      if (again && usedNonce(err)) return runBatch({ ...o, again: false });
       if (!(err instanceof WaitForTransactionReceiptTimeoutError)) throw err;
       const p = await db.get('base_pending_batch'); // sent, not mined yet: the next check looks again
       return { at, round, skip: SKIP.pending, skipped: `waiting for the batch already sent (${p?.hash})`, pendingAt: p?.sentAt ?? null };

@@ -51,7 +51,9 @@ export function fakeRpc(contracts, { timestamp = 20741 * 86400 + 3600, eth = {},
   const pool = {}; // `${sender}:${nonce}` → { tx, from, hash, entry }: sent, not mined
   const blocks = [{ number: 0, timestamp }];
   const log = []; // every RPC method called
-  const state = { down: false, tip: gasPrice, baseFee: 1n, mine: true }; // mine: false holds sent txs unmined (no receipt yet)
+  // mine: false holds sent txs unmined (no receipt yet); behind: eth_getTransactionCount answers as that many of the
+  // sender's transactions ago (a load-balanced node that lags), while a send is checked against them all
+  const state = { down: false, tip: gasPrice, baseFee: 1n, mine: true, behind: 0 };
 
   const now = () => timestamp;
   const ctxOf = (from, write, value = 0n) => ({
@@ -134,7 +136,7 @@ export function fakeRpc(contracts, { timestamp = 20741 * 86400 + 3600, eth = {},
         const from = params[0].toLowerCase();
         let n = nonces[from] ?? 0;
         if (params[1] === 'pending') while (pool[`${from}:${n}`]) n++;
-        return toHex(n);
+        return toHex(Math.max(0, n - state.behind));
       }
       case 'eth_gasPrice': return toHex(gasPrice);
       case 'eth_maxPriorityFeePerGas': return toHex(state.tip);

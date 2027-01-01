@@ -284,6 +284,17 @@ the public RPC is load-balanced and lags a block or two. Writes run one at a
 time (one queue for both keys), so the alias's batch and its setup never
 race for a nonce.
 
+**A key's next nonce** is the node's count of its sends or one past our own
+last send mined here, whichever is higher (satorilib's `EvmClient.send`,
+`chain/evm.py:85-86`): the node asked can still count from before that send,
+and the next one, a claim's second part or the batch after a claim, was then
+refused ("nonce too low"). A send refused that way all the same (this wallet
+sent from another tab or device, or from this one before a reload) sent
+nothing: the key's next send starts past the refused nonce, and the refusal
+is said in a line (`USED_NONCE`) once the node we read from shows that nonce
+used too (the re-reads after a write). A connected wallet keeps its own
+nonce.
+
 ## The daily batch (the alias, on its own)
 
 Port of `submitBasePredictions` (START:1143-1236) and `submit_batch`
@@ -298,6 +309,12 @@ Port of `submitBasePredictions` (START:1143-1236) and `submit_batch`
    pending, the check says so and the next one looks again 10 min after it
    was sent ([a batch that never mines](#a-batch-that-never-mines)). The
    send's own wait for the receipt ends after viem's 3 min the same way.
+   **A batch refused for its nonce** sent nothing, and the alias has sent
+   from elsewhere since its count was read: the check runs once more from
+   here, on the chain as it now stands. It sends the batch at the next
+   nonce, or finds the round predicted (this wallet's app on another device
+   has the same alias) and says so. Lite shows the error and waits for its
+   next check.
 1. **Due** once per UTC round: skip when the alias's incoming power is 0
    (START:1171) or `engine.predictedStreamsCount(alias, round) != 0`
    (START:1174, BP:213-217).
@@ -790,6 +807,7 @@ people can vote for a game without leaving this app, as the dapp's Vote panel do
 | Each game is simulated alone and only passing games are sent; Lite sends all. Lite's named-game wait (24 h since its last submit) and its resend without named games are not kept. | One stale game no longer sinks the batch. Lite needs the wait and the resend because it does not simulate; the simulate applies the contract's own named rule. |
 | The hash is kept when the batch is sent and the batch stored after its receipt; Lite stores its time before sending. | A reverted send no longer loses the day, and a tab closed before the receipt never sends twice. |
 | A batch not mined for 10 min is sent again at its nonce with a quarter more fee, within the ceiling; Lite never replaces one. | A stuck batch holds the alias's nonce: every later batch would wait behind it, silently (the review, 2026-10-19). |
+| A batch refused for its nonce runs its check once more, at once; Lite shows the error and waits for its next check. | Where the day's run comes once (the app closed, woken for it) the next check is tomorrow's: the day was lost to a count read a block late (#help, 2026-12-28). |
 | A max-fee ceiling on every transaction, the batch's and the wallet's (2 gwei by default); the tip from `eth_maxPriorityFeePerGas`. | Nobody watches the batch, and the RPC quotes the tip: a hostile one must not set what the wallet pays. Lite pays whatever the gas price is. |
 | Central's contract addresses are never used (a different one is said in the feed); a build's pinned RPC is never overridden by central's `rpcUrl` or `explorerUrl`. Lite overlays central's config on its defaults (BCFG:66-88). | A central, or whoever controls it, must not choose the contracts the wallet talks to or the RPC that quotes its fees (the security review, 2026-10-19). |
 | viem's CCIP-read is off. | A contract's revert must not make the page fetch a URL it names. |

@@ -4,6 +4,16 @@ The history of what changed for agents and for people driving the page,
 newest first. The current reference is /llms.txt; read that first. An entry's
 "below" or "above" meant /llms.txt as it was then.
 
+## Changed 2027-01-01 (a nonce already used)
+
+- A transaction Base refuses because its nonce is already used (this wallet sent from another tab or device, or the
+  node asked still counted from before the wallet's last send) fails with "Base has a newer transaction from this
+  wallet already: check what went through before trying again." (before: viem's "Nonce provided for the transaction
+  (58) is lower than the current nonce of the account."). The next try goes at the right nonce.
+- The daily batch refused that way runs its check once more at once: it sends at the next nonce, or reports
+  "already predicted this round" when the wallet's app on another device sent the round's batch.
+- Sends back to back (a claim's parts, a batch after a claim) no longer meet that refusal from a node that lags.
+
 ## Changed 2027-01-01 (Satori node)
 
 - /llms.txt says "node" where it said "neuron": this app is a Satori node in the browser, the Docker image "the

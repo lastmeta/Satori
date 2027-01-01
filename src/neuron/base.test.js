@@ -3,11 +3,11 @@
 // transport) and a Map for the database.
 import { forecast } from '../engine/index.js';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
-import { custom, formatEther, formatGwei, parseEther, zeroAddress } from 'viem';
+import { custom, formatEther, formatGwei, parseEther, zeroAddress, NonceTooLowError } from 'viem';
 import { publicKey, evmAddress, signDigest } from '../keys/keys.js';
 import { fakeSatori, E18 } from '../../test/fake-satori.js';
 import { CentralError } from '../central/index.js';
-import { UP, DOWN, ROUND_S, HOOK_GAS } from '../chain/index.js';
+import { UP, DOWN, ROUND_S, HOOK_GAS, USED_NONCE } from '../chain/index.js';
 import { orientationFor } from '../chain/streamOrientation.js';
 import { createWork } from './work.js';
 import { FALLBACK_RPC } from '../chain/config.js';
@@ -309,6 +309,45 @@ describe('the daily batch', () => {
     };
     expect(await runBatch({ chain, alias, db })).toMatchObject({ error: 'boom' });
     expect(db.m.has('base_last_batch')).toBe(false);
+  });
+
+  test("refused for its nonce, the count read from before the alias's last send (#help, 2026-12-28): the check once more, and the batch goes at the next", async () => {
+    await staked(); // the alias's two steps, sent by the page before this one
+    rpc.state.behind = 1;
+    const r = await runBatch({ chain: chainOf(), alias, db });
+    expect(r).toMatchObject({ round: ROUND, sent: { round: ROUND } });
+    expect(rpc.sent.map((t) => [t.functionName, t.nonce, t.status])).toEqual([['predictMultipleWithPayloads', 2, true]]);
+    expect(db.m.get('base_last_batch')).toMatchObject({ hash: r.sent.hash });
+  });
+  describe('a send refused for its nonce', () => {
+    const refusal = () => new Error(USED_NONCE, { cause: new NonceTooLowError({ nonce: 58 }) }); // as the chain module throws it
+    const stub = ({ predicted = [0], refuse }) => {
+      const calls = { state: 0, sends: 0 };
+      return { calls,
+        batchState: async () => ({ round: ROUND, chainTime: 100, power: 1n, predicted: predicted[Math.min(calls.state++, predicted.length - 1)] }),
+        streams: async () => [{ streamId: 1, gameId: 1, named: false, cadenceMinutes: 1440 }],
+        history: async () => [{ hour: 1, value: 5n }],
+        simulateGame: async () => null,
+        fees: async () => ({ maxFeePerGas: 1n, maxPriorityFeePerGas: 1n }),
+        sendBatch: async () => { if (calls.sends++ < refuse) throw refusal(); return { hash: '0xh', at: ROUND * ROUND_S + 100, blockNumber: 1 }; } };
+    };
+    test('the check runs once more and sends', async () => {
+      const chain = stub({ refuse: 1 });
+      expect(await runBatch({ chain, alias, db })).toMatchObject({ round: ROUND, sent: { hash: '0xh' } });
+      expect(chain.calls).toEqual({ state: 2, sends: 2 });
+    });
+    test("the round predicted meanwhile (this wallet's app on another device, the same alias): said as that, nothing more sent", async () => {
+      const chain = stub({ predicted: [0, 1], refuse: 1 });
+      expect(await runBatch({ chain, alias, db })).toMatchObject({ round: ROUND, skipped: 'already predicted this round' });
+      expect(chain.calls).toEqual({ state: 2, sends: 1 });
+    });
+    test('refused again: the error in a line, no third send; the next check starts anew', async () => {
+      const chain = stub({ refuse: 2 });
+      expect(await runBatch({ chain, alias, db })).toEqual({ at: 100, error: USED_NONCE });
+      expect(chain.calls).toEqual({ state: 2, sends: 2 });
+      expect(db.m.has('base_last_batch')).toBe(false);
+      expect(await runBatch({ chain, alias, db })).toMatchObject({ sent: { hash: '0xh' } });
+    });
   });
 
   test('the hash is kept as soon as the batch is sent: the next check waits for it instead of sending again', async () => {

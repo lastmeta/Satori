@@ -154,13 +154,22 @@ function declined(err) {
   return false;
 }
 export const DECLINED = 'Declined in the wallet app.';
-/** A wallet app's no, and too little ETH, in one line (else the error as it was). */
+/** A wallet app's no, too little ETH, and a nonce already used, in one line (else the error as it was). */
 const plainNo = (err) => {
   if (declined(err)) throw Object.assign(new Error(DECLINED), { code: 4001 });
   for (let e = err; e; e = e.cause) if (e.name === 'InsufficientFundsError') throw new Error(NO_FUNDS);
+  if (usedNonce(err)) throw new Error(USED_NONCE, { cause: err });
   throw err;
 };
 export const NO_FUNDS = 'Not enough Base ETH for this and its fee.';
+/** A send the node refused for its nonce, already used by another transaction of the key: nothing was sent. */
+export function usedNonce(err) {
+  for (let e = err; e; e = e.cause) if (e.name === 'NonceTooLowError') return true;
+  return false;
+}
+// True whichever it was: another tab or device, a send of ours the node asked had not counted, or this very one, landed
+// and sent again by the transport after its answer was lost. So never a bare "try again": that could send twice.
+export const USED_NONCE = 'Base has a newer transaction from this wallet already: check what went through before trying again.';
 
 /**
  * @param {{config: object, transport: any, pollingInterval?: number, settle?: {tries: number, ms: number},
@@ -273,26 +282,56 @@ export function createChain({ config, transport, pollingInterval = 1000, settle 
     return fee;
   }
 
+  // One past the highest nonce each of our keys is known to have used: its last send mined here, or one a node refused as used.
+  const used = new Map();
+  /**
+   * Our key's next nonce: the node's count of its sends, or one past what we know it used, whichever is higher. The RPC
+   * is load-balanced and can still count from before our last send (satorilib's EvmClient.send, chain/evm.py:85-86).
+   */
+  const nextNonce = async (address) => Math.max(await client.getTransactionCount({ address, blockTag: 'pending' }), used.get(address) ?? 0);
+  /**
+   * A send of our key refused. For its nonce: the node it went to counts that one as used, so the count we read was from
+   * before it (the key sent from another tab or device, or the node asked lags). The key's next send starts past it, and
+   * the refusal is thrown once the node we read from shows it used too (the re-reads after a write): what a caller reads
+   * next is not from before it. Any refusal in one line where it has one (plainNo).
+   */
+  const refused = (address, nonce) => async (err) => {
+    if (usedNonce(err)) {
+      used.set(address, nonce + 1);
+      await settled(async () => (await client.getTransactionCount({ address })) > nonce);
+    }
+    plainNo(err);
+  };
+  /**
+   * One transaction of `account`, sent and mined: `send(writer, at)` → its hash, `at` our key's next nonce ({ nonce }), or
+   * {} for a connected wallet, which keeps its own (the wallet app may have sent from this account itself);
+   * onSent(hash, nonce) at once; then its receipt (`timeout` ms, viem's 3 min by default), throwing unless it succeeded.
+   */
+  async function sendAs(account, send, what, { onSent, timeout } = {}) {
+    const ours = account.type !== 'json-rpc';
+    const [writer, nonce] = await Promise.all([writerFor(account), nextNonce(account.address)]);
+    const hash = await send(writer, ours ? { nonce } : {}).catch(ours ? refused(account.address, nonce) : plainNo);
+    await onSent?.(hash, nonce);
+    const mined = await receiptOf(hash, what, timeout);
+    if (ours) used.set(account.address, nonce + 1);
+    return mined;
+  }
+
   /**
    * As satorilib's EvmClient.send (evm.py:60-93): simulate and estimate first
    * (a revert throws, naming the error, before any gas), the limit with
    * HOOK_GAS over the estimate (or `pad`: more for a call that pays many), the fees within the ceiling (maxFee), send at the
    * account's next nonce (onSent(hash, { nonce, gas, maxFeePerGas,
    * maxPriorityFeePerGas }) at once: the batch keeps them to replace it if it
-   * never mines), wait for the receipt (`timeout` ms, viem's 3 min by default),
-   * throw unless it succeeded.
+   * never mines), wait for the receipt, throw unless it succeeded (sendAs).
    */
   const write = (key, call, { fees: given, onSent, timeout, pad = HOOK_GAS } = {}) => queued(async () => {
     const account = toAccount(key);
     const { request } = await client.simulateContract({ ...call, account });
-    const [estimate, fee, nonce] = await Promise.all([client.estimateContractGas({ ...call, account }), (given ? Promise.resolve(given) : fees()).then(capped),
-      client.getTransactionCount({ address: account.address, blockTag: 'pending' })]);
-    const writer = await writerFor(account);
+    const [estimate, fee] = await Promise.all([client.estimateContractGas({ ...call, account }), (given ? Promise.resolve(given) : fees()).then(capped)]);
     const gas = estimate + pad;
-    // a connected wallet keeps its own nonce (the wallet app may have sent from this account itself)
-    const hash = await writer.writeContract({ ...request, gas, ...(account.type === 'json-rpc' ? {} : { nonce }), ...fee }).catch(plainNo);
-    await onSent?.(hash, { nonce, gas, ...fee });
-    return receiptOf(hash, call.functionName, timeout);
+    return sendAs(account, (writer, at) => writer.writeContract({ ...request, gas, ...at, ...fee }), call.functionName,
+      { onSent: (hash, nonce) => onSent?.(hash, { nonce, gas, ...fee }), timeout });
   });
 
   /**
@@ -780,10 +819,8 @@ export function createChain({ config, transport, pollingInterval = 1000, settle 
     sendEth: (wallet, to, value, { onSent } = {}) => queued(async () => {
       const account = toAccount(wallet);
       const [gas, fee] = await Promise.all([client.estimateGas({ account, to, value }).catch(plainNo), fees().then(capped)]);
-      const writer = await writerFor(account);
-      const hash = await writer.sendTransaction({ to, value, gas, ...fee }).catch(plainNo); // exactly what was confirmed
-      await onSent?.(hash);
-      return receiptOf(hash, 'transfer');
+      // exactly what was confirmed
+      return sendAs(account, (writer, at) => writer.sendTransaction({ to, value, gas, ...at, ...fee }), 'transfer', { onSent: (hash) => onSent?.(hash) });
     }),
   };
 }
