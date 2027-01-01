@@ -160,7 +160,10 @@ Lock `satori-batch`; the worker only takes it if it is free
 (its 'pending' nonce above its 'latest'). What the worker sends it keeps in
 `push-batch` (`base_pending_batch`, `base_last_batch`); the app takes it in at
 its next check (`adopt`, `src/pwa/handoff.js`), and waits for that batch as for
-its own.
+its own. Each batch the worker saw mined it also notes there with the time
+(`sent`, the last 30), one a day the app stays closed: the app writes each into
+its activity log at that time, so Home's day strip says "Predicted" for a day
+the worker sent, not "App closed" (`src/pwa/wake.strip.test.js`).
 
 **A tap** focuses the app's window (at the notification's page, by a message to
 the page) or opens one.

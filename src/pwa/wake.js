@@ -11,7 +11,7 @@ import { runBatch } from '../neuron/base.js';
 import { fromRest, DEVICE_KEY } from '../keys/atrest.js';
 import { checkKey, evmAddress, publicKey, signDigest } from '../keys/keys.js';
 import { hexToBytes } from '@noble/hashes/utils';
-import { HANDOFF, batchDb } from './handoff.js';
+import { HANDOFF, batchDb, noteSent } from './handoff.js';
 
 export const REMIND = { title: 'Satori', body: "Today's predictions aren't sent yet. Open the app to send them.", url: '/' };
 export const GAME = { title: 'Satori', body: "Today's game is ready.", url: '/#game' };
@@ -32,10 +32,10 @@ const chainFor = (h, maxFeeWei) => createChain({ config: h.config, maxFee: async
 
 /**
  * What a push does. get/put: IndexedDB's satori/app. lock(fn): fn() under BATCH_LOCK, or null when the app holds it.
- * chainOf, runBatch: tests'.
+ * chainOf, runBatch, now: tests'.
  * → the notification { title, body, url }. Never throws: anything that goes wrong is the reminder.
  */
-export async function wake({ get, put, lock = (fn) => fn(), chainOf = chainFor, runBatch: run = runBatch }) {
+export async function wake({ get, put, lock = (fn) => fn(), chainOf = chainFor, runBatch: run = runBatch, now = () => Date.now() / 1000 }) {
   try {
     const h = await get(HANDOFF);
     if (!h) return REMIND;
@@ -47,7 +47,9 @@ export async function wake({ get, put, lock = (fn) => fn(), chainOf = chainFor, 
     const r = await lock(async () => {
       // a transaction from the alias not mined yet (the app's batch, sent before it closed): not a second one
       if ((await chain.nonce(alias.evmAddress, 'pending')) > (await chain.nonce(alias.evmAddress, 'latest'))) return null;
-      return run({ chain, alias, db: batchDb(get, put), maxFeeWei });
+      const done = await run({ chain, alias, db: batchDb(get, put), maxFeeWei, now });
+      if (done.sent) await noteSent({ get, put, batch: done.sent, now: done.sentAt ?? now() }); // sentAt: one an earlier wake sent
+      return done;
     });
     if (r?.sent) return SENT;
     if (r?.skip === SKIP.predicted) return IN;

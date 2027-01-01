@@ -51,7 +51,7 @@ Rows older than 90 days are deleted at start and once a day.
 | `open` | `ok`, or `idle` when work was missed | `{ gap, missed }` | each page load, and each wake after the page did not run for 15 min (a closed lid, a frozen tab). `until` is a heartbeat, every 5 min |
 | `central` | `ok` / `bad` | `{ streams, new, predicted, sent, accepted, pending, error?, login?, local?, caughtUp? }` | each cycle (poll and submit). `local`: the database or the engine failed, not central. `login`: central refused the login. `caughtUp`: the first good cycle after a session that missed work (the closed time, in seconds) |
 | `history` | `ok` / `warn` | `{ streams, rows, error? }` | a history run that loaded streams or failed (not a central without the route) |
-| `base` | `ok` sent, `warn` fixable skip, `idle` other skip, `bad` error | `{ round, hash?, games?, dropped?, skipped?, error? }` | each batch check that sent, skipped or failed, except "already predicted" and "waiting for the batch already sent". The same skip or error again is merged into its row (`count`, `until`) |
+| `base` | `ok` sent, `warn` fixable skip, `idle` other skip, `bad` error | `{ round, hash?, games?, dropped?, skipped?, error? }` | each batch check that sent, skipped or failed, except "already predicted" and "waiting for the batch already sent". The same skip or error again is merged into its row (`count`, `until`). A batch sent before the check that found it mined (by the app before it closed, or by the [daily push](push.md)'s service worker with the app closed) is a row of the time it was sent, so the day strip says that day |
 | `nostr` | `ok` | `{ published }` | each `_pred` a relay took, merged per hour |
 | `wallet` | `ok` | `{ action, text }` | Stake, Unstake, Claim, Send |
 | `setting` | `idle` | `{ what: 'central' \| 'rpc' \| 'reward', to, default? }` | the Satori Service's address, the Base RPC or the reward address changed, in Settings or by `window.satori` (`to` `''`: the default, `default` its URL; a reward address cleared); Home notes it for 24 h ([below](#address-changes)) |
@@ -639,7 +639,7 @@ on every day from `at` to `until`):
 
 | Code | Means |
 |---|---|
-| `full` | predictions went out on every active channel that day (each channel with a failure also had a success) |
+| `full` | predictions went out on every active channel that day (each channel with a failure also had a success); `ran: false` with it: the daily push's service worker sent the batch, the app closed |
 | `part` | some channels |
 | `error` | only failures |
 | `closed` | nothing went out and nothing failed: the app never ran that day (`ran: false`), or ran with nothing due |

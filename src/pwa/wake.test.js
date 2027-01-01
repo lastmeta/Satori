@@ -1,7 +1,7 @@
 // The daily push's wake (docs/design/push.md): what the service worker does with a push, and the app taking in its batch.
 import { describe, expect, it, vi } from 'vitest';
 import { wake, REMIND, GAME } from './wake.js';
-import { adopt, batchDb, HANDOFF, SW_BATCH } from './handoff.js';
+import { adopt, batchDb, HANDOFF, SW_BATCH, noteSent } from './handoff.js';
 import { toRest, DEVICE_KEY } from '../keys/atrest.js';
 import { evmAddress, publicKey } from '../keys/keys.js';
 import { hexToBytes } from '@noble/hashes/utils';
@@ -34,9 +34,10 @@ describe('wake', () => {
       await db.set('base_pending_batch', { round: 7, hash: '0xabc' });
       return { sent: { games: [{}, {}] } };
     });
-    const n = await wake({ ...store, chainOf: () => chain(), runBatch: run });
+    const n = await wake({ ...store, chainOf: () => chain(), runBatch: run, now: () => 1000 });
     expect(n.body).toBe("Satori sent today's predictions.");
-    expect(store.m.get(SW_BATCH)).toEqual({ base_pending_batch: { round: 7, hash: '0xabc' } });
+    // the batch it sent is noted with the time, for the app's activity log
+    expect(store.m.get(SW_BATCH)).toEqual({ base_pending_batch: { round: 7, hash: '0xabc' }, sent: [{ games: [{}, {}], sentAt: 1000 }] });
   });
 
   it("doesn't send while the alias has a transaction pending, or while the app holds the lock", async () => {
@@ -63,11 +64,20 @@ describe('adopt', () => {
     await batchDb(store.get, store.put).set('base_pending_batch', { round: 8, hash: '0x1' });
     await batchDb(store.get, store.put).set('base_last_batch', { round: 7 });
     const db = appDb({ base_last_batch: { round: 6 } });
-    expect(await adopt({ ...store, db })).toBe(true);
+    await noteSent({ ...store, batch: { round: 7 }, now: 1000 });
+    expect(await adopt({ ...store, db })).toEqual([{ round: 7, sentAt: 1000 }]); // the activity log's to write
     expect(db.m.get('base_pending_batch')).toEqual({ round: 8, hash: '0x1' });
     expect(db.m.get('base_last_batch')).toEqual({ round: 7 });
     expect(store.m.get(SW_BATCH)).toBe(null);
-    expect(await adopt({ ...store, db })).toBe(false);
+    expect(await adopt({ ...store, db })).toEqual([]);
+  });
+
+  it('is handed the last 30 batches the worker noted, oldest first', async () => {
+    const store = idb();
+    for (let round = 1; round <= 31; round++) await noteSent({ ...store, batch: { round }, now: round * 86400 });
+    const noted = await adopt({ ...store, db: appDb() });
+    expect(noted).toHaveLength(30);
+    expect([noted[0], noted.at(-1)]).toEqual([{ round: 2, sentAt: 2 * 86400 }, { round: 31, sentAt: 31 * 86400 }]);
   });
 
   it("never replaces the app's own pending batch or a later last one", async () => {

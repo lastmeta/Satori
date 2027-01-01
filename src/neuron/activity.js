@@ -125,7 +125,10 @@ export function createActivity({ db, now = () => Date.now() / 1000, onChange = (
         // calls: each game's call, for a day opened on Home to score against the stream's history (src/neuron/day.js)
         const calls = games.map((g) => ({ streamId: g.streamId, named: !!g.named, direction: g.direction === UP ? 'up' : 'down',
           cadenceMinutes: g.cadenceMinutes ?? null, hour: Math.floor((at ?? now()) / 3600) }));
-        return void (await add('base', 'ok', { round, hash, games: games.map((g) => g.gameId), dropped: dropped.map((g) => g.gameId), calls }));
+        // sentAt: it was sent before this check (by the app before it closed, or by the push's service worker with the
+        // app closed), and the row is that day's, so Home's strip says the day it was sent, not the day it was taken in
+        return void (await add('base', 'ok', { round, hash, games: games.map((g) => g.gameId), dropped: dropped.map((g) => g.gameId), calls },
+          r.sentAt == null ? {} : { at: r.sentAt }));
       }
       if (r?.stuck) {
         return void (await merge('base', 'warn', { round: r.round ?? null, skip: r.skip, skipped: r.skipped, stuck: r.stuck }, `stuck:${r.stuck.ceiling ? 'ceiling' : 'retry'}`));

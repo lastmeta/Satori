@@ -215,13 +215,16 @@ export function stakeSync({ staked, allowedDelegator, wallet, power, balance }) 
   return power < balance ? { inSync: false, shortfall: formatEther(balance - power) } : { inSync: true, shortfall: null };
 }
 
-/** A mined batch: stored as the last one, its round from its block (a send at 23:59:59 can land in the next round). */
+/**
+ * A mined batch: stored as the last one, its round from its block (a send at 23:59:59 can land in the next round). One
+ * that waited as pending says when it was sent (sentAt, local seconds): the activity log's row is that day's.
+ */
 async function finish(db, b, mined) {
   const batch = { round: Math.floor(mined.at / ROUND_S), at: mined.at, hash: b.hash, games: b.games, dropped: b.dropped };
   await db.set('base_last_batch', batch);
   await db.set('base_pending_batch', null);
   await db.checkpoint();
-  return { at: mined.at, round: batch.round, sent: batch };
+  return { at: mined.at, round: batch.round, sent: batch, ...(b.sentAt == null ? {} : { sentAt: b.sentAt }) };
 }
 
 /**
@@ -257,7 +260,7 @@ async function unstick({ chain, alias, db, pending, maxFeeWei, now, at, round, r
  * Never throws: the result says what happened. report(step): 'check' (the games, once a batch is due), 'send',
  * 'confirm' (waiting for its receipt, or for one sent before); nothing for a check with nothing to do. A batch still
  * pending says when it was sent (pendingAt, local seconds): the next check comes STUCK_S after it.
- * @returns {Promise<object>} { at, round, sent: {round, at, hash, games, dropped} } | { at, round?, skipped, dropped?,
+ * @returns {Promise<object>} { at, round, sent: {round, at, hash, games, dropped}, sentAt? } | { at, round?, skipped, dropped?,
  *   pendingAt?, stuck? } | { at, error }
  */
 export async function runBatch(o) {
@@ -559,7 +562,8 @@ export function createBase({ db, alias, walletAddress, wallet, central, defaultR
       const manual = (await readPlay()) === 'manual';
       // one sender at a time, the app or the push's service worker; a batch the worker sent is the app's to wait for
       result = await withBatchLock(async () => {
-        if (sw) await adopt({ get: sw.get, put: sw.put, db });
+        // and each one it saw mined, the app closed, is the activity log's as a check that sent it then
+        if (sw) for (const { sentAt, ...sent } of await adopt({ get: sw.get, put: sw.put, db })) onCheck({ at: sent.at, round: sent.round, sent, sentAt });
         return work.run('base', async (report) => runBatch({ chain, alias, db, forecast, maxFeeWei: await maxFeeWei(), manual, now, report }));
       });
     } catch (err) {
