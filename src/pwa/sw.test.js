@@ -1,6 +1,9 @@
 // The service worker's routing decision (docs/design/pwa.md#caching).
-import { expect, test } from 'vitest';
-import { route } from './sw.js';
+import { expect, test, vi } from 'vitest';
+import { route, start } from './sw.js';
+
+const store = new Map();
+vi.mock('../wallets.js', () => ({ appGet: async (k) => store.get(k), appPut: async (k, v) => { store.set(k, v); } }));
 
 const O = 'https://satori.example';
 const get = (path, mode = 'cors') => ({ method: 'GET', url: new URL(path, O).href, mode });
@@ -35,4 +38,25 @@ test('everything else is left to the browser: other pages, /llms.txt, /rpc, the 
   expect(route(get('https://sepolia.base.org/'), O)).toBe(null);
   expect(route(get('https://cdn.example/assets/index-C37gqI0E.js'), O)).toBe(null);
   expect(route(get('https://satori.example:8443/', 'navigate'), O)).toBe(null);
+});
+
+test("a subscription the browser replaced is told with the same words, and today's word again for the new one", async () => {
+  const told = { player: '0xalias', tz: 'UTC', minute: 600, quiet: { day: '2027-01-05', at: 1_800_000_000 } };
+  const posted = [];
+  vi.stubGlobal('fetch', async (url, init) => { posted.push([url, JSON.parse(init.body)]); return { ok: false, status: 404 }; });
+  const on = {};
+  start({ addEventListener: (type, fn) => { on[type] = fn; } }, [], 'test');
+  const replaced = async () => {
+    posted.length = 0;
+    let done;
+    on.pushsubscriptionchange({ newSubscription: { endpoint: 'new', toJSON: () => ({ endpoint: 'new' }) },
+      oldSubscription: { endpoint: 'old' }, waitUntil: (p) => { done = p; } });
+    await done; // a server older than /push/done answers 404: nothing else stops for it
+    return posted.map(([url, body]) => [url, body.endpoint ?? body.subscription.endpoint, body.at]);
+  };
+  store.set('push-reminder', told);
+  expect(await replaced()).toEqual([['/push/subscribe', 'new', undefined], ['/push/done', 'new', 1_800_000_000], ['/push/unsubscribe', 'old', undefined]]);
+  store.set('push-reminder', { ...told, quiet: null });
+  expect((await replaced()).map(([url]) => url)).toEqual(['/push/subscribe', '/push/unsubscribe']);
+  vi.unstubAllGlobals();
 });

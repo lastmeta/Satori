@@ -3,13 +3,15 @@
 //   POST /push/subscribe    { subscription, player, tz }  (kept by endpoint)
 //   POST /push/unsubscribe  { endpoint }
 //   POST /push/once         { subscription, at }  one push at `at` (unix seconds): the Game's Remind me (one per endpoint)
+//   POST /push/done         { endpoint, at }      the app's word, where the chain cannot say: the Satori Service took its
+//                           predictions at `at`, so no push that local day; at: null takes it back
 // Every minute: each subscription whose local time has reached its own minute of the day (the time the person turned it
-// on: people get theirs at different times, and at a time they are awake) and that has had nothing today is checked on
-// the chain; a player who has not predicted this round gets one push (no payload: the service worker decides what to do).
+// on: people get theirs at different times, and at a time they are awake), that has had nothing today and no word from the
+// app that today is done, is checked on the chain; a player who has not predicted this round gets one push (no payload: the service worker decides what to do).
 // The subscriptions and the VAPID key are one JSON file each in DATA. Env: PORT, DATA, RPC_URL, TOKEN, ENGINE, SUBJECT.
 import { createServer } from 'node:http';
 import { readFileSync, writeFileSync, renameSync, existsSync, mkdirSync } from 'node:fs';
-import { checkOnce, checkSubscription, due, newVapid, predictedCounts, publicOf, sendPush, subscribed } from './push.mjs';
+import { checkDone, checkOnce, checkSubscription, due, newVapid, predictedCounts, publicOf, quieted, sendPush, subscribed } from './push.mjs';
 
 const env = process.env;
 const PORT = Number(env.PORT ?? 8080);
@@ -63,6 +65,14 @@ createServer(async (req, res) => {
       once.set(o.endpoint, o);
       saveOnce();
       return answer(res, 200, { ok: true, at: o.at / 1000 });
+    }
+    if (req.method === 'POST' && req.url === '/push/done') {
+      const { endpoint, at } = checkDone(await body(req));
+      if (subs.has(endpoint)) {
+        subs.set(endpoint, quieted(subs.get(endpoint), at, Date.now()));
+        save();
+      }
+      return answer(res, 200, { ok: true });
     }
     if (req.method === 'POST' && req.url === '/push/unsubscribe') {
       const { endpoint } = await body(req);

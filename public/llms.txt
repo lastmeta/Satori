@@ -1506,7 +1506,8 @@ the page's JS context:
   permission): the daily reminder (Settings › This device). On, once a day at the time of day it was turned on (the device's time zone), if today's
   predictions aren't on the Satori contract, the app's service worker sends the day's batch from the alias (automatic,
   staked with this app) and says so in a notification, or a notification reminds the person to open the app ("Today's
-  game is ready." by hand). Throws when the browser can't (the dev server, a Safari tab on iPhone: add Satori to the Home
+  game is ready." by hand). Automatic with nothing staked with this app, there is no notification on a day the Satori
+  Service has taken this device's predictions before that time. Throws when the browser can't (the dev server, a Safari tab on iPhone: add Satori to the Home
   Screen first) or notifications are blocked.
 - `satori.reminder()` → `{ supported, on, minute, note }`: whether this browser can take the daily reminder, whether it
   is on, its time (`minute` of the local day, or null), and why not (`note`).

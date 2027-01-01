@@ -487,3 +487,42 @@ test("the last visit's offer stays through a slow read of the switch: no other c
     await context.close();
   }
 });
+
+test('nothing staked: the server hears the day is done after a poll, once, and a stake that day takes the word back', async () => {
+  const chain = holdableChain(); // never held here: it answers at once
+  const { context } = await launch([], test.info().outputPath('profile'), chain.rpc);
+  const posted = await pushStubs(context);
+  const page = context.pages()[0];
+  const told = () => posted.filter((p) => p.path === '/push/done').map((p) => p.body);
+  try {
+    await page.goto(APP);
+    expect(await loaded(page)).toBe('setup');
+    await page.evaluate((w) => window.satori.setup({ passphrase: 'pass phrase', walletWords: w }), WORDS);
+    await polled(page); // the Satori Service took today's predictions
+    await page.evaluate(() => window.satori.setBaseRpc('/rpc'));
+    await reloadApp(page); // from its start on the fake chain: no late answer of the public RPC's
+    // the load's own batch check, over: the next is hours on, so only a poll can tell what follows
+    await expect.poll(() => page.evaluate(async () => {
+      const b = await window.satori.base();
+      return b.lastCheck && !b.checking && b.wallet.staked;
+    }), { timeout: 60_000 }).toBe('none');
+    await page.waitForTimeout(1000);
+    await page.evaluate(() => window.satori.setReminder(true));
+    await page.waitForTimeout(500);
+    expect(told()).toEqual([]); // turned on, nothing read or sent since
+    await page.evaluate(() => window.satori.poll()); // nothing new to send: the Service has them
+    await expect.poll(() => told().length).toBe(1);
+    expect(told()[0]).toEqual({ endpoint: ENDPOINT, at: expect.any(Number) });
+    await page.evaluate(() => window.satori.base());
+    await page.waitForTimeout(500);
+    expect(told()).toHaveLength(1);
+    const { wallet, alias } = await status(page);
+    chain.s.delegateOf[wallet.toLowerCase()] = alias.toLowerCase();
+    chain.s.balance[wallet.toLowerCase()] = 100n * E18;
+    await page.evaluate(() => window.satori.base()); // the stake read: the chain can say now
+    await expect.poll(() => told().at(-1)).toEqual({ endpoint: ENDPOINT, at: null });
+    expect(told()).toHaveLength(2);
+  } finally {
+    await context.close();
+  }
+});

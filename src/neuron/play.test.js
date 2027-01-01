@@ -1,6 +1,6 @@
 // Who plays, and the next step to earning on the contract (src/neuron/play.js).
 import { expect, test } from 'vitest';
-import { nextStep, playerOf, sendsToday } from './play.js';
+import { chainSilent, nextStep, playerOf, sendsToday } from './play.js';
 
 const base = (o = {}) => ({ config: 'bundled', round: 20, play: 'auto', lastBatch: null, lastPlay: null,
   wallet: { staked: 'alias', address: '0xW', lowEth: false, satori: '100' }, alias: { address: '0xA', noGas: false, lowEth: false, batchesLeft: 40 }, ...o });
@@ -10,6 +10,16 @@ test('the player: the alias when staked with it, else the wallet; the reminder w
   expect([sendsToday({ play: 'auto', staked: null }), sendsToday({ play: 'manual', staked: 'none' }), sendsToday({ play: 'manual', staked: 'alias' })])
     .toEqual(['alias', 'wallet', 'alias']);
   expect(sendsToday({ play: 'manual', staked: null })).toBe(null); // the chain has not said whose stake it is: not known
+});
+
+test('the chain cannot say today is done only when no batch can ever go: Automatic, nothing staked with this app', () => {
+  expect(chainSilent({ play: 'auto', power: '0', error: '' })).toBe(true);
+  expect(chainSilent({ play: 'auto', power: '0.5', error: '' })).toBe(false);
+  // by hand the player is asked on the chain, with a stake or with none: the contract lets a wallet holding nothing play
+  expect([chainSilent({ play: 'manual', power: '0', error: '' }), chainSilent({ play: 'manual', power: null, error: 'x' })]).toEqual([false, false]);
+  // not read is not nothing: no stake yet, a read that failed (the old figure stays), how it plays unknown
+  expect([chainSilent({ play: 'auto', power: null, error: '' }), chainSilent({ play: 'auto', power: '0', error: 'x' }), chainSilent({ play: null, power: '0', error: '' })])
+    .toEqual([null, null, null]);
 });
 
 test('nextStep: the first thing missing for the app to predict on the contract by itself (Home\'s nudge)', () => {

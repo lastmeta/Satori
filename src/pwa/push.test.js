@@ -1,5 +1,5 @@
 // The daily reminder's switch (docs/design/push.md): On means both the browser's subscription and the server told.
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const store = new Map();
 vi.mock('../wallets.js', () => ({ appGet: async (k) => store.get(k) ?? null, appPut: async (k, v) => { store.set(k, v); } }));
@@ -108,5 +108,141 @@ describe('the reminder switch', () => {
     expect(sub).toBe(null); // and this browser's subscription
     await startReminder();
     expect(state.reminder.once).toBe(null);
+  });
+});
+
+// Where the chain cannot say that today is done (Automatic, nothing staked with the app), the server hears it from the app.
+describe('today is done, told to the server', () => {
+  const NOON = Date.UTC(2027, 0, 5, 12);
+  const H = 3_600_000;
+  const ENDPOINT = 'https://push.example/1';
+  const sentAt = (ms = Date.now()) => ({ at: ms / 1000 + 0.4, successful: 3 });
+  let done; // what was posted to /push/done
+  let refuses; // the server's status for it (404: a server older than the route)
+  let api;
+  let state;
+
+  /** The reminder on, the app on `o`: how it plays, the alias's stake as read, and the Satori Service's last answer. */
+  const app = (o = {}) => {
+    const { play = 'auto', power = '0', error = '', submit = sentAt() } = o;
+    state.base = { play, error, alias: { power }, wallet: { staked: 'none' } };
+    state.central = { lastSubmit: submit };
+  };
+  beforeEach(async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: NOON });
+    done = [];
+    refuses = 200;
+    const server = globalThis.fetch;
+    vi.stubGlobal('fetch', async (url, init) => {
+      if (url !== '/push/done') return server(url, init);
+      done.push(JSON.parse(init.body));
+      return { ok: refuses === 200, status: refuses, json: async () => ({ ok: true }) };
+    });
+    api = await import('./push.js');
+    state = (await import('../ui/view.js')).state;
+    app({ submit: null });
+    await api.turnReminder(true);
+    store.set('push-reminder', { ...store.get('push-reminder'), tz: 'UTC' });
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it('once a local day, with the time of the send the Satori Service took', async () => {
+    app({ submit: sentAt(NOON - H) });
+    await api.followDay();
+    await api.followDay();
+    app({ submit: sentAt() }); // another send that day
+    await api.followDay();
+    expect(done).toEqual([{ endpoint: ENDPOINT, at: (NOON - H) / 1000 }]);
+    vi.setSystemTime(NOON + 24 * H);
+    await api.followDay(); // yesterday's send is not today's
+    app({ submit: sentAt() });
+    await api.followDay();
+    expect(done.map((d) => d.at)).toEqual([(NOON - H) / 1000, (NOON + 24 * H) / 1000]);
+  });
+
+  it('nothing with the reminder off', async () => {
+    await api.turnReminder(false);
+    app();
+    await api.followDay();
+    expect(done).toEqual([]);
+  });
+
+  it('nothing where the chain says: staked with this app, or by hand', async () => {
+    for (const o of [{ power: '5' }, { play: 'manual' }, { play: 'manual', power: '5' }]) {
+      app(o);
+      await api.followDay();
+    }
+    expect(done).toEqual([]);
+  });
+
+  it('nothing while the stake is not read: not yet, a read that failed, or how it plays unknown', async () => {
+    for (const o of [{ power: null }, { error: 'HTTP request failed' }, { play: null }]) {
+      app(o);
+      await api.followDay();
+    }
+    expect(done).toEqual([]);
+  });
+
+  it('nothing for a day with no send taken: none yet, refused, failed, or yesterday\'s', async () => {
+    for (const submit of [null, { at: NOON / 1000, successful: 0 }, { at: NOON / 1000, error: 'boom' }, sentAt(NOON - 13 * H)]) {
+      app({ submit });
+      await api.followDay();
+    }
+    expect(done).toEqual([]);
+  });
+
+  it("the day is the subscription's zone's, as the server counts it", async () => {
+    store.set('push-reminder', { ...store.get('push-reminder'), tz: 'Pacific/Auckland' }); // UTC+13: noon UTC is 01:00 on the 6th
+    app({ submit: sentAt(NOON - 2 * H) }); // 23:00 on the 5th there, today in UTC
+    await api.followDay();
+    expect(done).toEqual([]);
+    app({ submit: sentAt(NOON - H / 2) }); // 00:30 on the 6th there
+    await api.followDay();
+    expect(done).toHaveLength(1);
+  });
+
+  it('a telling the server refuses waits for the next send, and shows the person nothing', async () => {
+    refuses = 404; // a server older than the route
+    app({ submit: sentAt(NOON - H) });
+    const shown = { ...state.reminder };
+    await expect(api.followDay()).rejects.toThrow('404'); // the caller's to log (main.js)
+    await api.followDay(); // the chain read again: no send since
+    expect(done).toHaveLength(1);
+    expect(state.reminder).toEqual(shown);
+    refuses = 200;
+    app({ submit: sentAt() });
+    await api.followDay();
+    await api.followDay();
+    expect(done).toHaveLength(2);
+  });
+
+  it('staked, or by hand, later on a day told: the word is taken back, so the chain decides again', async () => {
+    for (const o of [{ power: '5' }, { play: 'manual' }]) {
+      done.length = 0;
+      app();
+      await api.followDay();
+      app({ power: null }); // not read: nothing taken back on a guess
+      await api.followDay();
+      app(o);
+      await api.followDay();
+      await api.followDay();
+      expect(done.map((d) => d.at), JSON.stringify(o)).toEqual([NOON / 1000, null]);
+    }
+    done.length = 0;
+    app();
+    await api.followDay();
+    vi.setSystemTime(NOON + 24 * H);
+    app({ power: '5' });
+    await api.followDay(); // yesterday's word says nothing of today
+    expect(done.map((d) => d.at)).toEqual([NOON / 1000]);
+  });
+
+  it('On pressed again keeps what was told, so a stake after it still takes it back', async () => {
+    app();
+    await api.followDay();
+    await api.turnReminder(true);
+    app({ power: '5' });
+    await api.followDay();
+    expect(done.map((d) => d.at)).toEqual([NOON / 1000, null]);
   });
 });

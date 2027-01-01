@@ -67,7 +67,7 @@ import { runsDaily } from './ui/phone.js';
 import { createDaily } from './neuron/daily.js';
 import { createClosedWallets, sendOwn, walletRunner } from './neuron/dailywallet.js';
 import { startPwa, registerWorker, keepStorage } from './pwa/index.js';
-import { startReminder, followPlayer, followNotifications } from './pwa/push.js';
+import { startReminder, followPlayer, followDay, followNotifications } from './pwa/push.js';
 
 // Settings' defaults: the dev server's (the dev central, the test relay, the local fork, so a dev
 // checkout writes nothing to production) or a build's, each replaceable by a VITE_* variable.
@@ -204,6 +204,8 @@ const refreshRecords = coalesce('records', async () => {
   if (state.recordOpen) state.recordDetail = await recordOf(state.recordOpen);
   await new Promise((r) => setTimeout(r, 1000));
 });
+/** Where the chain cannot say today is done, the reminder's server hears it here: after a send, and as Base is read. */
+const tellReminderDay = () => void followDay().catch((err) => console.warn('[satori] reminder', err));
 const refreshBase = coalesce('base status', async () => {
   state.base = await base.status();
   void refreshDevFee();
@@ -212,6 +214,7 @@ const refreshBase = coalesce('base status', async () => {
   void refreshSafe();
   // staked or unstaked, by hand or not: the reminder server's player follows (only when it changed)
   if (state.reminder.on) followPlayer().catch((err) => console.warn('[satori] reminder', err));
+  tellReminderDay();
 });
 
 /**
@@ -382,6 +385,7 @@ async function runCycle(report) {
   console[r.poll.error || r.submit?.error ? 'warn' : 'info']('[satori] central cycle', r);
   if (r.submit?.successful > 0) predicted();
   await refresh();
+  tellReminderDay();
   await activity.central(r, state.central.pending); // Home still shows the last step, then the answer (src/ui/hold.js)
   if (r.poll?.predicted > 0) publishNetwork(r.poll.at);
   return r;

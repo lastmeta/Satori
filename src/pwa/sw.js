@@ -80,5 +80,7 @@ async function resubscribe(sw, e) {
   const sub = e.newSubscription ?? await sw.registration.pushManager.subscribe({ userVisibleOnly: true,
     applicationServerKey: e.oldSubscription?.options?.applicationServerKey ?? await key() });
   await post('subscribe', { subscription: sub.toJSON(), ...told });
+  // a day told done (push.js followDay) is the endpoint's: told again for the new one
+  if (told.quiet) await post('done', { endpoint: sub.endpoint, at: told.quiet.at }).catch(() => {});
   if (e.oldSubscription && e.oldSubscription.endpoint !== sub.endpoint) await post('unsubscribe', { endpoint: e.oldSubscription.endpoint }).catch(() => {});
 }

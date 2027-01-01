@@ -56,10 +56,11 @@ reminder** there is On, as here; **Not now** puts the offer away on this device
 - **Off**: the server is told, the subscription dropped.
 - The browser's subscription is the switch's truth. The server is told only
   what changes (not at each start): the player, when it
-  changes (Stake, Unstake, Automatic or By hand: `followPlayer`), and a
+  changes (Stake, Unstake, Automatic or By hand: `followPlayer`), a
   subscription the browser replaces (the service worker's
   `pushsubscriptionchange`: the new one told with the same player, time zone
-  and time, the old one dropped). What the server was told is kept in IndexedDB
+  and time, the old one dropped), and, where the chain cannot say it, that
+  today is done (`followDay`; the [server's rule](#the-server)). What the server was told is kept in IndexedDB
   (`push-reminder`); the switch and its time are read from it and the
   subscription at start, with no request. The time zone is the one it was
   turned on in, until it is turned off and on again.
@@ -92,7 +93,8 @@ needs nothing new.
   (→ `{ minute }`),
   `POST /push/unsubscribe {endpoint}` (its one-off too), `POST /push/once
   {subscription, at}` (unix seconds, within 2 days; kept in `once.json`, sent
-  at the first tick after, tried for an hour); bodies up to 4 KB, at most 100,000
+  at the first tick after, tried for an hour), `POST /push/done {endpoint,
+  at}` (below); bodies up to 4 KB, at most 100,000
   subscriptions.
 - Only the browsers' push services are taken as endpoints (FCM, Apple's,
   Mozilla's, Windows'): the server never posts to an address a page chose.
@@ -107,6 +109,17 @@ needs nothing new.
   round (`getCurrentRound`) and each due player's `predictedStreamsCount` this
   round. A player with predictions gets nothing; one without gets a push. A
   chain read that fails is tried at the next tick.
+- **Where the chain cannot say** (Automatic with nothing staked with this app:
+  no batch is ever sent, so the player never has predictions), the app says it:
+  `POST /push/done {endpoint, at}`, `at` the time of the send the Satori Service
+  took, once a local day, and no push goes on the local day of `at` in the
+  subscription's zone (`quiet`, kept with it through a subscribe and a
+  restart). Should that day turn out the chain's after all (a stake, or By
+  hand, where a wallet plays with no stake), the app takes it back (`at:
+  null`); with the day's minute passed by then, the day is over. Nothing is
+  told while the stake is not read. A day with no send is pushed, though the
+  app ran. The Service scores by the UTC date, this is the local day: a send
+  before 00:00 UTC quiets a minute after it on the same local day.
 - The push has **no payload** (so no message encryption, RFC 8291): VAPID
   (RFC 8292, an ES256 JWT for the push service's origin, 12 h), `TTL` 12 h.
   404 or 410: the subscription is deleted.

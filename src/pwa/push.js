@@ -4,12 +4,13 @@
 // server wakes the service worker (src/pwa/wake.js), which sends the day's batch or reminds. On means both: the
 // browser's subscription, and what the server was told (IndexedDB REMINDER), written only once it said yes; a
 // subscription the server never took is not On. The server is told only what changes: the player (followPlayer), and a subscription the
-// browser replaces (the service worker's pushsubscriptionchange, src/pwa/sw.js). What it was told is kept in IndexedDB.
+// browser replaces (the service worker's pushsubscriptionchange, src/pwa/sw.js), and, where the chain cannot say it, that
+// today is done (followDay). What it was told is kept in IndexedDB.
 import { state } from '../ui/view.js';
 import { here } from '../ui/phone.js';
 import { visitPage } from '../ui/historyentries.js';
 import { appGet, appPut } from '../wallets.js';
-import { sendsToday } from '../neuron/play.js';
+import { chainSilent, sendsToday } from '../neuron/play.js';
 import { REMINDER } from './handoff.js';
 
 const ONCE = 'push-once'; // the Game's Remind me: the time it was set for (unix seconds)
@@ -73,6 +74,39 @@ async function tellPlayer() {
   await appPut(REMINDER, { ...told, player });
 }
 
+/** The local date (YYYY-MM-DD) at `s` (unix seconds) in `tz`, as the server counts days (push/push.mjs localTime). */
+const dayOf = (tz, s) => new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(s * 1000);
+
+/**
+ * Where the chain cannot say that today is done (neuron/play.js chainSilent), the server is told that the Satori Service
+ * took predictions today, once a local day, so it pushes nothing that day; should the chain be able to say later that day
+ * (a stake, By hand), the word is taken back. Read from the state as it is: a telling that failed is asked again at the
+ * next send, after a reload too. In followPlayer's line, as both write what the server was told.
+ */
+export function followDay() {
+  following = following.catch(() => {}).then(tellDay);
+  return following;
+}
+let asked = null; // the last telling asked of the server: one that failed waits for another send
+async function tellDay() {
+  const silent = chainSilent({ play: state.base.play, power: state.base.alias?.power, error: state.base.error });
+  if (!supported() || silent === null) return;
+  const told = await appGet(REMINDER);
+  if (!told) return;
+  const today = dayOf(told.tz, Date.now() / 1000);
+  const last = state.central?.lastSubmit;
+  const at = last?.successful > 0 ? Math.floor(last.at) : null;
+  const marked = told.quiet?.day === today;
+  if (silent ? marked || at == null || dayOf(told.tz, at) !== today : !marked) return;
+  const telling = `${silent}:${at}`;
+  if (telling === asked) return;
+  const sub = await (await registration()).pushManager.getSubscription();
+  if (!sub) return;
+  asked = telling;
+  await post('done', { endpoint: sub.endpoint, at: silent ? at : null });
+  await appPut(REMINDER, { ...told, quiet: silent ? { day: today, at } : null });
+}
+
 /** Permission (on a tap), and this browser's subscription: the one it has, else a new one. → { sub, had } */
 async function subscription(reg) {
   if ((await Notification.requestPermission()) !== 'granted') throw new Error(BLOCKED);
@@ -122,7 +156,8 @@ export async function turnReminder(on) {
       if (!had) await sub.unsubscribe().catch(() => {}); // the server never took it: not On
       throw err;
     }
-    await appPut(REMINDER, { ...told, minute });
+    const quiet = (await appGet(REMINDER))?.quiet; // the server keeps it through a subscribe, so this does too
+    await appPut(REMINDER, { ...told, minute, ...(quiet ? { quiet } : {}) });
     setReminder({ on, minute });
     await followPlayer().catch((err) => console.warn('[satori] reminder', err)); // it changed while being told
   } else {

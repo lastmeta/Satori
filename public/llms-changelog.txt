@@ -4,6 +4,12 @@ The history of what changed for agents and for people driving the page,
 newest first. The current reference is /llms.txt; read that first. An entry's
 "below" or "above" meant /llms.txt as it was then.
 
+## Changed 2027-01-01 (no daily reminder on a day already sent, nothing staked)
+
+- `setReminder(true)`, Automatic with nothing staked with this app: a day on which the Satori Service has taken this
+  device's predictions before the reminder's time has no notification (before: one every day, "Today's predictions
+  aren't sent yet"). The app tells the reminder server so. Staked, or by hand: as before.
+
 ## Changed 2027-01-01 (Home offers the daily reminder after a missed day)
 
 - `health()` has a new advice reason, `reminder`: one of the last 14 of `days` is `closed` and not `ran`, this browser can take the

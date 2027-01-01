@@ -55,6 +55,18 @@ export function checkOnce(body, now) {
   return { endpoint, at: at * 1000 };
 }
 
+/**
+ * The app's word that today is done, as sent, checked → { endpoint, at }; else it throws. at: unix seconds of the send the
+ * Satori Service took, or null to take the word back. The endpoint is the secret, as for unsubscribe.
+ */
+export function checkDone(body) {
+  const endpoint = body?.endpoint;
+  if (typeof endpoint !== 'string' || !endpoint) throw new Error('no endpoint');
+  const at = body.at;
+  if (at !== null && !(Number.isInteger(at) && at > 0)) throw new Error('at: unix seconds, or null');
+  return { endpoint, at };
+}
+
 /** The local date (YYYY-MM-DD) and minute of the day (0-1439) in `tz` at `at` (ms). */
 export function localTime(tz, at) {
   const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit',
@@ -70,13 +82,26 @@ export function localTime(tz, at) {
 export function subscribed(old, s, now) {
   const t = localTime(s.tz, now);
   const minute = s.minute ?? old?.minute ?? t.minute;
-  return { ...s, minute, done: old?.done === t.day || t.minute >= minute ? t.day : null, at: now };
+  return { ...s, minute, done: old?.done === t.day || t.minute >= minute ? t.day : null, at: now,
+    ...(old?.quiet ? { quiet: old.quiet } : {}) };
 }
 
-/** A subscription is due once a local day, from its own minute on (the time the person turned it on). */
+/**
+ * A subscription with the app's word (checkDone's at) taken at `now` (ms). quiet: the local day of the send, never one to
+ * come: nothing is pushed that day. Taken back (null) on that day with its minute passed, the day counts as done, as in
+ * subscribed: a word taken back never pushes at once.
+ */
+export function quieted(sub, at, now) {
+  if (at !== null) return { ...sub, quiet: localTime(sub.tz, Math.min(at * 1000, now)).day };
+  const { quiet, ...rest } = sub;
+  const t = localTime(sub.tz, now);
+  return quiet === t.day && t.minute >= sub.minute ? { ...rest, done: t.day } : rest;
+}
+
+/** A subscription is due once a local day, from its own minute on (the time the person turned it on), but not on a quiet one. */
 export function due(sub, at) {
   const t = localTime(sub.tz, at);
-  return t.minute >= sub.minute && sub.done !== t.day ? t.day : null;
+  return t.minute >= sub.minute && sub.done !== t.day && sub.quiet !== t.day ? t.day : null;
 }
 
 // Selectors (checked against viem in push.test.js): SatoriToken.getCurrentRound(), SatoriEngine.predictedStreamsCount(address,uint256)
