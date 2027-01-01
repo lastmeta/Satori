@@ -1,13 +1,12 @@
 // SATORI held on Evrmore under this wallet's keys (docs/design/wallets.md#satori-held-on-evrmore). The airdrop gave
 // each Evrmore key's SATORI to the same key's Base address. An address that had never shown its public key then is
 // loaded at year end, once the key is known, and Import registers one key of a words holder's many: so the app sends the
-// Satori Service every key it can derive, and reads what the airdrop already holds for each.
+// Satori Service every key it can derive, and reads what the airdrop already holds for each. The Service kept those
+// sent till Dec 31 had ended everywhere (Discord #announcements, 2026-11-02), and answers the ones it kept after.
 import { formatEther } from 'viem';
 import { evrmoreAddress, keyRows } from '../keys/hd.js';
 import { evmAddress } from '../keys/keys.js';
 
-/** The last day a key gets in (Discord #announcements, 2026-11-02): till Dec 31 has ended everywhere. */
-export const EVRMORE_LAST = Date.UTC(2027, 0, 1, 12);
 /**
  * What a person is told of it: 'open' till their own midnight ends Dec 31 (the rule is "by Dec 31, your time"),
  * then 'closed' till February, then nothing.
@@ -27,13 +26,12 @@ export function keysOf(record) {
 
 /**
  * → { loaded, recorded, failed }: `loaded`, the keys the airdrop holds SATORI for now (+ satori); `recorded`, those the
- * Satori Service has kept for the year-end load (+ satori; asked till EVRMORE_LAST); `failed`: either did not answer,
- * what the other said standing.
- * @param {{keys: object[], owed: (addresses: string[]) => Promise<bigint[]>, send: (pubkeys: string[]) => Promise<{found: object[]}>, now?: number}} o
+ * Satori Service has kept for the year-end load and the airdrop does not hold yet (+ satori); `failed`: either did not
+ * answer, what the other said standing.
+ * @param {{keys: object[], owed: (addresses: string[]) => Promise<bigint[]>, send: (pubkeys: string[]) => Promise<{found: object[]}>}} o
  */
-export async function evrmoreHeld({ keys, owed, send, now = Date.now() }) {
+export async function evrmoreHeld({ keys, owed, send }) {
   const sent = async () => {
-    if (now >= EVRMORE_LAST) return [];
     const found = [];
     for (let i = 0; i < keys.length; i += AT_ONCE) found.push(...(await send(keys.slice(i, i + AT_ONCE).map((k) => k.pubkey))).found);
     return keys.flatMap((k) => found.filter((f) => f.pubkey === k.pubkey).map((f) => ({ ...k, satori: String(f.satori) })));

@@ -204,8 +204,8 @@ export function createCentral({ url, alias, version, fetch: fetchFn = globalThis
     /** { root, address, amountWei, amount, proof }; 404 = not in the drop, or none published (merkle.py:45-58). */
     merkleProof: (address) => call('GET', `/api/v1/merkle/proof/${encodeURIComponent(address)}`),
 
-    /** Which of these keys' Evrmore addresses wait for the airdrop's year-end load: each is kept for it, and returned
-     * → { found: [{ pubkey, address, satori }] }. At most 256 a call (docs/design/wallets.md#satori-held-on-evrmore). */
+    /** Which of these keys' Evrmore addresses wait for the airdrop's year-end load: those kept for it (none since Dec 31
+     * ended everywhere) → { found: [{ pubkey, address, satori }] }. At most 256 a call (docs/design/wallets.md#satori-held-on-evrmore). */
     airdropKeys: (pubkeys) => call('POST', '/api/v1/airdrop/keys', { 'content-type': 'application/json' }, JSON.stringify({ pubkeys })),
     /** The pool this wallet stakes with (docs/design/central.md#the-pool): { pool_address, pool_wallet_address, pool_id, is_pool }. */
     lenderStatus: (wallet) => call('GET', `/api/v1/lender/status?wallet_address=${encodeURIComponent(wallet)}`),

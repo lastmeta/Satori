@@ -5,13 +5,12 @@ import { bytesToHex } from '@noble/hashes/utils';
 import { evmAddress, secretFromText, publicKey } from '../keys/keys.js';
 import { sealWords } from '../keys/hd.js';
 import { evrmoreLines, NONE, FAILED, NONE_CLOSED, FAILED_CLOSED } from '../ui/evrmore.js';
-import { keysOf, evrmoreHeld, evrmoreSay, EVRMORE_LAST, LOOK } from './evrmore.js';
+import { keysOf, evrmoreHeld, evrmoreSay, LOOK } from './evrmore.js';
 
 const WORDS = `${'abandon '.repeat(11)}about`;
 const at = (path) => bytesToHex(HDKey.fromMasterSeed(mnemonicToSeedSync(WORDS)).derive(path).publicKey);
 const E18 = 10n ** 18n;
-const before = EVRMORE_LAST - 1;
-const nothing = { owed: async (a) => a.map(() => 0n), send: async () => ({ found: [] }), now: before };
+const nothing = { owed: async (a) => a.map(() => 0n), send: async () => ({ found: [] }) };
 const words = async () => ({ wallet: { pubkey: publicKey(secretFromText(WORDS)) }, hd: await sealWords(WORDS, 'correct horse battery') });
 
 test("keys: a words holder's, far past what Sub-wallets lists; else the wallet's one; none for a connected wallet", async () => {
@@ -30,16 +29,18 @@ test('held: every key sent, at most 256 a request; what the load has noted and w
   const keys = keysOf({ ...record, hd: { ...record.hd, count: 130 } });
   const send = vi.fn(async (list) => ({ found: list.includes(keys[5].pubkey) ? [{ pubkey: keys[5].pubkey, address: 'E', satori: '2.5' }] : [] }));
   const owed = async (addresses) => addresses.map((a) => (a === keys[2].address ? 3n * E18 : 0n));
-  const r = await evrmoreHeld({ keys, owed, send, now: before });
+  const r = await evrmoreHeld({ keys, owed, send });
   expect(send.mock.calls.map(([l]) => l.length)).toEqual([256, 5]);
   expect(r).toMatchObject({ loaded: [{ n: 2, satori: '3' }], recorded: [{ n: 5, satori: '2.5' }], failed: false });
 });
 
-test('held: after Dec 31 the Satori Service is not asked; a call that fails is said, the other standing', async () => {
+test('held: a key the load has made is loaded, no longer recorded; a call that fails is said, the other standing', async () => {
   const keys = keysOf({ wallet: { pubkey: publicKey(secretFromText(WORDS)) } });
-  const send = vi.fn();
-  expect(await evrmoreHeld({ keys, owed: async () => [E18], send, now: EVRMORE_LAST })).toMatchObject({ loaded: [{ satori: '1' }], recorded: [], failed: false });
-  expect(send).not.toHaveBeenCalled();
+  const send = async () => ({ found: [{ pubkey: keys[0].pubkey, satori: '1' }] });
+  vi.useFakeTimers({ now: Date.UTC(2027, 0, 20) }); // the Satori Service is asked after Dec 31 too: it answers what it kept
+  expect(await evrmoreHeld({ keys, owed: async () => [0n], send })).toMatchObject({ loaded: [], recorded: [{ satori: '1' }], failed: false });
+  vi.useRealTimers();
+  expect(await evrmoreHeld({ keys, owed: async () => [E18], send })).toMatchObject({ loaded: [{ satori: '1' }], recorded: [], failed: false });
   vi.spyOn(console, 'warn').mockImplementation(() => {});
   expect(await evrmoreHeld({ ...nothing, keys, owed: async () => { throw new Error('rpc'); },
     send: async () => ({ found: [{ pubkey: keys[0].pubkey, satori: '4' }] }) })).toMatchObject({ loaded: [], recorded: [{ satori: '4' }], failed: true });
@@ -55,7 +56,7 @@ test('the card: the key and what to do; the key in use is Claimable\'s, not the 
   expect(evrmoreLines({ ...base, loaded: [key] })).toEqual([{ show: 8,
     text: expect.stringMatching(/^12\.5 SATORI from Evrmore is on Change 3 \(ESLz.+\)\. To claim it, switch to that key in Wallet, under Sub-wallets\.$/) }]);
   expect(evrmoreLines({ ...base, recorded: [{ ...key, kind: 'receive', index: 0 }] })[0].text)
-    .toMatch(/^Recorded: 12\.5 SATORI from Evrmore on Receive 0 \(ESLz.+\)\. Nothing else to do\. It can be claimed from January, with that key\.$/);
+    .toMatch(/^Recorded: 12\.5 SATORI from Evrmore on Receive 0 \(ESLz.+\)\. Nothing else to do\. It can be claimed with that key once the year-end load is made, in January; nothing shows as claimable before then\.$/);
   expect(evrmoreLines({ ...base, none: true })).toEqual([{ text: NONE }]);
   expect(evrmoreLines({ ...base, failed: true })).toEqual([{ text: FAILED }]);
   expect(evrmoreLines({ ...base, none: true, closed: true })).toEqual([{ text: NONE_CLOSED }]);

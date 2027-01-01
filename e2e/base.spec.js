@@ -536,9 +536,11 @@ test('SATORI held on Evrmore: a wallet with nothing found imports another from t
   expect(page.url()).toMatch(/#home$/);
 });
 
-// An imported words wallet: Home says which of its keys waits for the year-end load, and which the airdrop holds for.
+// An imported words wallet: Home says which of its keys waits for the year-end load, after Dec 31 too, till the load
+// is made, and which the airdrop holds for.
 test('SATORI held on Evrmore: an imported wallet is told what its keys hold', async ({ context, page }) => {
   const { s, central } = await setup(context);
+  await page.clock.setFixedTime(new Date(2027, 0, 20));
   const words = `${'abandon '.repeat(11)}about`;
   const key = (path) => bytesToHex(HDKey.fromMasterSeed(mnemonicToSeedSync(words)).derive(path).publicKey);
   const noted = key("m/44'/175'/0'/0/0");

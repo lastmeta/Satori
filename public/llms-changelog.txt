@@ -4,6 +4,14 @@ The history of what changed for agents and for people driving the page,
 newest first. The current reference is /llms.txt; read that first. An entry's
 "below" or "above" meant /llms.txt as it was then.
 
+## Changed 2027-01-01 (a key recorded for the year-end load stays said so till the load)
+
+- `evrmore()`'s `recorded`, and `evrmore-card`'s "Recorded:" line, keep saying a key noted by Dec 31 until the year-end
+  load is made, in January, when it moves to `loaded` (before: from 12:00 UTC on 01-01 the key was no longer asked
+  about, and the wallet read as holding none). The line now ends "It can be claimed with that key once the year-end
+  load is made, in January; nothing shows as claimable before then." (before: "It can be claimed from January, with
+  that key."). No key is recorded after Dec 31.
+
 ## Changed 2027-01-01 (no daily reminder on a day already sent, nothing staked)
 
 - `setReminder(true)`, Automatic with nothing staked with this app: a day on which the Satori Service has taken this

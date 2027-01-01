@@ -17,7 +17,7 @@ export const FAILED_CLOSED = 'Could not check for SATORI held on Evrmore.';
 
 const place = (k) => (k.inUse ? "this wallet's key" : k.kind === 'import' ? 'the key Import made' : `${k.kind === 'receive' ? 'Receive' : 'Change'} ${k.index}`);
 export const recordedText = (k) => `Recorded: ${figure(k.satori)} SATORI from Evrmore on ${place(k)} (${shortHash(k.evrmore)}). `
-  + 'Nothing else to do. It can be claimed from January, with that key.';
+  + 'Nothing else to do. It can be claimed with that key once the year-end load is made, in January; nothing shows as claimable before then.';
 export const loadedText = (k) => `${figure(k.satori)} SATORI from Evrmore is on ${place(k)} (${shortHash(k.evrmore)}). `
   + 'To claim it, switch to that key in Wallet, under Sub-wallets.';
 
