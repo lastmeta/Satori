@@ -262,19 +262,13 @@ Then:
    accepts every prediction sent.
 
 2. The daily push's server ([push.md](push.md#the-server)), only when `push/`
-   changed. Its data (the VAPID key: losing it ends every subscription) is in
-   `/root/satori-push/data`, owned by uid 1000 (the image's `node`). Here `S` is
-   `ssh -i ~/.ssh/id_ed25519 -p 2222 root@157.180.104.175` and `SHA` is
-   `$(git rev-parse --short HEAD)`:
-
-   ```sh
-   tar -czf /tmp/push.tgz -C push push.mjs server.mjs Dockerfile
-   scp -i ~/.ssh/id_ed25519 -P 2222 /tmp/push.tgz root@157.180.104.175:/root/satori-push/
-   $S "cd /root/satori-push && mkdir -p ctx data && chown 1000:1000 data && tar -xzf push.tgz -C ctx && docker build -q -t satori-push:$SHA -t satori-push:latest ctx && docker rm -f satori-push; docker run -d --name satori-push --network central-lite_default --restart unless-stopped -v /root/satori-push/data:/data -e RPC_URL=<VITE_BASE_RPC> -e TOKEN=<token> -e ENGINE=<engine> satori-push:$SHA"
-   curl -s https://app.satorinet.io/push/key
-   ```
-
-   TOKEN and ENGINE: `src/chain/config.js` DEFAULTS.
+   changed: `./scripts/deploy-push.sh`, from a clean checkout. It runs the
+   server on the chain this build is on (the RPC of `deploy/build.env`, the
+   token and engine of `src/chain/mainnet.js`), and `deploy.sh` deploys no
+   app.satorinet.io build while the live server is on another
+   (`deploy-push.sh --check`). Its data (the VAPID key: losing it ends every
+   subscription) is in `/root/satori-push/data`, owned by uid 1000 (the
+   image's `node`). Its last line is the undo: the previous image run again.
 
 3. nginx-proxy (one-time, done 2026-10-16). Its one `nginx.conf`
    (`/root/nginx/nginx.conf`, a single-file bind mount) has three server

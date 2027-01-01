@@ -6,7 +6,8 @@
 #                                 test stack's satori-test-app (/root/satori-test, the contract repo's
 #                                 deploy/central/test-env), images satori-neuron:test-<sha> and :test
 #
-# 1. dist/ built and checked by deploy-image.sh (its exit 2, no local docker, is the usual case);
+# 1. app.satorinet.io alone: refused while the daily push's server reads another chain than this build's
+#    (deploy-push.sh --check); dist/ built and checked by deploy-image.sh (its exit 2, no local docker, is the usual case);
 # 2. the build context shipped to central and satori-neuron:<git short sha> (also :latest) built
 #    there with csp.js's CSP: the build only copies files, no npm next to the production database;
 #    --test: :test first tagged :test-prev, the undo;
@@ -21,11 +22,7 @@ cd "$(dirname "$0")/.."
 TEST=
 case "${1:-}" in '') ;; --test) TEST=1 ;; *) sed -n '2,8p' "$0" >&2; exit 64 ;; esac
 
-HOST=root@157.180.104.175
-PORT=2222
-KEY="${SATORI_SSH_KEY:-$HOME/.ssh/id_ed25519}"
-SSH_OPTS=(-i "$KEY" -o BatchMode=yes -o StrictHostKeyChecking=accept-new)
-S() { ssh "${SSH_OPTS[@]}" -p "$PORT" "$HOST" "$@"; }
+. scripts/central.sh
 
 # The image is named by the commit, so only committed work is deployed.
 [ -z "$(git status --porcelain)" ] || { git status --short >&2; echo "deploy.sh: commit first" >&2; exit 1; }
@@ -38,6 +35,7 @@ else
 fi
 
 # 1.
+[ -n "$TEST" ] || ./scripts/deploy-push.sh --check
 ./scripts/deploy-image.sh ${TEST:+--test} || [ $? -eq 2 ]
 
 # 2.
