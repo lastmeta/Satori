@@ -164,9 +164,11 @@ its own. Each batch the worker saw mined it also notes there with the time
 (`sent`, the last 30), one a day the app stays closed: the app writes each into
 its activity log at that time, so Home's day strip says "Predicted" for a day
 the worker sent, not "App closed" (`src/pwa/wake.strip.test.js`). A batch not
-mined while the worker waited is found mined by the next day's wake, which
-notes it on the day it was sent and then sends its own day's: "sent" is said
-of that one alone.
+mined while the worker waited is found mined by the next day's wake or the
+app's next check, whichever comes first: it is noted on the day it was sent,
+and that run goes on to its own day's batch
+([base.md](base.md#the-daily-batch-the-alias-on-its-own), step 0), so "sent"
+is said of that one alone.
 
 **A tap** focuses the app's window (at the notification's page, by a message to
 the page) or opens one.

@@ -362,12 +362,42 @@ describe('the daily batch', () => {
     expect(seen).toEqual(['confirm']); // waiting for Base to confirm the one sent
     expect(rpc.sent).toHaveLength(1); // no second send
     rpc.release();
-    const done = await runBatch({ chain: chainOf(), alias, db, pendingWaitMs: 50 });
+    const took = vi.fn();
+    const done = await runBatch({ chain: chainOf(), alias, db, pendingWaitMs: 50, took });
     expect(done).toMatchObject({ round: ROUND, sent: { round: ROUND, hash, games: [{ gameId: 1 }] } });
+    expect(took).not.toHaveBeenCalled(); // this round's: the check's own result
     expect(db.m.get('base_last_batch')).toMatchObject({ hash });
     expect(db.m.get('base_pending_batch')).toBe(null);
     await first;
     expect(rpc.sent).toHaveLength(1);
+  });
+
+  test('a batch that waited is found mined in a later round: taken in and told, and the check goes on to this round\'s', async () => {
+    await staked();
+    rpc.state.mine = false; // sent, and the tab closed before its receipt
+    expect(await runBatch({ chain: chainOf(), alias, db, sendWaitMs: 50, now: () => 1000 })).toMatchObject({ round: ROUND, pendingAt: 1000 });
+    const { hash } = db.m.get('base_pending_batch');
+    rpc.release(); // mined that round
+    rpc.state.mine = true;
+    rpc.setTime(rpc.now + 86400); // opened again the next day
+    const took = [];
+    const done = await runBatch({ chain: chainOf(), alias, db, now: () => 90000, took: (r) => took.push(r) });
+    expect(took).toMatchObject([{ round: ROUND, sent: { round: ROUND, hash }, sentAt: 1000 }]);
+    expect(done).toMatchObject({ round: ROUND + 1, sent: { round: ROUND + 1, games: [{ gameId: 1 }] } });
+    expect(done.sentAt).toBeUndefined(); // sent by this check
+    expect(batchesSent()).toHaveLength(2);
+    expect(db.m.get('base_last_batch')).toMatchObject({ round: ROUND + 1, hash: done.sent.hash });
+    expect(db.m.get('base_pending_batch')).toBe(null);
+  });
+
+  test('a batch that waited is found mined and the round cannot be read: the check ends at the batch, never an error', async () => {
+    db.m.set('base_pending_batch', { round: ROUND - 1, hash: '0xab', games: [], dropped: [], nonce: 1, sentAt: 1000 });
+    const chain = { minedAny: async () => ({ status: 'success', hash: '0xab', at: (ROUND - 1) * ROUND_S + 5 }),
+      batchState: async () => { throw new Error('rpc down'); } };
+    const took = vi.fn();
+    expect(await runBatch({ chain, alias, db, took })).toMatchObject({ round: ROUND - 1, sent: { hash: '0xab' }, sentAt: 1000 });
+    expect(took).not.toHaveBeenCalled();
+    expect(db.m.get('base_pending_batch')).toBe(null);
   });
 
   test('a batch that never mines (the review, 2026-10-19): after 10 min its nonce is checked; still pending, it is sent again with the same nonce and a higher fee; then it mines', async () => {

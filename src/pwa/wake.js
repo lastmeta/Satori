@@ -47,14 +47,11 @@ export async function wake({ get, put, lock = (fn) => fn(), chainOf = chainFor, 
     const r = await lock(async () => {
       // a transaction from the alias not mined yet (the app's batch, sent before it closed): not a second one
       if ((await chain.nonce(alias.evmAddress, 'pending')) > (await chain.nonce(alias.evmAddress, 'latest'))) return null;
-      const check = async () => {
-        const done = await run({ chain, alias, db: batchDb(get, put), maxFeeWei, now });
-        if (done.sent) await noteSent({ get, put, batch: done.sent, now: done.sentAt ?? now() });
-        return done;
-      };
-      // sentAt: a batch an earlier wake sent, found mined now and noted on its day, which ends a run: this day's is another
-      const done = await check();
-      return done.sentAt == null ? done : check();
+      // sentAt: one an earlier wake sent, found mined now and noted on its day; an earlier day's (took), the run goes on
+      const note = (done) => noteSent({ get, put, batch: done.sent, now: done.sentAt ?? now() });
+      const done = await run({ chain, alias, db: batchDb(get, put), maxFeeWei, now, took: note });
+      if (done.sent) await note(done);
+      return done;
     });
     if (r?.sent) return SENT;
     if (r?.skip === SKIP.predicted) return IN;

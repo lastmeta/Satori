@@ -304,7 +304,10 @@ Port of `submitBasePredictions` (START:1143-1236) and `submit_batch`
 0. **A batch already sent**: its hash is kept (`meta.base_pending_batch`),
    with its nonce, gas limit, fees and when it was sent, the moment the send
    returns. A check that finds one waits for its receipt (up to 30 s) instead
-   of simulating and sending again: mined, it becomes the last batch;
+   of simulating and sending again: mined, it becomes the last batch, and
+   one of an earlier round (the tab closed on it, or the daily push's worker
+   sent it) does not end the check, which logs it on the day it was sent and
+   goes on to this round's batch, [never held](#when-in-the-round);
    reverted, or its nonce taken by another transaction, it is let go; still
    pending, the check says so and the next one looks again 10 min after it
    was sent ([a batch that never mines](#a-batch-that-never-mines)). The

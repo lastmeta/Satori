@@ -259,13 +259,15 @@ async function unstick({ chain, alias, db, pending, maxFeeWei, now, at, round, r
  * The daily batch (start.py:1143-1236 with the fixes in docs/design/base.md).
  * Never throws: the result says what happened. report(step): 'check' (the games, once a batch is due), 'send',
  * 'confirm' (waiting for its receipt, or for one sent before); nothing for a check with nothing to do. A batch still
- * pending says when it was sent (pendingAt, local seconds): the next check comes STUCK_S after it.
+ * pending says when it was sent (pendingAt, local seconds): the next check comes STUCK_S after it. took(result): a batch
+ * that waited and is found mined in an earlier round, its result as a check's that sent it; the check then goes on.
  * @returns {Promise<object>} { at, round, sent: {round, at, hash, games, dropped}, sentAt? } | { at, round?, skipped, dropped?,
  *   pendingAt?, stuck? } | { at, error }
  */
 export async function runBatch(o) {
   const { chain, alias, db, forecast = engineForecast, maxFeeWei = parseGwei(String(MAX_FEE_GWEI)), manual = false,
-    pendingWaitMs = PENDING_WAIT_MS, sendWaitMs, stuckS = STUCK_S, now = () => Date.now() / 1000, report = () => {}, again = true } = o;
+    pendingWaitMs = PENDING_WAIT_MS, sendWaitMs, stuckS = STUCK_S, now = () => Date.now() / 1000, report = () => {}, took = () => {},
+    again = true } = o;
   let at = null;
   try {
     // A batch sent before the tab closed (or a check ended) has its hash kept: wait for it, never send twice; one that
@@ -276,19 +278,28 @@ export async function runBatch(o) {
       const known = pending.nonce != null && pending.sentAt != null; // sent by a version that keeps its nonce
       const late = known && now() - pending.sentAt >= stuckS; // waited for long enough: a look, not another wait
       const mined = await chain.minedAny(pending.hashes ?? [pending.hash], { timeout: late ? 1000 : pendingWaitMs });
-      if (mined?.status === 'success') return finish(db, { ...pending, hash: mined.hash }, mined);
-      if (!mined) {
-        const st = await chain.batchState(alias.evmAddress);
-        if (late) {
-          const r = await unstick({ chain, alias, db, pending, maxFeeWei, now, at: st.chainTime, round: st.round, report });
-          if (r) return r;
-        } else if (known || pending.round === st.round) {
-          return { at: st.chainTime, round: st.round, skip: SKIP.pending, skipped: `waiting for the batch already sent (${pending.hash})`,
-            ...(known ? { pendingAt: pending.sentAt } : {}) };
+      if (mined?.status === 'success') {
+        const done = await finish(db, { ...pending, hash: mined.hash }, mined);
+        // This round's is the check's result. An earlier round's (the tab closed on it, or the push's worker sent it) is
+        // the caller's to log (took), and the check goes on: this round's batch is not held for the next one. The round
+        // unread, the check ends here: a mined batch is never an error
+        const st = await chain.batchState(alias.evmAddress).catch(() => null);
+        if (!(st?.round > done.round)) return done;
+        await took(done);
+      } else {
+        if (!mined) {
+          const st = await chain.batchState(alias.evmAddress);
+          if (late) {
+            const r = await unstick({ chain, alias, db, pending, maxFeeWei, now, at: st.chainTime, round: st.round, report });
+            if (r) return r;
+          } else if (known || pending.round === st.round) {
+            return { at: st.chainTime, round: st.round, skip: SKIP.pending, skipped: `waiting for the batch already sent (${pending.hash})`,
+              ...(known ? { pendingAt: pending.sentAt } : {}) };
+          }
         }
+        // reverted, its nonce taken by another transaction, or an earlier round's (from an older version) that never mined
+        await db.set('base_pending_batch', null);
       }
-      // reverted, its nonce taken by another transaction, or an earlier round's (from an older version) that never mined
-      await db.set('base_pending_batch', null);
     }
 
     const state = await chain.batchState(alias.evmAddress);
@@ -564,7 +575,7 @@ export function createBase({ db, alias, walletAddress, wallet, central, defaultR
       result = await withBatchLock(async () => {
         // and each one it saw mined, the app closed, is the activity log's as a check that sent it then
         if (sw) for (const { sentAt, ...sent } of await adopt({ get: sw.get, put: sw.put, db })) onCheck({ at: sent.at, round: sent.round, sent, sentAt });
-        return work.run('base', async (report) => runBatch({ chain, alias, db, forecast, maxFeeWei: await maxFeeWei(), manual, now, report }));
+        return work.run('base', async (report) => runBatch({ chain, alias, db, forecast, maxFeeWei: await maxFeeWei(), manual, now, report, took: onCheck }));
       });
     } catch (err) {
       result = { at: null, error: errorText(err) };

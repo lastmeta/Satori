@@ -1,7 +1,7 @@
 // Home's strip after days the push's service worker sent the batch, the app closed (docs/design/health.md#the-day-strip):
 // the worker's wake, the app's next check (adopt) and its activity log are the app's own, and so are the day codes; only
 // the chain, the app's database and IndexedDB are the tests' stand-ins.
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import { fakeSatori, E18 } from '../../test/fake-satori.js';
 import { memoryDb } from '../../test/memory-db.js';
 import { createChain } from '../chain/index.js';
@@ -22,13 +22,14 @@ const alias = signerOf(ALIAS);
 const wallet = signerOf('22'.repeat(32));
 const H = 3600;
 const D = 86400;
+vi.setConfig({ testTimeout: 60_000 }); // shared box: the first case, which warms the keys and the engine, passed 5 s at load 8
 
 /**
  * Open on Monday, closed from Tuesday for `closed` days (the worker sends each at 09:00; the first `minedLate` of them,
  * each if true, mined that day after the worker gave up waiting), opened again at `back` (s after Monday 09:00), where
- * it checks `checks` times.
+ * it checks once.
  */
-async function tuesday({ back, closed = 1, checks = 1, minedLate = 0 }) {
+async function tuesday({ back, closed = 1, minedLate = 0 }) {
   const { s, rpc } = fakeSatori({ round: 20741, hour: 9, eth: { [alias.evmAddress.toLowerCase()]: 10n ** 17n, [wallet.evmAddress.toLowerCase()]: 10n ** 17n } });
   s.balance[wallet.evmAddress.toLowerCase()] = 100n * E18;
   const chain = () => createChain({ config: DEFAULTS, transport: rpc.transport, pollingInterval: 1, settle: { tries: 5, ms: 1 } });
@@ -65,7 +66,7 @@ async function tuesday({ back, closed = 1, checks = 1, minedLate = 0 }) {
   const base = createBase({ db, alias, walletAddress: wallet.evmAddress, wallet: () => wallet, transport: rpc.transport,
     central: () => ({ url: 'https://central.example', baseConfig: async () => { throw new Error('none'); }, merkleProof: async () => { throw new Error('none'); } }),
     now: () => now, setTimeout: () => 0, clearTimeout: () => {}, onCheck: (r) => activity.base(r), sw: { get, put, handoff: async () => {} } });
-  for (let i = 0; i < checks; i++) await base.predict();
+  await base.predict();
   await activity.rows(); // the log's writes are in line
   await new Promise((r) => setTimeout(r, 50));
   const status = await base.status();
@@ -99,11 +100,8 @@ test('closed for three days: each day the worker sent reads as sent', async () =
     days: [SENT, SENT, SENT, { code: 'full', ran: true, contract: 'ok' }] });
 });
 
-test('mined after the worker stopped waiting: the batch counts on the day it was mined, and the next check sends the new day\'s', async () => {
-  const late = { said: REMINDED, sent: 1 };
-  expect(await tuesday({ back: 2 * D, minedLate: true })).toEqual({ ...late, lastBatch: 20742, rows: 1,
-    days: [SENT, { code: 'closed', ran: true, contract: 'none' }] });
-  expect(await tuesday({ back: 2 * D, minedLate: true, checks: 2 })).toEqual({ ...late, lastBatch: 20743, rows: 2,
+test('mined after the worker stopped waiting: the batch counts on the day it was sent, and the check that takes it in sends the new day\'s', async () => {
+  expect(await tuesday({ back: 2 * D, minedLate: true })).toEqual({ said: REMINDED, sent: 1, lastBatch: 20743, rows: 2,
     days: [SENT, { code: 'full', ran: true, contract: 'ok' }] });
 });
 
@@ -111,6 +109,6 @@ test('mined late, and found mined by the next day\'s wake: noted on the day it w
   expect(await tuesday({ back: 3 * D, closed: 2, minedLate: 1 })).toEqual({ said: SAID, sent: 2, lastBatch: 20744, rows: 3,
     days: [SENT, SENT, { code: 'full', ran: true, contract: 'ok' }] });
   // Wednesday's too mined late: the wake that took Tuesday's in says nothing is sent, and the app takes Wednesday's in
-  expect(await tuesday({ back: 3 * D, closed: 2, minedLate: true })).toEqual({ said: REMINDED, sent: 2, lastBatch: 20743, rows: 2,
-    days: [SENT, SENT, { code: 'closed', ran: true, contract: 'none' }] });
+  expect(await tuesday({ back: 3 * D, closed: 2, minedLate: true })).toEqual({ said: REMINDED, sent: 2, lastBatch: 20744, rows: 3,
+    days: [SENT, SENT, { code: 'full', ran: true, contract: 'ok' }] });
 });
