@@ -365,8 +365,9 @@ Satori GO) were never seen. So the app, once a page (`src/neuron/evrmore.js`):
   and 100 change keys ([sub-wallets](#sub-wallets)), else the wallet's one key;
   a connected wallet has no public key here, and nothing is asked.
 - **It sends them** to the Satori Service (`POST /api/v1/airdrop/keys`), which
-  kept those of an address the load lacks till Dec 31 had ended everywhere
-  (01-01-2027 12:00 UTC), and returns the ones it kept with their SATORI.
+  kept those of an address the load lacked till Dec 31 had ended everywhere
+  (01-01-2027 12:00 UTC) and returned the ones it kept with their SATORI till
+  the load was made (2027-01-01); since then it returns none.
 - **It reads** `claimableAirdrop` for each key's Base address.
 - **Home's card** (`src/ui/evrmore.js`) names each key noted for the load, till
   the load is made and the airdrop holds its SATORI, and

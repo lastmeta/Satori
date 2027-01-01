@@ -514,7 +514,7 @@ test('SATORI held on Evrmore: after Dec 31 an imported wallet with nothing to cl
   await openApp(page);
   await page.evaluate(([w, p]) => window.satori.setup({ walletWords: w, passphrase: p }), [`${'abandon '.repeat(11)}about`, PASS]);
   const line = "Nothing to claim from Evrmore for this wallet's keys: they held none, it has been claimed, or the key was "
-    + 'not in by Dec 31. SATORI from a key that was in by then shows here once the year-end load is made, in January.';
+    + 'not in by Dec 31. The year-end load has been made.';
   const card = page.locator('[data-test=evrmore-card] .evrmore-line');
   await expect(card).toHaveText(line, { timeout: LOAD_TIMEOUT });
   await reloadApp(page);

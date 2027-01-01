@@ -12,7 +12,7 @@ export const IMPORT_ROUTE = '#home/import';
 export const NONE = "No unclaimed Evrmore SATORI found for this wallet's keys. If you held some, import those words or that key by Dec 31.";
 export const FAILED = 'Could not check for SATORI held on Evrmore. Try again before Dec 31.';
 export const NONE_CLOSED = "Nothing to claim from Evrmore for this wallet's keys: they held none, it has been claimed, "
-  + 'or the key was not in by Dec 31. SATORI from a key that was in by then shows here once the year-end load is made, in January.';
+  + 'or the key was not in by Dec 31. The year-end load has been made.';
 export const FAILED_CLOSED = 'Could not check for SATORI held on Evrmore.';
 
 const place = (k) => (k.inUse ? "this wallet's key" : k.kind === 'import' ? 'the key Import made' : `${k.kind === 'receive' ? 'Receive' : 'Change'} ${k.index}`);

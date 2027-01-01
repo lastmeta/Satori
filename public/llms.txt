@@ -873,9 +873,8 @@ the page's JS context:
   asks again → `{ loaded, recorded, failed, none }`, or null (a connected
   wallet): `loaded`, keys the airdrop holds SATORI for now (claim with that key
   in use: `claim`, or `useSubWallet(n, passphrase)` first, if the person asks);
-  `recorded`, keys noted for the year-end load (nothing else to do;
-  claimable with that key once the load is made, in January, and not
-  before: it then moves to `loaded`); each `{ n, kind, index, evrmore, address, inUse,
+  `recorded`, empty since the year-end load was made (2027-01-01): a key
+  noted for it is in `loaded` till it is claimed; each `{ n, kind, index, evrmore, address, inUse,
   satori }`, `n` as `subWallets()`'s; `failed`: a part did not answer, try
   again; `none`: neither was found. Till the person's own midnight ending Dec 31
   `none` means SATORI held on Evrmore is under other words or another key: import

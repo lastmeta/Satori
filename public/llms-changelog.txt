@@ -4,6 +4,13 @@ The history of what changed for agents and for people driving the page,
 newest first. The current reference is /llms.txt; read that first. An entry's
 "below" or "above" meant /llms.txt as it was then.
 
+## Changed 2027-01-01 (the year-end load is made)
+
+- `evrmore()`'s `recorded` is empty from now and `evrmore-card` has no "Recorded:" line: the airdrop's year-end load
+  was made on 2027-01-01, so each key noted for it is in `loaded` (claim with that key in use) till it is claimed.
+  The card's line for a wallet with nothing to claim now ends "The year-end load has been made." (before: "SATORI
+  from a key that was in by then shows here once the year-end load is made, in January.").
+
 ## Changed 2027-01-01 (a key recorded for the year-end load stays said so till the load)
 
 - `evrmore()`'s `recorded`, and `evrmore-card`'s "Recorded:" line, keep saying a key noted by Dec 31 until the year-end
