@@ -149,7 +149,7 @@ describe('stake: delegatePredictionPower(alias) (Lite\'s Enable staking + the da
     s.predicted[`${I}:${ROUND}`] = 1;
     rpc.sent.length = 0;
     const err = await chain.delegate({ alias: signerOf('33'.repeat(32)), wallet }).catch((e) => e);
-    expect(errorText(err)).toMatch(/^The neuron this wallet stakes with predicted this round/);
+    expect(errorText(err)).toMatch(/^The node this wallet stakes with predicted this round/);
     expect(rpc.sent).toHaveLength(0);
   });
   test('a fee set once to something else: the simulate says AlreadySet, nothing is sent', async () => {

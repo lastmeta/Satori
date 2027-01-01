@@ -27,11 +27,11 @@ test('Safety comes before the reference, and lists the calls only the human may 
     expect(safety, m).toContain(`\`${m}\``);
     expect(methods, m).toContain(m);
   }
-  expect(safety).toMatch(/"check my neuron"/);
+  expect(safety).toMatch(/"check my node"/);
 });
 
 test('the history is its own file, linked from the top; none of it is left here', () => {
   expect(llms.slice(0, 1500)).toContain('/llms-changelog.txt');
   expect(llms).not.toMatch(/^## Changed /m);
-  expect(read('../public/llms-changelog.txt')).toMatch(/^# Satori neuron \(browser app\): what changed/);
+  expect(read('../public/llms-changelog.txt')).toMatch(/^# Satori node \(browser app\): what changed/);
 });

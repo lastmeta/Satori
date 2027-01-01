@@ -1,8 +1,16 @@
-# Satori neuron (browser app): what changed, for agents
+# Satori node (browser app): what changed, for agents
 
 The history of what changed for agents and for people driving the page,
 newest first. The current reference is /llms.txt; read that first. An entry's
 "below" or "above" meant /llms.txt as it was then.
+
+## Changed 2027-01-01 (Satori node)
+
+- /llms.txt says "node" where it said "neuron": this app is a Satori node in the browser, the Docker image "the
+  Docker node". No method, field, state or address changed its name (`src/neuron/`, neuron.satorinet.io and the
+  `satori-neuron` image keep theirs).
+- A stake or unstake refused because the address staked with predicted this round reads "The node this wallet stakes
+  with predicted this round, so it can switch from the next round." (before: "The neuron this wallet stakes with").
 
 ## Changed 2026-12-30 (Satori on another device already)
 

@@ -136,7 +136,7 @@ const VOTE_ERRORS = ['CannotVoteDefault', 'GameNotApproved', 'GameNotMintEligibl
 const PLAIN = {
   HookFailedWithoutReason: 'The transaction ran out of gas; try again', // a starved transfer (D7)
   Locked: 'This wallet predicted or unstaked this round, so it can stake from the next round.',
-  DelegateActive: 'The neuron this wallet stakes with predicted this round, so it can switch from the next round.',
+  DelegateActive: 'The node this wallet stakes with predicted this round, so it can switch from the next round.',
   ...Object.fromEntries(VOTE_ERRORS.map((k) => [k, VOTE_TEXT[k]])),
 };
 

@@ -1,6 +1,6 @@
 # satori
 
-The Satori neuron as a client-side browser app: no server of our own, built to
+The Satori node as a client-side browser app: no server of our own, built to
 be driven by people and by AI agents alike.
 
 ## Quick start
@@ -14,7 +14,7 @@ node scripts/test-relay.mjs 7778     # a local Nostr relay to publish to; withou
 node scripts/fork.mjs start          # a local fork of Base Sepolia (needs Foundry's anvil); without it the Base card says "The chain did not answer"
 ```
 
-Open the app, **Create a new neuron**, and it runs: it registers with the
+Open the app, **Create a wallet**, and it runs: it registers with the
 Satori Service, polls it, forecasts, sends its predictions back. AI agents: read
 [/llms.txt](public/llms.txt); the page exposes `window.satori`.
 
@@ -26,10 +26,10 @@ README, the design docs and the code keep the code's names.
 
 ## What it does
 
-Satori's two keys (alias and wallet; a Dockerized Neuron's import), a DuckDB-WASM
-database in the browser, central's data flow as the Docker neuron (Satori
+Satori's two keys (alias and wallet; a Dockerized node's import), a DuckDB-WASM
+database in the browser, central's data flow as the Docker node (Satori
 Lite) runs it, Lite's Nostr flow (subscribe to streams, publish
-`<stream>_pred`), and Lite's Base flow (the wallet stakes with this neuron,
+`<stream>_pred`), and Lite's Base flow (the wallet stakes with this node,
 whose alias sends a batch of up/down predictions every UTC round on its
 own):
 
@@ -39,19 +39,19 @@ relays ─▶ subscribed stream's observation (34601) ─▶ store ─▶ foreca
 Base: Unlock ─▶ stake ─▶ each round the alias: registry streams ─▶ forecast ─▶ UP/DOWN ─▶ one batch tx; claims, sends
 ```
 
-The **alias** is stored unencrypted, so the neuron runs and signs from page
+The **alias** is stored unencrypted, so the node runs and signs from page
 load; the **wallet** holds the funds, encrypted with your passphrase. **Unlock**
 opens the wallet (needed for backup and Base's stake, claims and sends);
 **Lock** wipes it from memory. The keys are stored in this app's own format
 (the wallet: PBKDF2-SHA256 and AES-256-GCM, any Unicode passphrase of 8 or
 more); each key's address is its Base address. Setup can also restore from
-words or import a Docker neuron's `wallet.yaml`, `vault.yaml` and
+words or import a Docker node's `wallet.yaml`, `vault.yaml` and
 `nostr.yaml`, translated into that format ([keys](docs/design/keys.md)). Only one tab
-runs the neuron; others say so. The engine (`bar1`, after
+runs the node; others say so. The engine (`bar1`, after
 `namaste_club`) is a Bayesian AR(1) on 12 h returns, faded toward the last
 value as far as its own backtest says it trails it ([engine](docs/design/engine.md)).
 
-**Home** answers one question at a glance: is the neuron predicting every
+**Home** answers one question at a glance: is the node predicting every
 day on its own, and is anything broken? One status (predicting, was asleep,
 needs you, problem), at most one thing to do, the last 14 days, and the
 Network, Contract and Relays connections (the Satori Service, free; the
@@ -90,8 +90,8 @@ An https page can't open `ws://`: there the app reaches satorian through its wss
 
 **Base.** The dev server's RPC is `/rpc`, proxied to the anvil fork on
 127.0.0.1:8545 (the real D7 addresses; by default a dev checkout sends
-nothing to a public chain). Fund the neuron's Base addresses (in the Keys
-card), then Unlock and **Stake with this neuron**:
+nothing to a public chain). Fund the node's Base addresses (in the Keys
+card), then Unlock and **Stake with this app**:
 
 ```sh
 node scripts/fork.mjs fund 0xALIAS                  # gas for the daily batch
@@ -109,7 +109,7 @@ transaction is held to (2 gwei by default).
 A build can be installed as an app: it keeps your keys (installed apps get
 persistent storage; Safari otherwise deletes a site's data after 7 days
 of use without a visit), runs in its own window, and starts offline from its cache.
-It does not run the neuron while closed. The dev server has no service
+It does not run the node while closed. The dev server has no service
 worker, so try it on a build:
 
 ```sh
@@ -161,9 +161,9 @@ To app.satorinet.io: `./scripts/deploy.sh` (docs/design/deploy.md "Redeploy").
 ## Test
 
 ```sh
-npm test           # vitest (2 workers): parity with satorilib and namaste_club; the keys and every earlier version's stored keys; central, the neuron, the engine, the db, Nostr, Base against a fake D6, ui text
+npm test           # vitest (2 workers): parity with satorilib and namaste_club; the keys and every earlier version's stored keys; central, the node, the engine, the db, Nostr, Base against a fake D6, ui text
 npm run e2e        # playwright, system Chrome: the app against a stub central, two test relays (7781/7782) and a fake chain behind /rpc
-npm run e2e:pwa    # builds, then the installed app on vite preview :5181: manifest, service worker, offline, Update, one neuron
+npm run e2e:pwa    # builds, then the installed app on vite preview :5181: manifest, service worker, offline, Update, one node
 npm run e2e:deploy # the deploy image on :8090 (DEPLOY_URL): every response's headers, then the app in a fresh profile
 node scripts/fork.mjs start --port 8546 && BASE_FORK=http://127.0.0.1:8546 npx vitest run src/chain/fork.test.js   # the chain module against the real contracts
 node scripts/backtest.mjs   # the engine vs persistence at 24 h on real history (read only)
