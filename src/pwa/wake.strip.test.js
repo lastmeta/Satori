@@ -24,10 +24,11 @@ const H = 3600;
 const D = 86400;
 
 /**
- * Open on Monday, closed from Tuesday for `closed` days (the worker sends each at 09:00), opened again at `back` (s after
- * Monday 09:00), where it checks `checks` times.
+ * Open on Monday, closed from Tuesday for `closed` days (the worker sends each at 09:00; the first `minedLate` of them,
+ * each if true, mined that day after the worker gave up waiting), opened again at `back` (s after Monday 09:00), where
+ * it checks `checks` times.
  */
-async function tuesday({ back, closed = 1, checks = 1, minedLate = false }) {
+async function tuesday({ back, closed = 1, checks = 1, minedLate = 0 }) {
   const { s, rpc } = fakeSatori({ round: 20741, hour: 9, eth: { [alias.evmAddress.toLowerCase()]: 10n ** 17n, [wallet.evmAddress.toLowerCase()]: 10n ** 17n } });
   s.balance[wallet.evmAddress.toLowerCase()] = 100n * E18;
   const chain = () => createChain({ config: DEFAULTS, transport: rpc.transport, pollingInterval: 1, settle: { tries: 5, ms: 1 } });
@@ -47,10 +48,11 @@ async function tuesday({ back, closed = 1, checks = 1, minedLate = false }) {
   // Tuesday, the app closed: the push wakes the worker, which sends the day's batch
   let said;
   for (let d = 1; d <= closed; d++) {
+    const late = minedLate === true || d <= minedLate;
     rpc.setTime(monday + d * D);
-    rpc.state.mine = !minedLate;
+    rpc.state.mine = !late;
     said = await wake({ get, put, chainOf: chain, now: () => monday + d * D, runBatch: (o) => runBatch({ ...o, sendWaitMs: 50 }) });
-    if (minedLate) rpc.release(); // mined that day, after the worker gave up waiting
+    if (late) rpc.release();
   }
   rpc.state.mine = true;
   const sent = rpc.sent.filter((t) => t.functionName === 'predictMultipleWithPayloads' && t.status);
@@ -81,6 +83,7 @@ async function tuesday({ back, closed = 1, checks = 1, minedLate = false }) {
 
 const SENT = { code: 'full', ran: false, contract: 'ok' }; // "Predicted", the contract's half: the app never ran that day
 const SAID = "Satori sent today's predictions.";
+const REMINDED = "Today's predictions aren't sent yet. Open the app to send them.";
 
 test('opened the next day: the day the worker sent reads as sent, and the day after is the app\'s own', async () => {
   expect(await tuesday({ back: 2 * D })).toEqual({ said: SAID, sent: 1, lastBatch: 20743, rows: 2,
@@ -97,15 +100,17 @@ test('closed for three days: each day the worker sent reads as sent', async () =
 });
 
 test('mined after the worker stopped waiting: the batch counts on the day it was mined, and the next check sends the new day\'s', async () => {
-  const late = { said: "Today's predictions aren't sent yet. Open the app to send them.", sent: 1 };
+  const late = { said: REMINDED, sent: 1 };
   expect(await tuesday({ back: 2 * D, minedLate: true })).toEqual({ ...late, lastBatch: 20742, rows: 1,
     days: [SENT, { code: 'closed', ran: true, contract: 'none' }] });
   expect(await tuesday({ back: 2 * D, minedLate: true, checks: 2 })).toEqual({ ...late, lastBatch: 20743, rows: 2,
     days: [SENT, { code: 'full', ran: true, contract: 'ok' }] });
 });
 
-test('mined late, and found mined by the next day\'s wake: noted on the day it was sent', async () => {
-  // Wednesday's wake takes Tuesday's batch in and sends none of its own; the app, back on Thursday, sends that day's
-  expect(await tuesday({ back: 3 * D, closed: 2, minedLate: true })).toEqual({ said: SAID, sent: 1, lastBatch: 20744, rows: 2,
-    days: [SENT, { code: 'closed', ran: false, contract: 'none' }, { code: 'full', ran: true, contract: 'ok' }] });
+test('mined late, and found mined by the next day\'s wake: noted on the day it was sent, and that wake sends its own day\'s', async () => {
+  expect(await tuesday({ back: 3 * D, closed: 2, minedLate: 1 })).toEqual({ said: SAID, sent: 2, lastBatch: 20744, rows: 3,
+    days: [SENT, SENT, { code: 'full', ran: true, contract: 'ok' }] });
+  // Wednesday's too mined late: the wake that took Tuesday's in says nothing is sent, and the app takes Wednesday's in
+  expect(await tuesday({ back: 3 * D, closed: 2, minedLate: true })).toEqual({ said: REMINDED, sent: 2, lastBatch: 20743, rows: 2,
+    days: [SENT, SENT, { code: 'closed', ran: true, contract: 'none' }] });
 });

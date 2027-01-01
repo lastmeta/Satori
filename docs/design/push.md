@@ -163,7 +163,10 @@ its next check (`adopt`, `src/pwa/handoff.js`), and waits for that batch as for
 its own. Each batch the worker saw mined it also notes there with the time
 (`sent`, the last 30), one a day the app stays closed: the app writes each into
 its activity log at that time, so Home's day strip says "Predicted" for a day
-the worker sent, not "App closed" (`src/pwa/wake.strip.test.js`).
+the worker sent, not "App closed" (`src/pwa/wake.strip.test.js`). A batch not
+mined while the worker waited is found mined by the next day's wake, which
+notes it on the day it was sent and then sends its own day's: "sent" is said
+of that one alone.
 
 **A tap** focuses the app's window (at the notification's page, by a message to
 the page) or opens one.
