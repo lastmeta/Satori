@@ -3,7 +3,7 @@
 //
 //   const closed = createClosedWallets({ has, open, restKey, version, defaults })   // wallets not open in the page
 //   await closed.run(wallet, step, since)   // → false for one never set up
-//   const done = await closed.letGo(file)   // its database closed, and not opened again until done()
+//   const done = await closed.letGo(file)   // its database closed, and not opened again until done(): one reader at a time
 //   await runOpenWallet(step, since, { db, poller, pollNow, base })   // the open one: its running parts
 //   createDaily({ runWallet: walletRunner({ closed, page }), … })     // whichever of the two a wallet of the list needs
 import { createSession } from '../session.js';
@@ -105,7 +105,7 @@ export const walletRunner = ({ closed, page }) => async (w, step, since) => {
 export function createClosedWallets({ has, open, restKey, version, defaults, ws = false, now = nowS,
   central: makeCentral = createCentral, engine, transport, makeRelay }) {
   let held = null; // the database open now: { file, close }
-  const barred = new Set(); // files being switched to or removed
+  const barred = new Map(); // a file being switched to, removed or read for its keys → its reader's end
 
   /** The run's own streams to the relays (CLAUDE.md: every stream we produce), once one is open; never fails the run. */
   async function publish({ db, session, central, list }) {
@@ -183,14 +183,24 @@ export function createClosedWallets({ has, open, restKey, version, defaults, ws 
         held = null;
       }
     },
-    /** Let go of a wallet's file, before the app switches to it or removes it. → done(): it may be opened again. */
+    /**
+     * Let go of a wallet's file, before the app switches to it, removes it or reads its keys. → done(): it may be
+     * opened again. One reader at a time, a second let in at the first's done(): the browser opens a file once.
+     */
     async letGo(file) {
-      barred.add(file);
+      const before = barred.get(file);
+      let end;
+      const mine = new Promise((r) => { end = r; });
+      barred.set(file, mine);
+      await before;
       if (held?.file === file) {
         held.gone = true;
         await held.close();
       }
-      return () => barred.delete(file);
+      return () => {
+        if (barred.get(file) === mine) barred.delete(file);
+        end();
+      };
     },
   };
 }

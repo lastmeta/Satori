@@ -230,6 +230,25 @@ describe('a wallet not open in the page', () => {
     expect(await run(closed, WALLETS[0])).toMatchObject({ offchain: { state: 'sent' } });
   });
 
+  test("two readers of one wallet's file: the second is let in at the first's done, and no run opens it until both are", async () => {
+    const closed = closedWallets();
+    const first = await closed.letGo(WALLETS[0].file);
+    let second;
+    const asked = closed.letGo(WALLETS[0].file).then((done) => { second = done; });
+    await new Promise((r) => setTimeout(r, 20));
+    expect(second).toBeUndefined(); // the first still has it open: the browser opens a file once
+    first();
+    await asked;
+    await expect(run(closed, WALLETS[0])).rejects.toThrow('switched to or removed'); // the second reads it now
+    second();
+    expect(await run(closed, WALLETS[0])).toMatchObject({ offchain: { state: 'sent' } });
+    first(); // a done said twice ends nothing of a later reader's
+    const third = await closed.letGo(WALLETS[0].file);
+    first();
+    await expect(run(closed, WALLETS[0])).rejects.toThrow('switched to or removed');
+    third();
+  });
+
   test("let go mid-run: the part under way is not taken for answered, the next is not started, the wallet is not done", async () => {
     await stake(WALLETS[0]);
     const closed = closedWallets();

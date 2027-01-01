@@ -139,6 +139,8 @@ test('two wallets: Add, a wallet already in the app refused with a way back, Swi
   // that wallet's own passphrase is asked, checked against its file: wrong, nothing removed
   await expect(page.evaluate(() => window.satori.removeWallet(1))).rejects.toThrow("The wallet's passphrase is needed");
   await rows.nth(0).locator('[data-test=wallet-remove]').click();
+  // the question is reading that wallet's file: a removal right behind it waits its turn, never the browser's "open already"
+  await expect(page.evaluate(() => window.satori.removeWallet(1))).rejects.toThrow("The wallet's passphrase is needed");
   const pass = page.locator('[data-test=wallet-remove-pass]');
   await expect(pass).toBeVisible({ timeout: 30_000 }); // that wallet's file opened to read its keys: seconds on a busy box
   await expect(page.locator('[data-test=wallet-remove-confirm]')).toContainText("Enter that wallet's passphrase to remove it.");
